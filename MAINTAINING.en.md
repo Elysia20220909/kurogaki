@@ -18,7 +18,7 @@ translation drift.
 
 ## 1. The localization structure at a glance
 
-This repository **forks** upstream Kurogaki and stacks the Korean localization commits, and then the
+This repository evolved from upstream ARTEX (Autumn-27/artex) and the Korean edition (artex-ko) before becoming the independent Kurogaki project; the upstream-tracking notes below retain the original fork workflow against upstream ARTEX and the
 Japanese edition's commits, on top of its history. Every commit on upstream `main` is contained in this repository's history, with the
 localization commits added above them. Bringing in an upstream change therefore becomes a matter of
 "inspecting the difference against upstream `main`, then separating what to preserve from what to
@@ -270,7 +270,7 @@ reverts.
 
 ### 8.1 Check the repository's CI status by specifying the repository
 
-This repository is a fork of upstream Kurogaki, so the local `git remote` has both `origin`
+When a local checkout tracks upstream ARTEX alongside `origin`, `git remote` has both `origin`
 (Elysia20220909/kurogaki) and `upstream` (Autumn-27/artex) registered (see section 3). In this state, if
 you do not specify a repository in a `gh` command, `gh` **picks the upstream repository as the
 default** and shows you run results from upstream, which does not have our workflows. You can then see

@@ -271,7 +271,7 @@ func (g *Guard) act(ctx context.Context, ev hook.Event, dec intercept.Decision, 
 	return hook.Result{}
 }
 
-// systemBlockMessage frames an intercept block as an Kurogaki platform-governance
+// systemBlockMessage frames an intercept block as a Kurogaki platform-governance
 // decision so the agent does not mistake it for a target-side defense.
 //
 // The bare reasons ("禁止执行此工具" / "用户拒绝") read exactly like a WAF/403 on

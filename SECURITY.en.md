@@ -32,7 +32,7 @@ Including the following in your report speeds up triage:
 
 ## Supported scope
 
-This repository is a **Japanese edition built on the Korean edition of the original Kurogaki**, maintained by volunteers. Security fixes are provided against the **latest default branch**. We do not guarantee backports to earlier releases. If a vulnerability belongs to the upstream code regardless of localization, we recommend also reporting it to [Elysia20220909/kurogaki](https://github.com/Elysia20220909/kurogaki).
+This repository is the volunteer-maintained independent project **Kurogaki**, evolved from [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) and [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko) (see [`NOTICE`](NOTICE)). Security fixes are provided against the **latest default branch**. We do not guarantee backports to earlier releases. If a vulnerability also affects the original upstream codebase independently of Kurogaki's changes, we recommend reporting it to [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) as well.
 
 ## Out of scope
 

@@ -2,14 +2,14 @@
 
 [日本語](README.md) · English
 
-> Japanese canonical: [README.md](README.md). Korean: [README.md](README.md).
+> [日本語](README.md) · English
 
 A single, machine-readable list of the unique fingerprints Kurogaki itself emits, for defenders who want the
 atomic indicators rather than the detection logic: drop [`kurogaki_indicators.csv`](kurogaki_indicators.csv)
 into a threat-intelligence platform, a SIEM lookup table, or a host-triage checklist. Every value is a
 string verified in this repository's source — the same grounding the
 [detection rules](../README.md) and the defense guide
-([Korean](../../docs/defense.md) · [English](../../docs/defense-en.md), section 2) rely on — and each
+([Japanese](../../docs/defense.md) · [English](../../docs/defense-en.md), section 2) rely on — and each
 row records where it comes from and which rule (if any) is built on it.
 
 ## Columns
@@ -66,7 +66,7 @@ repository does not hand-roll a second, lossy format.
 - **The norma WebFetch User-Agent is a wire signature, not an atomic indicator.** The worker's page-fetch
   tool sends `norma/0.4` during the attack phase, and Suricata sid 1000003 fires on the `norma/` prefix, but
   that string is the norma SDK's own hardcoded User-Agent (`github.com/Autumn-27/norma/tool/webfetch.go`), shared by every tool built on
-  norma rather than an Kurogaki-unique fingerprint. Importing it here as a blocking indicator would alert on all
+  norma rather than a Kurogaki-unique fingerprint. Importing it here as a blocking indicator would alert on all
   norma-SDK traffic — the same false-positive trap the destructive commands sit in — so it is deliberately
   kept out of this list and shipped only as the network rule
   ([`../suricata/README.md`](../suricata/README.md), sid 1000003). It is also grounded in a pinned dependency

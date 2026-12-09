@@ -1,6 +1,6 @@
 # Kurogaki network detection - Suricata rules
 # Repo:  https://github.com/Elysia20220909/kurogaki
-# Guide: ../../docs/defense-en.md (English) / ../../docs/defense.md (Korean)
+# Guide: ../../docs/defense-en.md (English) / ../../docs/defense.md (Japanese)
 # Index & how-to-test: detections/suricata/README.md
 #
 # SCOPE AND HONESTY - read before deploying:

@@ -122,7 +122,7 @@ func investigationLiteral(value string) string {
 
 // FetchInvestigation performs no writes in Splunk. Existing connection TLS and
 // credential restrictions also apply to historical queries; unlike verification
-// searches these never require an Kurogaki execution UUID.
+// searches these never require a Kurogaki execution UUID.
 func FetchInvestigation(ctx context.Context, c Config, auth Credentials, scope investigation.Scope, mapping investigation.Mapping, sourcetypes, knownVerificationIDs []string) (investigation.Collection, error) {
 	var empty investigation.Collection
 	var err error

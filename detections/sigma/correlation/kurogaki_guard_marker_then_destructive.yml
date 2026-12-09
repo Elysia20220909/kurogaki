@@ -8,13 +8,13 @@ description: |
     Temporal correlation for the multi-stage behaviour in the defense guide, section 4.2: on a
     single host, the Kurogaki platform-guard control marker (confirming Kurogaki executed there) AND a
     destructive command from the guard deny-list hunting rule occur within the same window.
-    Pairing an Kurogaki-specific marker with the otherwise-generic destructive-command signal raises
+    Pairing a Kurogaki-specific marker with the otherwise-generic destructive-command signal raises
     specificity. A destructive command on its own is routine administration and a known source of
     false positives; one that co-occurs with an active Kurogaki run on the same host is worth
     investigating. This assumes a normalized host field is present across both the application or
     audit logs and the process-creation logs; map it in your pipeline. It does not by itself prove
     Kurogaki issued the command — the guard blocks these patterns, so a hit means the destructive
-    command ran outside or despite the guard near an Kurogaki run. Treat it as a high-priority lead.
+    command ran outside or despite the guard near a Kurogaki run. Treat it as a high-priority lead.
 references:
     - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense.md
     - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense-en.md

@@ -47,7 +47,7 @@ Preparing the log evidence and the basic analysis need no LLM. Vulnerability ass
 
 ## The web UI in operation
 
-> **Japanese-edition note:** the six screens below show the current Japanese UI. They are captures of the mock preview (`NEXT_PUBLIC_MOCK=1`) at 1440 × 900. They are not results of a real assessment or investigation. The three screens under "Default build (defense-only)", and their descriptions, were added in this edition.
+> **Note on screenshots:** the six captures below were taken from the Japanese mock preview (`NEXT_PUBLIC_MOCK=1`, 1440 × 900) immediately prior to the Kurogaki rebrand. The legacy `ARTEX` logo, label, and username still appear in these images; the current build renders the new Kurogaki emblem, brand name, and `Kurogaki` username. They are mock captures, not results of a real assessment or investigation.
 
 ### Default build (defense-only)
 

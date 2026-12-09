@@ -2,10 +2,10 @@
 
 [日本語](README.md) · English
 
-> Japanese canonical: [README.md](README.md). Korean: [README.md](README.md).
+> [日本語](README.md) · English
 
 The host, log, and SIEM layer of the Kurogaki detection set. These [Sigma](https://sigmahq.io) rules
-formalize the pseudo-rules in the defense guide ([Korean](../../docs/defense.md) ·
+formalize the pseudo-rules in the defense guide ([Japanese](../../docs/defense.md) ·
 [English](../../docs/defense-en.md), section 4) into a vendor-neutral format you convert to your own
 SIEM or EDR query language. Every indicator is grounded in a string or behaviour verified in this
 repository's source, not inferred. The network layer lives under [`../suricata/`](../suricata/); the
@@ -31,7 +31,7 @@ One rule, one observable fact. Convert them individually or as part of the whole
   is shared with standalone mitmproxy, so it is a hunting lead. `level: medium`.
 - **[`destructive_command_hunting.yml`](destructive_command_hunting.yml)** — *Destructive Command
   Execution (Kurogaki Guard-List Hunting)*. Destructive shell/DB commands mirroring the Kurogaki guard's
-  built-in deny list (`db/db.go` seed). Generic hunting lead, **not** an Kurogaki signature. `level: medium`.
+  built-in deny list (`db/db.go` seed). Generic hunting lead, **not** a Kurogaki signature. `level: medium`.
 
 ## Correlation rules (behaviour) — [`correlation/`](correlation/)
 
@@ -53,7 +53,7 @@ reference will not resolve (the [Sigma test](../tests/sigma/) asserts exactly th
   run tripping its own guard, not a document that merely quotes the marker. `event_count`, `level: high`.
 - **[`correlation/kurogaki_guard_marker_then_destructive.yml`](correlation/kurogaki_guard_marker_then_destructive.yml)**
   — *Guard Marker With Destructive Command*. The guard marker and a destructive command co-occurring on
-  one host within a window (defense guide §4.2, multi-stage): combining an Kurogaki-specific marker with the
+  one host within a window (defense guide §4.2, multi-stage): combining a Kurogaki-specific marker with the
   otherwise-generic destructive-command signal raises specificity. `temporal`, `level: high`.
 
 Thresholds and windows are conservative defaults — tune them to your baseline. The pure web multi-stage

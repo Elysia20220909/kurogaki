@@ -2,10 +2,10 @@
 
 [日本語](README.md) · English
 
-> Japanese canonical: [README.md](README.md). Korean: [README.md](README.md).
+> [日本語](README.md) · English
 
 Deployable [Sigma](https://sigmahq.io) rules that formalize the pseudo-rules in the defense guide
-([Korean](../docs/defense.md) · [English](../docs/defense-en.md), section 4) into a vendor-neutral
+([Japanese](../docs/defense.md) · [English](../docs/defense-en.md), section 4) into a vendor-neutral
 format you can convert to your own SIEM or EDR query language. Every indicator here is grounded in a
 string or behaviour verified in this repository's source, not inferred.
 
@@ -18,7 +18,7 @@ string or behaviour verified in this repository's source, not inferred.
 - **`sigma/kurogaki_guard_audit_framing.yml`** — the platform-guard control marker written to the audit log
   on a blocked tool call (`guard/guard.go`). Host/forensic indicator. `level: high`.
 - **`sigma/destructive_command_hunting.yml`** — destructive shell/DB commands mirroring the Kurogaki guard's
-  built-in deny list (`db/db.go` seed). Generic hunting lead, not an Kurogaki signature. `level: medium`.
+  built-in deny list (`db/db.go` seed). Generic hunting lead, not a Kurogaki signature. `level: medium`.
 - **`sigma/kurogaki_recording_proxy_ca.yml`** — creation of the recording proxy's MITM CA file under the
   `_ca/mitmproxy-ca-cert.pem` layout (`traffic/traffic.go`). Host/forensic artifact; the bare filename is
   shared with standalone mitmproxy, so it is a hunting lead. `level: medium`.
@@ -85,7 +85,7 @@ ready-to-import [MISP](https://www.misp-project.org/) event
 STIX from it) does not have to map the CSV columns by hand — the rule-backed fingerprints are flagged
 `to_ids`, the host-forensic ports and schema fingerprint are not. Generic hunting leads (the
 destructive commands) and the norma SDK's shared `norma/0.4` WebFetch User-Agent — a wire signature carried
-by Suricata sid 1000003, not an Kurogaki-unique string — are deliberately kept out of the import-ready list to
+by Suricata sid 1000003, not a Kurogaki-unique string — are deliberately kept out of the import-ready list to
 avoid false positives; see
 [`indicators/README.md`](indicators/README.md) for the columns, the MISP type mapping, the honest caveats,
 and the consistency test that keeps both the CSV and the MISP event from drifting.
@@ -170,7 +170,7 @@ directories name the same suites in the same order); the [host-triage tool](tria
 triage check fires on it while a clean host produces zero findings; and a defense-template consistency
 check ([`tests/check-defense-template.sh`](tests/check-defense-template.sh)) that re-runs the facts the
 defense guide states about its inline Sigma correlation template — `sigma check` passes, it converts on
-splunk/eql/loki, lucene and kusto reject the correlation, and the Korean and English copies carry a
+splunk/eql/loki, lucene and kusto reject the correlation, and the Japanese and English copies carry a
 byte-identical rule body — since that template lives as prose outside this rule tree and no suite would
 otherwise catch it going stale against an upstream sigma-cli.
 

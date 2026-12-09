@@ -32,7 +32,7 @@
         "to_ids": true,
         "disable_correlation": false,
         "value": "kurogaki-selfupdate",
-        "comment": "Kurogaki self-update egress User-Agent to the release host (selfupdate/github.go, selfupdate/stage.go). Seen in outbound logs from an Kurogaki host. Sigma: kurogaki_selfupdate_egress.yml."
+        "comment": "Kurogaki self-update egress User-Agent to the release host (selfupdate/github.go, selfupdate/stage.go). Seen in outbound logs from a Kurogaki host. Sigma: kurogaki_selfupdate_egress.yml."
       },
       {
         "uuid": "053cbbbd-c345-49f0-b6e3-1b6f6075a218",
@@ -41,7 +41,7 @@
         "to_ids": true,
         "disable_correlation": false,
         "value": "【KUROGAKI 平台管控·非目标防御】",
-        "comment": "Control-framing prefix Kurogaki writes to its audit log on a blocked tool call (guard/guard.go). Its presence in audit records supports an Kurogaki-execution finding. Sigma: kurogaki_guard_audit_framing.yml."
+        "comment": "Control-framing prefix Kurogaki writes to its audit log on a blocked tool call (guard/guard.go). Its presence in audit records supports a Kurogaki-execution finding. Sigma: kurogaki_guard_audit_framing.yml."
       },
       {
         "uuid": "d5fe7761-c297-4e35-acfe-a3a4a5f01f7b",

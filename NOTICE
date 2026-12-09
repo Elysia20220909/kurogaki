@@ -23,8 +23,7 @@ Upstream & Third-Party Attributions
 1. ARTEX (Original Upstream Project)
    - Repository: https://github.com/Autumn-27/artex
    - License: GNU Affero General Public License v3.0 (AGPL-3.0)
-   - Original copyright notices and AGPL-3.0 obligations are preserved verbatim
-     in LICENSE.
+   - The full GNU AGPL-3.0 license text is preserved verbatim in LICENSE.
 
 2. artex-ko (Defense & Localization Lineage)
    - Repository: https://github.com/jiwoochris/artex-ko
@@ -35,7 +34,13 @@ Upstream & Third-Party Attributions
 3. norma (Agent SDK & Adapted Tooling)
    - Repository: https://github.com/Autumn-27/norma
    - Copyright 2026 Autumn-27
-   - License: Apache License 2.0 (see webfetch/LICENSE-APACHE-2.0)
+   - License: Apache License 2.0 (see webfetch/LICENSE-APACHE-2.0 and
+     filetools/LICENSE-APACHE-2.0)
    - Used as an external Go module dependency (github.com/Autumn-27/norma) and
      adapted in webfetch/ and filetools/ with modifications for fail-closed
      proxy/Tor enforcement and os.Root file scoping.
+
+4. Next.js Admin Dashboard UI Base (web/)
+   - Copyright (c) 2024 Mohammed Arham Khan
+   - License: MIT License (see web/LICENSE)
+   - Preserved in web/LICENSE as the foundational UI template for web/.

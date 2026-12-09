@@ -67,7 +67,7 @@ Kurogaki は、派生元（[NOTICE](NOTICE)）の推論・エージェント判�
   翻訳が正しく適用されたかを、安価なモデルの出力だけで判断しないでください。OpenAI 系のモデルを使うときの
   `max_tokens` 設定の落とし穴は、[README の「モデルの選択と出力言語」の節](README.md#モデルの選択と出力言語)に
   まとめています。
-- **上流(upstream)の変更に追いつく手順は、メンテナー向けの案内文書にあります。**原作の Kurogaki が
+- **上流(upstream)の変更に追いつく手順は、メンテナー向けの案内文書にあります。**派生元の原作 ARTEX（Autumn-27/ARTEX）が
   更新されたときに、保存する資産と翻訳する対象を選り分けて反映し、翻訳の対称性とドリフトを検査する
   ランブックは、[MAINTAINING.md](MAINTAINING.md) にまとめています。英語版は [MAINTAINING.en.md](MAINTAINING.en.md) です。
 

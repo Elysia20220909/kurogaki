@@ -6,7 +6,7 @@ description: |
     Correlates repeated Kurogaki platform-guard control markers in one host's application or audit
     log within a short window. The base rule matches a single marker, which can also appear in a
     document or source file that merely quotes it. A burst of the same marker on one host instead
-    indicates an Kurogaki run that is actively and repeatedly tripping its guard — which both
+    indicates a Kurogaki run that is actively and repeatedly tripping its guard — which both
     confirms execution on that host and removes the quote-a-marker false positive of the single
     event. This remains a host and forensic indicator, not a target-side signal. Tune the count
     and window to your environment.

@@ -2,7 +2,7 @@
 
 - 状態：承認・実装済み（2026-12-06）
 - 作成：2026-12-06
-- 追跡：[#250](https://github.com/Elysia20220909/kurogaki/issues/250)
+- 追跡：旧開発追跡 #250
 - 関連：[SECURITY.md](../../SECURITY.md)、[docs/release.md](../release.md)、[MAINTAINING.md](../../MAINTAINING.md) 9 節、[RFC 0008](0008-post-quantum.md)
 
 ## 概要

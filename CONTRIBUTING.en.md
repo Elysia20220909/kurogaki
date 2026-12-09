@@ -68,7 +68,7 @@ this policy can degrade performance, so we do not accept them.
   OpenAI-family models is covered in the
   [README's "Model selection and output language" section](README.en.md#model-selection-and-output-language).
 - **The procedure for keeping up with upstream changes is in the maintainer document.** When
-  the original Kurogaki is updated, the runbook for distinguishing preserved assets from
+  the original upstream ARTEX (Autumn-27/ARTEX) is updated, the runbook for distinguishing preserved assets from
   translation targets, reflecting them, and checking translation symmetry and drift is in
   [MAINTAINING.en.md](MAINTAINING.en.md).
 
@@ -273,7 +273,7 @@ this contract, so if you change only a rule and do not update the tests/layer, t
   files match row by row and that the event is a valid MISP document loadable by pymisp.
 - **State limitations honestly.** Write what a rule cannot catch and its false-positive potential
   in the Sigma rule's `description` and in the Suricata rule's comments. If something is a general
-  hunting lead (for example, a destructive command) rather than an Kurogaki-specific signature, say so,
+  hunting lead (for example, a destructive command) rather than a Kurogaki-specific signature, say so,
   so that a single hit does not get used to conclude the attacker is Kurogaki.
 - **Pass static validation.** A Sigma rule must pass the SigmaHQ validator criteria with zero issues
   (`sigma check --validation-config detections/tests/sigma_lint/validators.yml`). Plain `sigma check`

@@ -1,4 +1,4 @@
-# Build the Japanese UI and backend from source; no upstream Kurogaki image required.
+# Build the Japanese UI and backend from source; no upstream ARTEX image required.
 FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS web-source
 WORKDIR /src/web
 ENV NEXT_TELEMETRY_DISABLED=1 HUSKY=0 NODE_OPTIONS=--max-old-space-size=3072

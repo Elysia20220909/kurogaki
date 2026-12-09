@@ -1,7 +1,7 @@
 # ローカル Docker 開発
 
 
-このプロジェクトは、Kurogaki 韓国語版を土台に防御検証とエージェントによる侵害調査を加えたソースです。既定のデプロイは **Kurogaki と PostgreSQL だけ** を起動します。現在のソースの日本語 UI と Go バックエンドを直接ビルドし、上流の Kurogaki イメージは不要です。Juice Shop と Splunk はインストールしません。
+Kurogaki は、派生元（ARTEX / artex-ko、詳細は [`NOTICE`](../NOTICE)）を土台に防御検証とエージェントによる侵害調査・封じ込めを加えた独立プロジェクトです。既定のデプロイは **Kurogaki と PostgreSQL だけ** を起動します。現在のソースの日本語 UI と Go バックエンドを直接ビルドし、上流の ARTEX イメージは不要です。Juice Shop と Splunk はインストールしません。
 
 ## 実行
 
@@ -124,7 +124,5 @@ python3 scripts/practice-export-latest.py 3
 
 ## ソースの基準
 
-- 提供 ZIP: `kurogaki-main.zip`、GitHub アーカイブのコミット `867ea55c2690cdbc4cff8230325613d97b398bf7`。
-- 当時の Git 基準: `ee978f84f7a82ba87bbd04b33b766395559bf6cd`（`Elysia20220909/kurogaki`）。
-- 二つの版のアプリケーション中核コードと依存ファイルは同一です。既存の Git 履歴と、その後の文書・CI の修正は維持しました。
-- 原作 Kurogaki および韓国語版の著作権と AGPL-3.0 ライセンスを維持します。
+- 初期の派生元アーカイブ基準: `artex-ko-main.zip`（コミット `867ea55c2690cdbc4cff8230325613d97b398bf7`）／Git 基準 `ee978f84f7a82ba87bbd04b33b766395559bf6cd`（`jiwoochris/artex-ko`）。
+- 派生元 ARTEX（`Autumn-27/artex`）および `jiwoochris/artex-ko` の帰属と GNU AGPL-3.0 ライセンスを維持します（詳細は [`NOTICE`](../NOTICE) と [`LICENSE`](../LICENSE)）。

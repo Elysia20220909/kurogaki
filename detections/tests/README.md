@@ -32,7 +32,7 @@
 ません。一つは [ホストのトリアージツール](../triage/) の `--self-test`（[`triage-selftest.sh`](triage-selftest.sh)）で、
 もう一つは防御テンプレートの整合検査（[`check-defense-template.sh`](check-defense-template.sh)）です。後者は
 防御ガイドがインラインの Sigma 相関テンプレートについてアサートした事実（`sigma check` の通過、splunk・eql・loki への変換、
-lucene・kusto の相関拒否、韓国語版と英語版のルール本文のバイト単位の同一）を再び回します。そのテンプレートは
+lucene・kusto の相関拒否、日本語版と英語版のルール本文のバイト単位の同一）を再び回します。そのテンプレートは
 [`../sigma/`](../sigma/) のルールツリーの外の散文として入っているため、上流の `sigma-cli` が上がって主張が古くなっても、ほかの
 どのスイートも捉えられないからです。
 

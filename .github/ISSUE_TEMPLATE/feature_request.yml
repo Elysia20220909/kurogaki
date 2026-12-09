@@ -43,4 +43,4 @@ body:
     attributes:
       label: 確認
       options:
-        - label: 原作 Kurogaki の機能そのものではなく、この日本語版に向けた提案です（原作向けなら原作リポジトリへお願いします）。
+        - label: 派生元 ARTEX（Autumn-27/ARTEX）本体ではなく、Kurogaki に向けた提案です。

@@ -1,6 +1,6 @@
 # 自律型 AI 攻撃の防御・検知ガイド
 
-> 韓国語版は [defense.md](defense.md)、英語版は [defense-en.md](defense-en.md) です。
+> 日本語 · [English](defense-en.md)
 >
 > この文書は、Kurogaki のような**自律型 AI 侵入エージェント**がどのように動作するかを防御する側が理解し、その攻撃を**検知して遮断する能力**を養うための資料です。攻撃手順を案内する文書ではありません。記載はすべて、自身が所有するか、書面で明示的な許可を得たシステムを守る目的にだけ使ってください。権限なく他人のシステムを点検・攻撃する行為は、**不正アクセス行為の禁止等に関する法律**や**刑法**第234条の2に抵触しえます。アクセス制御を伴わない探査のすべてが、直ちに犯罪になるわけではありません（[上位 README の使用の範囲と日本の法令に関する告知](../README.md) を参照）。
 
@@ -151,7 +151,7 @@ status: experimental
 description: |
     Stage 1 of the same-source multi-stage pattern in the Kurogaki defense guide section 4.2: a
     burst of endpoint or directory enumeration from a single client, seen as a high rate of 404
-    and 400 responses in a short window. This is generic behaviour, not an Kurogaki-specific
+    and 400 responses in a short window. This is generic behaviour, not a Kurogaki-specific
     signature; tune the count and window to your own baseline. On its own this leg is low signal
     and earns weight only inside the correlation below.
 references:

@@ -24,7 +24,7 @@
 # counts it.
 #
 # The ko/en parity assertion compares the Sigma rule BODY, not the whole block.
-# The block's leading comment header is prose and is translated (Korean in
+# The block's leading comment header is prose and is translated (Japanese in
 # defense.md, English in defense-en.md) by the same rule as the rest of the
 # guide; only the canonical rule content below it — every id, detection, and
 # correlation line a SIEM actually compiles — must stay byte-identical between the

@@ -41,10 +41,7 @@
 
 ## サポートの範囲
 
-このリポジトリーは、ボランティアで維持される**原作 Kurogaki の韓国語版を土台にした日本語版**です。セキュリティ
-修正は、**最新のデフォルトブランチ**を基準に提供します。過去のリリースへの遡及的なバックポートは
-保証しません。ローカライズと無関係に、原作(upstream)のコードに該当する脆弱性であれば、あわせて
-[Elysia20220909/kurogaki](https://github.com/Elysia20220909/kurogaki) にも報告することをおすすめします。
+このリポジトリーは、派生元プロジェクト（[Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) および [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)、詳細は [`NOTICE`](NOTICE)）から独立発展させた、ボランティア維持のプロジェクト **Kurogaki** です。セキュリティ修正は、**最新のデフォルトブランチ**を基準に提供します。過去のリリースへの遡及的なバックポートは保証しません。派生元の原作コードに共通して該当する脆弱性であれば、あわせて [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) にも報告することをおすすめします。
 
 ## 範囲外の報告
 

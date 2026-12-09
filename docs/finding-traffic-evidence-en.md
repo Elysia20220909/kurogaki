@@ -1,6 +1,6 @@
 # Vulnerability multi-traffic evidence
 
-> This document is an English translation of the upstream (original) Kurogaki design doc. It records,
+> This document is an English translation of the upstream (original) ARTEX design doc. It records,
 > for contributors and maintainers, the design of the feature that links vulnerabilities to traffic
 > evidence. The original (Chinese) is preserved in
 > [`finding-traffic-evidence-zh.md`](finding-traffic-evidence-zh.md).

@@ -80,7 +80,7 @@
             "techniqueID": "T1561.002",
             "tactic": "impact",
             "score": 50,
-            "comment": "Disk-structure wipe commands (mkfs, dd of=/dev/, shred) from the Kurogaki guard deny list. Generic hunting lead, not an Kurogaki-specific signature. sigma/destructive_command_hunting.yml. Defense guide section 2 (operator view).",
+            "comment": "Disk-structure wipe commands (mkfs, dd of=/dev/, shred) from the Kurogaki guard deny list. Generic hunting lead, not a Kurogaki-specific signature. sigma/destructive_command_hunting.yml. Defense guide section 2 (operator view).",
             "enabled": true,
             "showSubtechniques": false
         },
