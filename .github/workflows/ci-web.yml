@@ -1,0 +1,88 @@
+# web の型検査・lint・単体テスト・静的エクスポートのビルド。
+# PR では web/ かこのワークフローを変えたときだけ動く。main への push では毎回動き、
+# web/ の外の変更（依存の更新など）で web が壊れた場合も、マージのあとで拾う。
+name: ci-web
+
+on:
+  pull_request:
+    paths:
+      - "web/**"
+      - ".github/workflows/ci-web.yml"
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        # husky などのインストールスクリプトは CI では不要なので動かさない。
+        run: npm ci --ignore-scripts
+
+      # ビルドが作る経路の型（.next/types）を先に作り、tsc・biome lint・単体テストを並列実行する。
+      # 同じ範囲を検査するビルドの中の型検査は、Build static export で飛ばす（web/next.config.mjs）。
+      - name: Type check, Lint, and Unit tests (parallel)
+        env:
+          NEXT_EXPORT: "1"
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          set -e
+          npx --no-install next typegen
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          (npx --no-install tsc --noEmit --incremental false >"$tmp/tsc.log" 2>&1) & p1=$!
+          (npx --no-install biome lint . >"$tmp/biome.log" 2>&1) & p2=$!
+          (node --test "src/**/*.test.mjs" >"$tmp/unit.log" 2>&1) & p3=$!
+          fail=0
+          wait "$p1" || { echo "=== tsc --noEmit ==="; cat "$tmp/tsc.log"; fail=1; }
+          wait "$p2" || { echo "=== biome lint ==="; cat "$tmp/biome.log"; fail=1; }
+          if wait "$p3"; then
+            cat "$tmp/unit.log"
+          else
+            echo "=== node --test ==="
+            cat "$tmp/unit.log"
+            fail=1
+          fi
+          exit "$fail"
+
+      # Next.js のビルドのキャッシュ（Turbopack）を持ち越し、変わっていないモジュールのコンパイルを省く。
+      # 依存（package-lock.json）が変わったら作り直す。PR は main のキャッシュも読める。
+      - name: Restore the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: web/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-${{ hashFiles('web/src/**', 'web/messages/**', 'web/public/**', 'web/*.mjs', 'web/*.json') }}
+          restore-keys: |
+            next-build-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-
+
+      - name: Build static export
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          # 型検査は Type check の段で済ませている。
+          KUROGAKI_SKIP_BUILD_TYPECHECK: "1"
+        run: npm run build:static

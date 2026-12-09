@@ -1,0 +1,27 @@
+title: Kurogaki Self-Update Egress User-Agent
+id: e96380a3-2a34-4237-be2b-088ad9cc947d
+status: experimental
+description: |
+    Detects outbound (egress) HTTP requests whose User-Agent is "kurogaki-selfupdate", used by the
+    Kurogaki self-update routine when it queries code-repository hosts (for example GitHub releases)
+    for a newer binary. Seeing this User-Agent leave an internal host toward a code-hosting
+    service suggests an Kurogaki binary is installed on that host. This is primarily an operator and
+    forensic indicator on a (possibly compromised relay) host, not a target-side signal.
+references:
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense.md
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense-en.md
+    - https://github.com/Elysia20220909/kurogaki
+author: kurogaki defense guide
+date: 2026-10-05
+tags:
+    - attack.command-and-control
+    - attack.t1105
+logsource:
+    category: proxy
+detection:
+    selection:
+        c-useragent: 'kurogaki-selfupdate'
+    condition: selection
+falsepositives:
+    - Unlikely; this User-Agent string is specific to the Kurogaki self-update client.
+level: medium

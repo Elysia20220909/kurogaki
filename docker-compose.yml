@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kurogaki}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env ファイルに POSTGRES_PASSWORD を設定してください}
+      POSTGRES_DB: ${POSTGRES_DB:-kurogaki}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kurogaki} -d ${POSTGRES_DB:-kurogaki}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  kurogaki:
+    # 上流のイメージは第三者が配るもので、下の接続情報と API キーを受け取る。既定では取得しない。
+    # 使う場合は、名前をダイジェスト付きで指定する（例: KUROGAKI_IMAGE=name@sha256:…）。
+    # この拡張の標準の入口は ./scripts/local-start.sh（ソースからビルドする）。
+    image: ${KUROGAKI_IMAGE:?上流のイメージは既定では取得しません。./scripts/local-start.sh を使うか、KUROGAKI_IMAGE に name@sha256:… を指定してください}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KUROGAKI_PG_DSN: postgres://${POSTGRES_USER:-kurogaki}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-kurogaki}?sslmode=disable
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      KUROGAKI_LLM_PROVIDER: ${KUROGAKI_LLM_PROVIDER:-}
+      KUROGAKI_LLM_MODEL: ${KUROGAKI_LLM_MODEL:-}
+      KUROGAKI_LLM_BASE_URL: ${KUROGAKI_LLM_BASE_URL:-}
+      KUROGAKI_LLM_PROXY: ${KUROGAKI_LLM_PROXY:-}
+      # jwt.key の置き場所。下の kurogaki-keys ボリュームを指す（RFC 0006）。
+      KUROGAKI_KEY_DIR: /app/keys
+    ports:
+      - "${KUROGAKI_BIND_ADDR:-127.0.0.1}:8787:8787"
+      - "127.0.0.1:8788:8788"
+    volumes:
+      # データディレクトリ（タスクの作業ファイルなど）をプロジェクトルートの data/ にバインドします。
+      # ホストからすぐ確認・バックアップでき、コンテナを作り直しても消えません。
+      # jwt.key は、ここには置きません（data は画面から見えるためです）。
+      - ./data:/app/data
+      # jwt.key（ログインの署名と、保存した API キーなどの暗号化に使う鍵）を置くボリュームです。
+      # これがないと、鍵はコンテナの中だけにあり、コンテナを作り直すたびに新しくなって、
+      # 保存した API キーが開けなくなります（RFC 0006）。DB のボリューム pgdata と対で残してください。
+      - kurogaki-keys:/app/keys
+      # プロジェクトルートの skills をコンテナにマウントします（イメージ内蔵の /app/skills を上書きします）。
+      # skill を直してもイメージを再ビルドせず、コンテナはホストのこのファイルをそのまま読みます。
+      - ./skills:/app/skills
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  kurogaki-keys:

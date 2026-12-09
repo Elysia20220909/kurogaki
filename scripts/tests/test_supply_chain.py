@@ -1,0 +1,117 @@
+"""供給網の備え（RFC 0010 / #250）の機械的検査。
+
+- 全ワークフローの `uses:` が 40 桁 SHA で固定されていること
+- `release.yml` でビルドキャッシュ（setup-go / setup-node）が無効であること
+- `build.sh` と `update.sh` の `npm ci` に `--ignore-scripts` が付いていること
+- `release.yml` が SBOM（Go / Web）を `SHA256SUMS` に含めて検査し、来歴証明と署名タグ検証を呼ぶこと
+- `scripts/verify-release-tag.sh` が署名者登録時に未署名タグを拒否すること
+- `SECURITY.md` / `SECURITY.en.md` / `docs/release.md` の更新方針記述が整合していること
+"""
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+
+
+def find_sh():
+    for cand in (shutil.which("sh"), r"C:\Program Files\Git\bin\sh.exe"):
+        if cand and Path(cand).is_file():
+            return cand
+    return None
+
+
+class SupplyChainPolicyTests(unittest.TestCase):
+    def test_all_workflow_actions_are_sha_pinned(self):
+        self.assertTrue(WORKFLOWS, "workflow files not found")
+        uses_re = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)")
+        pin_re = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}$")
+        for wf in WORKFLOWS:
+            for lineno, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                m = uses_re.match(line)
+                if not m:
+                    continue
+                target = m.group(1).strip("'\"")
+                if target.startswith("./"):
+                    continue
+                self.assertRegex(
+                    target,
+                    pin_re,
+                    f"{wf.name}:{lineno} uses unpinned action: {target}",
+                )
+
+    def test_release_workflow_disables_caches_and_includes_sbom_provenance_and_tag_check(self):
+        text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        # No cache: npm in contents: write release workflow; setup-go explicitly disables cache.
+        self.assertNotRegex(text, r"(?m)^\s*cache:\s*npm\b")
+        self.assertRegex(text, r"(?m)^\s*cache:\s*false\b")
+        # SBOM generation + verification + provenance attestation + signed tag script.
+        self.assertIn("npm sbom --sbom-format=cyclonedx --omit=dev", text)
+        self.assertIn("sbom-go.json", text)
+        self.assertIn("sbom-web.cdx.json", text)
+        self.assertIn("actions/attest-build-provenance@", text)
+        self.assertIn("id-token: write", text)
+        self.assertIn("attestations: write", text)
+        self.assertIn("./scripts/verify-release-tag.sh", text)
+
+    def test_npm_ci_uses_ignore_scripts_in_build_and_update_scripts(self):
+        for name in ("build.sh", "update.sh"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            ci_lines = [ln for ln in text.splitlines() if "npm ci" in ln and not ln.lstrip().startswith("#")]
+            self.assertTrue(ci_lines, f"no npm ci line in {name}")
+            for ln in ci_lines:
+                self.assertIn("--ignore-scripts", ln, f"{name} runs npm ci without --ignore-scripts: {ln}")
+
+    def test_verify_release_tag_script_rejects_unsigned_tag_when_signers_registered(self):
+        sh = find_sh()
+        if not sh or not shutil.which("git"):
+            self.skipTest("sh or git unavailable")
+        tmp = Path(tempfile.mkdtemp(prefix="kurogaki-tag-verify-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmp, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp, check=True)
+        (tmp / "README.md").write_text("hi\n", encoding="utf-8")
+        subprocess.run(["git", "add", "README.md"], cwd=tmp, check=True)
+        subprocess.run(["git", "-c", "commit.gpgSign=false", "commit", "-q", "--no-gpg-sign", "-m", "init"], cwd=tmp, check=True)
+        subprocess.run(["git", "-c", "tag.gpgSign=false", "-c", "tag.forceSignAnnotated=false", "tag", "v0.0.1"], cwd=tmp, check=True)
+
+        script = ROOT / "scripts" / "verify-release-tag.sh"
+        empty_signers = tmp / "empty-signers"
+        empty_signers.write_text("# comment only\n", encoding="utf-8")
+        res_empty = subprocess.run([sh, str(script), "v0.0.1", str(empty_signers)], cwd=tmp, capture_output=True, text=True)
+        self.assertEqual(res_empty.returncode, 0, res_empty.stderr)
+
+        # Fail closed when KUROGAKI_REQUIRE_SIGNED_TAG=1 and signers file has no entries.
+        env_req = dict(**__import__("os").environ, KUROGAKI_REQUIRE_SIGNED_TAG="1")
+        res_req = subprocess.run([sh, str(script), "v0.0.1", str(empty_signers)], cwd=tmp, env=env_req, capture_output=True, text=True)
+        self.assertNotEqual(res_req.returncode, 0)
+
+        # Register a dummy Ed25519 allowed_signers entry -> unsigned tag MUST fail!
+        signers = tmp / "release-signers"
+        signers.write_text(
+            'release@example.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n',
+            encoding="utf-8",
+        )
+        res_unsigned = subprocess.run([sh, str(script), "v0.0.1", str(signers)], cwd=tmp, capture_output=True, text=True)
+        self.assertNotEqual(res_unsigned.returncode, 0, "unsigned tag must be rejected when signers are configured")
+
+    def test_security_and_release_docs_state_manual_update_policy(self):
+        sec_ja = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+        sec_en = (ROOT / "SECURITY.en.md").read_text(encoding="utf-8")
+        self.assertIn("自動インストールは行いません", sec_ja)
+        self.assertIn("/api/update/check", sec_ja)
+        self.assertIn("does not automatically install", sec_en)
+        self.assertIn("/api/update/check", sec_en)
+        rel_doc = (ROOT / "docs" / "release.md").read_text(encoding="utf-8")
+        self.assertNotIn("自動更新", rel_doc, "docs/release.md must describe manual one-click update, not auto-update")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,138 @@
+# Go の検査・ビルド・テスト。PR と main への push のたびに動くが、文書（*.md と docs/）、
+# lab/・detections/・skills/・web/ だけを変えたときは動かさない。どれも Go のビルドとテストが
+# 読まないファイルである（例外は paths に書いた）。Go のテストが新しくリポジトリ内のファイルを
+# 読むようにしたら、そのファイルが下の除外に入っていないか確かめる。
+# Go の統合テストはパッケージ同士が DB を共有すると干渉するため、
+# docs/local-development.md の手順どおりパッケージごとに新しい DB を作る。
+name: ci-go
+
+on:
+  pull_request:
+    paths:
+      - "**"
+      # 文書と、Go が読まないディレクトリだけの変更では動かさない。
+      - "!**/*.md"
+      - "!docs/**"
+      - "!lab/**"
+      - "!detections/**"
+      - "!skills/**"
+      - "!web/**"
+      - "!.github/**"
+      # server/server_mgmt_localized_test.go が読むので、web/ の中でもこのファイルは対象に戻す。
+      - "web/src/app/(main)/system/skills/page.tsx"
+      - ".github/workflows/ci-go.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "**"
+      # 文書と、Go が読まないディレクトリだけの変更では動かさない。
+      - "!**/*.md"
+      - "!docs/**"
+      - "!lab/**"
+      - "!detections/**"
+      - "!skills/**"
+      - "!web/**"
+      - "!.github/**"
+      # server/server_mgmt_localized_test.go が読むので、web/ の中でもこのファイルは対象に戻す。
+      - "web/src/app/(main)/system/skills/page.tsx"
+      - ".github/workflows/ci-go.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-go-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: kurogaki
+          # ジョブの間だけ使う DB なので、パスワードの代わりに trust 認証にする。
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql:rw,size=1g
+          --health-cmd "pg_isready -U kurogaki"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: kurogaki
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$unformatted" ]; then
+            echo "gofmt が必要なファイルがあります:" >&2
+            echo "$unformatted" >&2
+            exit 1
+          fi
+
+      # 既定のビルドに加え、offensive（RFC 0003）と offensive,hostexec（RFC 0004）の
+      # タグでも検査とビルドを行う。タグ付きのファイルは、タグなしでは型検査されないため。
+      # go vet 3 タグはキャッシュ競合を避けて直列に回しつつ、依存のない proxychains4 導入と並列実行する。
+      # proxychains4 は、traffic のテストが、イメージに入れる proxychains の包みを本物で動かすのに使う。
+      - name: Vet (all tags) and install proxychains in parallel
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          (
+            go vet ./...
+            go vet -tags offensive ./...
+            go vet -tags offensive,hostexec ./...
+          ) >"$tmp/vet.log" 2>&1 & p1=$!
+          (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends proxychains4 >"$tmp/apt.log" 2>&1) & p2=$!
+          fail=0
+          wait "$p1" || { echo "=== go vet ==="; cat "$tmp/vet.log"; fail=1; }
+          wait "$p2" || { echo "=== apt-get proxychains4 ==="; cat "$tmp/apt.log"; fail=1; }
+          exit "$fail"
+
+      - name: Build (all tags in parallel)
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          (go build ./... >"$tmp/b_def.log" 2>&1) & p1=$!
+          (go build -tags offensive ./... >"$tmp/b_off.log" 2>&1) & p2=$!
+          (go build -tags offensive,hostexec ./... >"$tmp/b_host.log" 2>&1) & p3=$!
+          fail=0
+          wait "$p1" || { echo "=== go build (default) ==="; cat "$tmp/b_def.log"; fail=1; }
+          wait "$p2" || { echo "=== go build (offensive) ==="; cat "$tmp/b_off.log"; fail=1; }
+          wait "$p3" || { echo "=== go build (offensive,hostexec) ==="; cat "$tmp/b_host.log"; fail=1; }
+          exit "$fail"
+
+      # 一時 CI DB の WAL 同期待ちを省き、テストのトランザクション確定を高速化する。
+      - name: Tune ephemeral Postgres for CI
+        run: |
+          psql -p 5432 -d postgres -c "ALTER SYSTEM SET synchronous_commit = off" -c "SELECT pg_reload_conf()"
+
+      # パッケージごとに新しい DB を作り、パッケージを並べてテストする（scripts/ci-go-test-packages.sh）。
+      - name: Test each package on its own database
+        run: ./scripts/ci-go-test-packages.sh
+
+      # 手元で ./... の代わりに使う scripts/go-packages.sh が、./... と同じパッケージを並べること。
+      - name: Test the package list script
+        env:
+          KUROGAKI_GO_TESTS: "1"
+        run: python3 -m unittest discover -s scripts/tests -p test_go_packages.py -v

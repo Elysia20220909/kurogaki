@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: セキュリティ脆弱性の報告（非公開）
+    url: https://github.com/Elysia20220909/kurogaki/security/advisories/new
+    about: 脆弱性は公開の Issue に書かず、こちらから非公開で報告してください。手順は SECURITY.md にあります。
+  - name: 原作 Kurogaki の不具合・要望
+    url: https://github.com/Elysia20220909/kurogaki/issues
+    about: 日本語版で加えた部分ではなく、原作の動作に関するものは原作リポジトリへお願いします。

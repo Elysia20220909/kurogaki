@@ -1,0 +1,7 @@
+# Allowed SSH release tag signers for scripts/verify-release-tag.sh (RFC 0010 / #250).
+# Format (OpenSSH allowed_signers):
+#   <principal-email> namespaces="git" ssh-ed25519 <base64-pubkey>
+#
+# When one or more active (non-comment) signer lines are registered here,
+# .github/workflows/release.yml enforces `git verify-tag` with this file and
+# rejects unsigned or untrusted tags before building any release artifacts.

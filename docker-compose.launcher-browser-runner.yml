@@ -1,0 +1,27 @@
+# RFC 0004 / #245 + #248：タスク別ランナー（docker-compose.launcher.yml）と専用ブラウザーランナー
+# （docker-compose.browser-runner.yml）を両方使うときに重ねる。
+#
+#   KUROGAKI_OFFENSIVE=1 KUROGAKI_BROWSER_RUNNER=1 KUROGAKI_TASK_CONTAINERS=1 ./scripts/local-start.sh
+#
+# browser-runner は data/tasks と data/sessions 全体を読み書きでマウントし、タスク別ランナー
+# コンテナと同じ sandbox ネットワークにいる。トークン無しのままだと、あるタスクのコマンドが
+# browser-runner:8791 にリレーをつなぎ、KUROGAKI_RUNNER_DIR で他タスクやチャットのフォルダーを
+# 指定して操作できる。
+# また browser-runner 内で動くブラウザー MCP（Playwright / Chromium）は Landlock 無し・同 UID
+# で動作するため、共有 runner のトークン（runner-auth）を使い回すと、読み取られた場合に共有
+# runner:8790（data/.tools の読み書き権限を持つ）へ横展開できる。
+# そこで browser-runner 専用の独立トークン（browser-runner-auth）を必須にし、サーバーは
+# KUROGAKI_BROWSER_RUNNER_TOKEN_FILE 経由でこの専用トークンだけをブラウザー MCP のリレーに付ける
+# （server/mcpdiscover.go）。
+
+services:
+  kurogaki:
+    environment:
+      KUROGAKI_BROWSER_RUNNER_TOKEN_FILE: /run/kurogaki-browser-runner/token
+    volumes:
+      - ./.local-runtime/browser-runner-auth:/run/kurogaki-browser-runner:ro
+
+  browser-runner:
+    entrypoint: ["/app/kurogaki", "runner", "-listen", ":8791", "-proxy", "kurogaki:8788", "-socks", "kurogaki:8789", "-lockdown-file", "/run/kurogaki-ice/ice-lockdown.json", "-reject-self-peer", "-token-file", "/run/kurogaki-browser-runner/token"]
+    volumes:
+      - ./.local-runtime/browser-runner-auth:/run/kurogaki-browser-runner:ro

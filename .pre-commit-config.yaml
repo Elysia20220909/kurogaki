@@ -1,0 +1,37 @@
+# pre-commit の設定（公式文書：https://pre-commit.com）
+#
+# リポジトリの CI と同じ決定的なマージゲートを、コミットの段階で先に通し、壊れた変更を push の前に
+# 捕まえる。どちらのフックも、確認が失敗すると 0 以外で終わり、コミットが止まる。
+#
+# 1) detections — 検知ルール（detections/）、ルールが固定している上流のソース、防御ガイドの
+#    Sigma テンプレート（docs/defense.md・docs/defense-en.md）が変わるコミットでだけ、8 つの検知
+#    テストと 3 つのゲートをまとめて動かすランナー（detections/tests/run-all.sh）を実行する。
+#    CI（.github/workflows/detections.yml）と同じルール・ソースの範囲を先に通す。files の正規表現は、
+#    detections/tests/indicators/check.py が CI の監視パスと突き合わせて確かめる。必要なのは Docker
+#    （各テストがコンテナーで隔離実行され、ホストには何も入れない）。
+# 2) docs — 追跡されている Markdown 文書の、リポジトリ内のリンク・画像・アンカー（#見出し）が実在
+#    する対象を指しているかを確かめる（scripts/check-doc-links.py）。リンクは .md を直すときだけで
+#    なく、参照先のファイルを消したり移したりしたときにも壊れるため、対象を絞らない（always_run）。
+#    Python の標準ライブラリだけを使い、ネットワークに接続しない。
+#
+# 導入：       pip install pre-commit && pre-commit install
+# 手動の実行： pre-commit run detections --all-files
+#              pre-commit run docs --all-files
+#
+# このファイルは派生元の jiwoochris/artex-ko（コミット fdfb7a1）の設定を土台に、
+# このフォークのファイル名（docs/defense.md）と日本語に合わせたものである。
+repos:
+  - repo: local
+    hooks:
+      - id: detections
+        name: 検知ルールのテスト 8 種（Sigma・Suricata・ATT&CK・指標・MISP）
+        entry: detections/tests/run-all.sh
+        language: script
+        pass_filenames: false
+        files: '^(detections/|enrich/enrich\.go|selfupdate/(github|stage)\.go|guard/guard\.go|db/db\.go|db/schema\.sql|cmd/kurogaki/main\.go|traffic/traffic\.go|docs/defense(-en)?\.md)'
+      - id: docs
+        name: 文書のリンク・画像・アンカー（#見出し）の検査
+        entry: python3 -I scripts/check-doc-links.py
+        language: system
+        pass_filenames: false
+        always_run: true

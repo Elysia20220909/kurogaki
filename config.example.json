@@ -1,0 +1,23 @@
+{
+  "_comment": "config.json へコピーしてください（または環境変数 KUROGAKI_CONFIG で別のパスを指定します）。このファイルに入れるのは database と skill_dir だけです。LLM などの残りの設定は環境変数かアプリ内の設定に置き、このファイルには入れません。",
+
+  "_comment_database": "PostgreSQL 接続です。優先順位: 環境変数 KUROGAKI_PG_DSN > このファイルの database。書き方は二つから選びます。(A) 下の個別フィールドを埋めるか、(B) database.dsn 一つに完全な接続文字列だけを書きます。",
+  "database": {
+    "host": "127.0.0.1",
+    "port": 5433,
+    "user": "kurogaki",
+    "password": "",
+    "dbname": "kurogaki",
+    "sslmode": "disable"
+  },
+
+  "_comment_database_dsn": "書き方 (B): 上の database を消し、完全な DSN を代わりに書きます。dsn が空でなければ個別フィールドは無視されます。",
+  "_example_database_dsn": {
+    "database": {
+      "dsn": "postgres://user:pass@db.example.com:5432/kurogaki?sslmode=require"
+    }
+  },
+
+  "_comment_skill_dir": "スキルのルートディレクトリです（サブディレクトリ一つがスキル一つで、SKILL.md を含みます）。優先順位: 環境変数 KUROGAKI_SKILL_DIR > このフィールド > 既定値（実行ファイルと同じ場所の skills/）。空にするかこのフィールドを消すと既定値を使います。相対パスは現在の作業ディレクトリを基準に解釈します。",
+  "skill_dir": "/opt/kurogaki/skills"
+}

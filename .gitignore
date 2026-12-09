@@ -1,0 +1,29 @@
+# ローカル開発の実行時・ビルド生成物
+# （Docker 不要の手動/自動セットアップ、および scripts/local-start.sh が生成する）
+# 秘密情報を含むため、絶対にコミットしない。
+
+# 認証署名キー・ローカル資格情報・ローカル設定
+/jwt.key
+# -tls-auto が作る自己署名の証明書と秘密鍵
+/tls-cert.pem
+/tls-key.pem
+/.local-runtime/
+/.env.local
+/.env
+/.env.*
+!/.env.example
+/config.json
+
+# 実行時データ（記録プロキシの生成 CA 証明書・SQLite 索引などを含む）
+/data/
+
+# 日本語 UI を埋め込むビルド時に web/out から複製される生成物
+/server/webui/dist/
+
+# Python のセットアップ補助と、その回帰テストのキャッシュ
+__pycache__/
+*.py[cod]
+
+# OS が作るメタデータ
+.DS_Store
+Thumbs.db

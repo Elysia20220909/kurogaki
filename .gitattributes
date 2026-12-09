@@ -1,0 +1,7 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# シェルスクリプトは Linux・macOS・コンテナの中で動く。Windows で取得しても LF のままにする
+# （CRLF だと `set: pipefail: invalid option name` などで止まる）。
+*.sh text eol=lf
+*.nft text eol=lf

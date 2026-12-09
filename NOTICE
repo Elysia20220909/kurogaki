@@ -1,0 +1,41 @@
+Kurogaki (黒垣)
+Copyright (c) 2026 Kurogaki Contributors (https://github.com/Elysia20220909/kurogaki)
+
+This product is free software distributed under the GNU Affero General Public
+License v3.0 (AGPL-3.0). See the LICENSE file at the repository root for the
+full license text.
+
+================================================================================
+Modification Notice (GNU AGPL-3.0 Section 5(a))
+================================================================================
+
+Kurogaki was forked, extensively modified for defense-first security operations,
+closed-loop detection verification (AegisLoop), post-quantum cryptography
+(RFC 0008), active intrusion containment (ICE, RFC 0009), supply-chain
+hardening (RFC 0010), isolated tactical containment simulation (RFC 0011),
+per-task/browser container isolation (RFC 0004), and independently rebranded on
+2026-12-10.
+
+================================================================================
+Upstream & Third-Party Attributions
+================================================================================
+
+1. ARTEX (Original Upstream Project)
+   - Repository: https://github.com/Autumn-27/artex
+   - License: GNU Affero General Public License v3.0 (AGPL-3.0)
+   - Original copyright notices and AGPL-3.0 obligations are preserved verbatim
+     in LICENSE.
+
+2. artex-ko (Defense & Localization Lineage)
+   - Repository: https://github.com/jiwoochris/artex-ko
+   - License: GNU Affero General Public License v3.0 (AGPL-3.0)
+   - Contributed the initial defense/detection guide structure, Sigma/Suricata
+     detection test harness, and closed-loop verification foundations.
+
+3. norma (Agent SDK & Adapted Tooling)
+   - Repository: https://github.com/Autumn-27/norma
+   - Copyright 2026 Autumn-27
+   - License: Apache License 2.0 (see webfetch/LICENSE-APACHE-2.0)
+   - Used as an external Go module dependency (github.com/Autumn-27/norma) and
+     adapted in webfetch/ and filetools/ with modifications for fail-closed
+     proxy/Tor enforcement and os.Root file scoping.

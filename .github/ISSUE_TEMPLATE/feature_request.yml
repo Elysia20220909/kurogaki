@@ -1,0 +1,46 @@
+name: 機能の提案
+description: 新しい機能や改善を提案します。
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        大きな変更は、作業を始める前にこの Issue で方向を合わせましょう（CONTRIBUTING.md の「コントリビューションの手順」）。
+        許可の範囲を超えた本番・リモートのシステムへの攻撃を助長する機能は、受け付けません。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 解決したい課題
+      description: 今どんなことに困っているかを書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 提案する内容
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 検討したほかの方法
+  - type: dropdown
+    id: area
+    attributes:
+      label: 対象の領域
+      multiple: true
+      options:
+        - Offensive（脆弱性診断）
+        - Defensive（インシデント調査）
+        - Closed-loop（検知ルールの改善評価）
+        - 検知ルール（detections/）
+        - Web UI
+        - 文書・ローカライズ
+        - その他
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 確認
+      options:
+        - label: 原作 Kurogaki の機能そのものではなく、この日本語版に向けた提案です（原作向けなら原作リポジトリへお願いします）。

@@ -1,0 +1,26 @@
+# Changelog
+
+[日本語](CHANGELOG.md) · English
+
+This document tracks changes in **Kurogaki**, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For upstream lineage (`Autumn-27/artex`, `jiwoochris/artex-ko`) and modification notices under GNU AGPL-3.0 §5(a), see [`NOTICE`](NOTICE) and [`LICENSE`](LICENSE).
+
+## [Unreleased]
+
+### Initial independent Kurogaki release structure (2026-12-10)
+
+- **Reorganized as an independent defense-first project, `Kurogaki` (黒垣).** Unified the Go module (`github.com/Elysia20220909/kurogaki`), CLI binary (`cmd/kurogaki`), environment prefix (`KUROGAKI_*`), auth cookie (`kurogaki_token`), container images/labels/paths, detection rules and indicators (`detections/`), cryptographic headers (`KUROPQ01` / `KUROGAKI ML-DSA-87`), web UI branding, and original emblem assets under `Kurogaki`.
+- **Backward compatibility for offline PQ signing keys:** `selfupdate/signature.go` accepts both the new `KUROGAKI ML-DSA-87` PEM headers and legacy `ARTEX ML-DSA-87` PEM headers on decode so existing offline keys work without re-keying.
+- **AGPL-3.0 attribution:** Added a root [`NOTICE`](NOTICE) file documenting upstream origins, modification date, GNU AGPL-3.0 ([`LICENSE`](LICENSE)), and Apache-2.0 ([`webfetch/LICENSE-APACHE-2.0`](webfetch/LICENSE-APACHE-2.0)).
+
+### Security & defense baseline (RFC 0001–0011)
+
+- **Defense-first architecture and default defense-only build (RFC 0001 / 0003):** `./scripts/local-start.sh` builds a defense-only binary by default; attack-simulation APIs return `404` and cannot be enabled at runtime. Incident investigation (Defensive) and offline detection-rule evaluation (Closed-loop / AegisLoop) are available by default.
+- **Target scoping and ownership verification (RFC 0002):** Full builds (`KUROGAKI_OFFENSIVE=1`) enforce ownership verification and allow-rules at the recording proxy and connect gate, with a non-removable Tor/`.onion` deny floor.
+- **Command runner isolation, per-task containers, and dedicated browser-runner auth (RFC 0004):** Agent commands execute in a dedicated `read_only: true` + `tmpfs` runner container whose sole network egress is the recording proxy. Supports optional container runtimes (`KUROGAKI_RUNNER_RUNTIME`), per-task runner containers (`KUROGAKI_TASK_CONTAINERS=1`), and dedicated-token `browser-runner` isolation (`KUROGAKI_BROWSER_RUNNER=1`). File tools use `os.Root` to prevent symlink escapes, and subreaper + `SIGSTOP` terminates descendants that escape their process group.
+- **Task quarantine and staged containment (RFC 0005):** Automatically quarantines tasks attempting forbidden actions and cools down / quarantines tasks with repeated denials.
+- **Secrets encryption at rest and Argon2id auth (RFC 0006 / 0007):** Encrypts stored API keys, notification channels, egress proxy passwords, and MCP env/headers; hashes administrator passwords with Argon2id; rejects `0.0.0.0/0` and `::/0` in `KUROGAKI_TRUSTED_PROXIES` at startup.
+- **Post-quantum cryptography (RFC 0008):** Streaming hybrid HPKE archive encryption (`MLKEM1024-P384` / `MLKEM768-X25519`, wire magic `KUROPQ01`) and hybrid Ed25519 + NIST FIPS 204 ML-DSA-87 release verification.
+- **Kurogaki ICE — 5-level active containment (RFC 0009):** End-to-end active intrusion containment from canary/honeypot alerts through process termination, egress isolation, and full lockdown (`BLACK` / `ABSOLUTE ICE`).
+- **Supply-chain hardening (RFC 0010):** All GitHub Actions pinned to 40-char commit SHAs, build caches disabled in release builds, Go/Web SBOM generation, build provenance attestation, and signed tag verification.
+- **KUROGAKI // CONTAINMENT OPS (RFC 0011):** Built-in, fully isolated turn-based tactical defense simulation training mode.
+- **Legal notices (Japan & US federal law) and white-hat policy:** Documented relevant Japanese statutes, US federal statutes (18 U.S.C. §§ 1030, 2511, 2701; *Van Buren v. United States*), and [`docs/whitehat-policy.md`](docs/whitehat-policy.md).

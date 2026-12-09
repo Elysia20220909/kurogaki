@@ -1,0 +1,112 @@
+name: detections
+# 検知ルール（Sigma・Suricata・ATT&CK レイヤー）が変わる push と PR ごとに、ルールが実際に発火し、
+# 複数の SIEM バックエンドへ変換でき、カバレッジのレイヤーがルールと一致し、指標が上流のソースと
+# まだ合っていて、SigmaHQ の慣例をすべて満たすことを、再現テストで確かめる。ルールだけを変えて
+# テストやレイヤーを更新しない変更は、ここで失敗する。CONTRIBUTING.md と detections/tests/README.md が
+# 約束する「8 つのテストがコントリビューションの契約を機械的に強制する」を、マージゲートとして
+# 実際に支えるワークフローである。Go のビルド・静的解析・テストは ci-go.yml が担う。
+#
+# 8 つのテストに加えて、ルールではない 3 つのゲートも同じマージゲートで動く。
+#   1. ハーネスの登録の同期チェック（run-all.sh・この CI・ディレクトリの一致）
+#   2. ホストの切り分けツール（detections/triage/kurogaki_host_triage.py）の自己テスト
+#   3. 防御ガイド（docs/defense.md・docs/defense-en.md）の文章中にある Sigma 相関テンプレートの整合チェック
+# どれも 8 つのテストとは別で、run-all.sh も同じものを実行する。
+#
+# テストは Docker だけあれば動く（ubuntu-latest のランナーには Docker が入っている）。ランナーが
+# sigma-cli・scapy・suricata・python のイメージを取得してコンテナー内で隔離実行するため、ランナー
+# 自体には何も入れず、ルールの木と指標が参照するソースは読み取り専用でマウントし、リポジトリには
+# 書き込まない。公開の Docker イメージを認証なしで取得するので、まれに Docker Hub の取得回数の
+# 上限にかかることがある。その場合はジョブを再実行すれば解消する。
+#
+# detections/ の変更に加え、指標のテストが固定している上流のソースが変わったときにも動く
+# （enrich・selfupdate・guard・db の User-Agent・マーカー・破壊的コマンドのトークン、
+# cmd/kurogaki/main.go の既定の待ち受け・プロキシのポート、traffic/traffic.go の MITM CA 証明書の
+# ファイル名、db/schema.sql の探索グラフのスキーマの指紋）。ソースの変更が指標を変え、ルールや
+# 指標の一覧が気づかないうちに古くなるのを、マージゲートで捕まえる。この一覧は
+# detections/tests/indicators/check.py が指標から求める集合と一致している必要がある。
+#
+# このワークフローは派生元の jiwoochris/artex-ko（コミット fdfb7a1）の detections.yml を土台に、
+# このフォークのファイル名（docs/defense.md）と日本語に合わせたものである。
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "detections/**"
+      - "enrich/enrich.go"
+      - "selfupdate/github.go"
+      - "selfupdate/stage.go"
+      - "guard/guard.go"
+      - "db/db.go"
+      - "db/schema.sql"
+      - "cmd/kurogaki/main.go"
+      - "traffic/traffic.go"
+      # 3 つ目のゲート（防御テンプレートの整合チェック）が読む 2 ファイル。
+      - "docs/defense.md"
+      - "docs/defense-en.md"
+      - ".github/workflows/detections.yml"
+  pull_request:
+    paths:
+      - "detections/**"
+      - "enrich/enrich.go"
+      - "selfupdate/github.go"
+      - "selfupdate/stage.go"
+      - "guard/guard.go"
+      - "db/db.go"
+      - "db/schema.sql"
+      - "cmd/kurogaki/main.go"
+      - "traffic/traffic.go"
+      - "docs/defense.md"
+      - "docs/defense-en.md"
+      - ".github/workflows/detections.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同じブランチに新しい push が来たら、前の実行を取り消す。
+concurrency:
+  group: detections-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detections:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ハーネスの登録の同期チェック（run-all.sh・CI・ディレクトリ）
+        run: detections/tests/check-harness-sync.sh
+      - name: ゲート検査（triage 自己テスト・防御ガイド Sigma テンプレート）＋ Suricata イメージ事前取得（並列）
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          (detections/tests/triage-selftest.sh >"$tmp/triage.log" 2>&1) & p1=$!
+          (detections/tests/check-defense-template.sh >"$tmp/template.log" 2>&1) & p2=$!
+          (docker pull -q jasonish/suricata:latest >"$tmp/pull.log" 2>&1) & p3=$!
+          fail=0
+          wait "$p1" || { echo "=== triage-selftest ==="; cat "$tmp/triage.log"; fail=1; }
+          wait "$p2" || { echo "=== check-defense-template ==="; cat "$tmp/template.log"; fail=1; }
+          wait "$p3" || { echo "=== docker pull suricata ==="; cat "$tmp/pull.log"; fail=1; }
+          cat "$tmp/triage.log"
+          cat "$tmp/template.log"
+          exit "$fail"
+      - name: Sigma ルールの再現テスト（sigma check、バックエンドへの変換、指標の保持）
+        run: detections/tests/sigma/run.sh
+      - name: Sigma の実イベント照合テスト（攻撃のサンプルで発火し、正常では発火しない）
+        run: detections/tests/sigma_match/run.sh
+      - name: Sigma の SigmaHQ 慣例チェック（検証器一式と文書化した基準）
+        run: detections/tests/sigma_lint/run.sh
+      - name: Sigma のバックエンド移植性テスト（相関ルールが複数のバックエンドへ変換できる）
+        run: detections/tests/sigma_backends/run.sh
+      - name: Suricata ルールの再現テスト（pcap を合成し、suricata -r の警報数を確かめる）
+        run: detections/tests/suricata/run.sh
+      - name: ATT&CK レイヤーとルールの整合テスト
+        run: detections/tests/attack/run.sh
+      - name: 検知の指標と上流ソースの一致テスト（上流の取り込みによるずれを防ぐ）
+        run: detections/tests/indicators/run.sh
+      - name: 指標の MISP 書き出しと CSV の同期テスト（pymisp で MISP 形式を検証）
+        run: detections/tests/misp/run.sh

@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Deploy structured candidate rules only to the separately owned local lab.
+
+This optional demo adapter never receives arbitrary SPL, changes the existing
+CRS search, connects to cloud Splunk, or grants the product search user writes.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import time
+import urllib.parse
+
+from bootstrap_splunk import (APP, INDEX, Client, HTTPError, LabError, content,
+                              ensure_saved_search_acl, private_read, private_write)
+
+ROOT = Path(__file__).resolve().parents[2]
+STATE = ROOT / '.local-runtime/purple-lab'
+PREFIX = 'kurogaki_loop_'
+OWNER = 'AegisLoop isolated lab rule; '
+FIELDS = frozenset(('method', 'path', 'request_target', 'query_string', 'target',
+                    'action', 'status', 'rule_id', 'event_kind', 'matched_rules',
+                    'message', 'engine_mode'))
+
+
+def literal(value):
+    return '"' + value.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n').replace('\r', '\\r').replace('\t', '\\t') + '"'
+
+
+def validate(rule):
+    if not isinstance(rule, dict) or set(rule) != {'name', 'any'}:
+        raise LabError('ルールは name と any だけを含む必要があります')
+    if not isinstance(rule['name'], str) or not 1 <= len(rule['name']) <= 120:
+        raise LabError('ルール名は 1〜120 文字でなければなりません')
+    branches = rule['any']
+    if not isinstance(branches, list) or not 1 <= len(branches) <= 24:
+        raise LabError('ルールの分岐は 1〜24 個でなければなりません')
+    for branch in branches:
+        if not isinstance(branch, dict) or set(branch) != {'all'} or not isinstance(branch['all'], list) or not 1 <= len(branch['all']) <= 12:
+            raise LabError('各分岐は all 条件を 1〜12 個含む必要があります')
+        for c in branch['all']:
+            if not isinstance(c, dict) or set(c) != {'field', 'op', 'value', 'case_sensitive'}:
+                raise LabError('条件フィールドの構成が正しくありません')
+            if not isinstance(c['field'], str) or c['field'] not in FIELDS or c['op'] not in ('equals', 'contains'):
+                raise LabError('演習の観測フィールドと equals/contains だけを使えます')
+            if not isinstance(c['value'], str) or not 1 <= len(c['value']) <= 256 or any(ord(ch) < 32 for ch in c['value']):
+                raise LabError('条件の値は、制御文字のない 1〜256 文字でなければなりません')
+            if not isinstance(c['case_sensitive'], bool):
+                raise LabError('case_sensitive は boolean でなければなりません')
+            if re.search(r'(?i)AEGIS_VERIFY_|X-Kurogaki-Verification|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', c['value']):
+                raise LabError('実行識別子は検知ルールの条件として使えません')
+    return rule
+
+
+def expression(rule):
+    validate(rule)
+    branches = []
+    for branch in rule['any']:
+        conditions = []
+        for c in branch['all']:
+            field = "'" + c['field'] + "'"
+            observed = 'tostring(' + field + ')'
+            expected = literal(c['value'])
+            if not c['case_sensitive']:
+                observed, expected = 'lower(' + observed + ')', 'lower(' + expected + ')'
+            if c['op'] == 'equals':
+                match = observed + '=' + expected
+            else:
+                value = c['value'] if c['case_sensitive'] else c['value'].lower()
+                match = 'match(' + observed + ',' + literal(re.escape(value)) + ')'
+            conditions.append('(isnotnull(' + field + ') AND mvcount(' + field + ')=1 AND ' + match + ')')
+            if c['field'] in ('path', 'request_target', 'query_string'):
+                flag = "'" + c['field'] + "_truncated'"
+                conditions[-1] = '(coalesce(lower(tostring(' + flag + ')),"false")!="true" AND coalesce(tostring(' + flag + '),"0")!="1" AND ' + conditions[-1] + ')'
+        branches.append('(' + ' AND '.join(conditions) + ')')
+    return '(' + ' OR '.join(branches) + ')'
+
+
+def digest(rule):
+    # Same field order and escaping as json.Marshal(closedloop.Rule) in Go;
+    # native alerts must attribute the exact server-held rule, not another hash.
+    ordered = {'name': rule['name'], 'any': [{'all': [
+        {k: c[k] for k in ('field', 'op', 'value', 'case_sensitive')}
+        for c in branch['all']]} for branch in rule['any']]}
+    raw = json.dumps(ordered, ensure_ascii=False, separators=(',', ':'))
+    for character, escaped in (('&', '\\u0026'), ('<', '\\u003c'), ('>', '\\u003e'), ('\u2028', '\\u2028'), ('\u2029', '\\u2029')):
+        raw = raw.replace(character, escaped)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def saved_name(value):
+    if not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,39}', value):
+        raise LabError('適用名は英小文字、数字、アンダースコア、ハイフンの 1〜40 文字でなければなりません')
+    return PREFIX + value
+
+
+def values(rule, name, enabled_since):
+    sha = digest(rule)
+    # index/target/sourcetype/action and window are fixed by this lab adapter.
+    # An alert is written by Splunk's real logevent action, never fabricated by
+    # the exporter. A request UUID is attribution data, not a rule condition.
+    search = ('index="' + INDEX + '" sourcetype="kurogaki:lab:audit" | fields _raw _time | spath '
+              '| where _time>=' + f'{enabled_since:.6f}' + ' AND target="purple-lab-target:8080" '
+              '| where isnotnull(id) AND isnotnull(kurogaki_verification_id) '
+              '| where ' + expression(rule) + ' '
+              '| eval audit_event_id=id, alert_id="' + name + ':".id '
+              '| dedup alert_id '
+              '| eval alert_payload=json_object("id",alert_id,"event_kind","alert",'
+              '"kurogaki_verification_id",kurogaki_verification_id,"request_uid",request_uid,'
+              '"audit_event_id",id,"timestamp",timestamp,"event_epoch",tonumber(_time),'
+              '"alert_created_at",strftime(now(),"%Y-%m-%dT%H:%M:%S.%3N%:z"),'
+              '"target",target,"path",path,"action",action,"rule_id",rule_id,'
+              '"detection_rule_id","' + name + '","rule_sha256","' + sha + '",'
+              '"detection_engine","splunk_saved_search",'
+              '"message","AegisLoop structured candidate matched a real native audit") '
+              '| fields alert_id alert_payload audit_event_id kurogaki_verification_id request_uid _time')
+    return {'search': search, 'description': OWNER + sha, 'disabled': '0',
+            'is_scheduled': '1', 'cron_schedule': '* * * * *',
+            'dispatch.earliest_time': '-3m', 'dispatch.latest_time': 'now',
+            'dispatch.max_time': '45', 'alert_type': 'number of events',
+            'alert_comparator': 'greater than', 'alert_threshold': '0',
+            'alert.digest_mode': '0', 'alert.track': '1', 'alert.suppress': '1',
+            'alert.suppress.fields': 'alert_id', 'alert.suppress.period': '10m',
+            'alert.expires': '24h', 'alert.severity': '4', 'actions': 'logevent',
+            'action.logevent': '1', 'action.logevent.param.event': '$result.alert_payload$',
+            'action.logevent.param.index': INDEX,
+            'action.logevent.param.sourcetype': 'kurogaki:lab:alert',
+            'action.logevent.param.source': name,
+            'action.logevent.param.host': 'purple-lab-splunk'}
+
+
+def resource(name):
+    return '/servicesNS/nobody/' + APP + '/saved/searches/' + urllib.parse.quote(name, safe='')
+
+
+def lookup(client, name):
+    try:
+        response = client.request('GET', resource(name))
+    except HTTPError as error:
+        if error.status == 404:
+            return None
+        raise
+    row = content(response)
+    if not row.get('description', '').startswith(OWNER):
+        raise LabError('同名ルールの所有者を確認できないため、変更しません')
+    return row
+
+
+def deploy(client, rule, name, now=None):
+    validate(rule)
+    if not name.startswith(PREFIX) or saved_name(name[len(PREFIX):]) != name:
+        raise LabError('管理する演習ルール名だけを適用できます')
+    previous = lookup(client, name)
+    settings = values(rule, name, time.time() if now is None else now)
+    if previous is None:
+        client.request('POST', '/servicesNS/nobody/' + APP + '/saved/searches', {'name': name, **settings})
+    else:
+        client.request('POST', resource(name), settings)
+    ensure_saved_search_acl(client, resource(name))
+    actual = lookup(client, name)
+    if actual is None or actual.get('disabled') not in (False, 0, '0', 'false', 'False') or any(str(actual.get(k, '')) != str(settings[k]) for k in ('search', 'description', 'actions')):
+        raise LabError('リモートルールの検索式と有効状態を確認できませんでした')
+    return {'saved_search': name, 'rule_sha256': digest(rule), 'enabled': True,
+            'scope': 'isolated_local_lab', 'remote_search_verified': True}
+
+
+def duplicate_safe(pairs):
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise LabError('ルール JSON に重複キーがあります')
+        out[key] = value
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('operation', choices=('deploy', 'status', 'disable'))
+    parser.add_argument('--name', required=True)
+    parser.add_argument('--rule', type=Path)
+    args = parser.parse_args()
+    try:
+        name = saved_name(args.name)
+        rule = None
+        if args.operation == 'deploy':
+            if args.rule is None or args.rule.stat().st_size > 65536:
+                raise LabError('64 KiB 以下の構造化ルール JSON ファイルを指定してください')
+            rule = validate(json.loads(args.rule.read_text(), object_pairs_hook=duplicate_safe))
+        client = Client('https://127.0.0.1:18089', private_read(STATE/'splunk-management.sha256'), 'admin', private_read(STATE/'splunk-admin-password'))
+        if args.operation == 'deploy':
+            result = deploy(client, rule, name)
+            private_write(STATE/(name + '.json'), json.dumps({'rule': rule, **result}, ensure_ascii=False, indent=2)+'\n')
+        else:
+            actual = lookup(client, name)
+            if actual is None:
+                raise LabError('管理する演習ルールが見つかりません')
+            if args.operation == 'disable':
+                client.request('POST', resource(name), {'disabled': '1'})
+                actual = lookup(client, name)
+            result = {'saved_search': name, 'enabled': str(actual.get('disabled')) in ('0', 'False', 'false'), 'scope': 'isolated_local_lab'}
+            if args.operation == 'disable' and result['enabled']:
+                raise LabError('演習ルールの無効化を確認できませんでした')
+        print(json.dumps(result, ensure_ascii=False))
+    except (LabError, OSError, ValueError, TypeError, KeyError):
+        print('演習ルールの作業に失敗しました。ルール形式、演習用 Splunk の状態、非公開の認証ファイルを確認してください。')
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

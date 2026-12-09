@@ -1,0 +1,56 @@
+# RFC 0004：コマンドのランナーが、記録プロキシのほかへ出られないことを、実際の Docker の構成で確かめる。
+# イメージのビルドに 5 分ほどかかるので、関係するファイルが変わった PR で、PR ごとに 1 回だけ動かす。
+#   - ドラフトでない PR を開いたとき、閉じた PR を開き直したとき、ドラフトを Ready for review にしたとき
+#   - PR にラベル run-isolation を付けたとき（ready のあとの更新を確かめ直したいとき。外して付け直すと再実行）
+#   - 手動の実行（Actions の画面か gh workflow run runner-isolation.yml --ref <ブランチ>）
+# ドラフトへの push や、ready のあとの push のたびには動かない。
+name: runner-isolation
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - ready_for_review
+      - labeled
+    paths:
+      - docker-compose.local.yml
+      - docker-compose.runner.yml
+      - docker-compose.runner-runtime.yml
+      - Dockerfile.local
+      - scripts/local-start.sh
+      - scripts/test-runner-isolation.sh
+      - scripts/proxychains-task.sh
+      - traffic/socks.go
+      - traffic/connect_gate.go
+      - ice/**
+      - runner/**
+      - server/ice*.go
+      - cmd/kurogaki/**
+      - .github/workflows/runner-isolation.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolation:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'run-isolation') ||
+      (github.event.action != 'labeled' && !github.event.pull_request.draft)
+    # ほかのラベルを付けた実行（ジョブは飛ばされる）が、動いている検査を取り消さないよう、
+    # 取り消しのまとまりはワークフローではなくジョブに置く。
+    concurrency:
+      group: runner-isolation-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the attack-simulation build and check the runner's network
+        run: ./scripts/test-runner-isolation.sh

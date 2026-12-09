@@ -1,0 +1,56 @@
+# PR と main への push のたびに、文書のリンクの検査と、scripts/ と lab/ の道具のテストを行う。
+# Go の検査は ci-go.yml、web の検査は ci-web.yml にある。
+# どちらも数秒で終わる検査なので、1 つのジョブにまとめている。GitHub Actions はジョブごとに
+# 分単位へ切り上げて数えるため、ジョブを分けると、それだけで 1 回ごとに 1 分ずつ多く使う。
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 前の手順が失敗しても残りの検査を続けるよう、2 つ目からの手順に if: ${{ !cancelled() }} を付ける。
+  docs-and-scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # 追跡している Markdown の、リポジトリ内のリンク・画像・アンカーが実在する対象を指しているかを確かめる。
+      # Python の標準ライブラリだけを使い、ネットワークには接続しない。pre-commit の docs フックと同じ検査。
+      - name: Check links, images and anchors
+        run: python3 -I scripts/check-doc-links.py
+
+      # scripts/ と lab/ の道具のテスト。Python と Node の標準ライブラリだけを使い、
+      # ネットワークにも Docker にも接続しない（待ち受けるのは 127.0.0.1 だけ）。
+      # 文書のリンクの検査のテスト（test_check_doc_links.py）も、ここで動く。
+      - name: Test scripts (Python)
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s scripts/tests
+
+      - name: Test scripts (Node)
+        if: ${{ !cancelled() }}
+        run: node --test scripts/practice-audit-proxy.test.mjs
+
+      - name: Test the Attack Range lab tools
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s lab/attack-range/tests
+
+      - name: Test the purple lab tools
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -m unittest discover -s lab/purple/tests
+          python3 -m unittest discover -s lab/purple/collector -p 'test_*.py'

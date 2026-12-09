@@ -1,0 +1,28 @@
+name: kurogaki-purple-test
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663
+    environment:
+      POSTGRES_USER: kurogaki
+      POSTGRES_DB: kurogaki_test
+      # Disposable, unpublished test database; never uses local app credentials.
+      POSTGRES_PASSWORD: isolated-test-only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kurogaki -d kurogaki_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.local
+      target: go-test
+    environment:
+      KUROGAKI_PG_DSN: postgres://kurogaki:isolated-test-only@postgres:5432/kurogaki_test?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy

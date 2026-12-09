@@ -1,0 +1,80 @@
+name: 不具合の報告
+description: 期待どおりに動かない点を報告します。
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        報告ありがとうございます。**セキュリティ脆弱性は、ここではなく [非公開の報告](https://github.com/Elysia20220909/kurogaki/security/advisories/new) からお願いします。**
+        ログやスクリーンショットに、API キー・パスワード・トークン・診断対象の機密情報が含まれていないか確認してから貼ってください。
+  - type: textarea
+    id: summary
+    attributes:
+      label: 概要
+      description: 何が起きたかを一、二文で書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現の手順
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待した動作
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 実際の動作
+      description: エラーメッセージがあれば、そのまま貼ってください。
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: バージョン
+      description: リリースタグ、またはコミットハッシュ（画面上部の表示や `git rev-parse --short HEAD`）。
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: 起動の方法
+      options:
+        - Docker Compose
+        - リリースの配布物（start.sh / start.bat）
+        - ソースからのローカル実行
+        - その他
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 環境
+      placeholder: 例：Ubuntu 24.04、Chrome 140、PostgreSQL 18
+  - type: textarea
+    id: logs
+    attributes:
+      label: ログ
+      description: 関係する部分だけを貼ってください。秘密情報は伏せてください。
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 確認
+      options:
+        - label: これはセキュリティ脆弱性の報告ではありません。
+          required: true
+        - label: ログやスクリーンショットに、秘密情報や診断対象の機密情報を含めていません。
+          required: true
+        - label: ツールは、自分が所有するか、明示的な許可を得た対象、または隔離した環境でだけ使っています（CONTRIBUTING.md の「使用の範囲と法的責任」）。
+          required: true

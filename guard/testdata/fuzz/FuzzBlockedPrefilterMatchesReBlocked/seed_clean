@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("200 OK host=10.0.0.5 latency=12ms items=42\n")

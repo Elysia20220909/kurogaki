@@ -1,0 +1,37 @@
+# 注意: この構成は、このままでは使えません（#189）。
+# build が参照する Dockerfile.bench と、env_file の bench/.env の雛形（bench/.env.example）は、
+# このリポジトリにありません。上流から取り込んだとき（コミット 5487db8）から含まれておらず、
+# このリポジトリの Git の履歴にもありません。派生元の上流（Autumn-27/artex）は 37bb386 で bench 一式を
+# 足し、1029c4a で版管理から外しました（上流の .gitignore に /bench/ と /Dockerfile.bench があります）。
+# この構成だけが上流に残り、そのまま取り込まれました。元の Dockerfile.bench は上流の 37bb386 にあります。
+# 上流の構成の記録として、ファイルはそのまま残しています。
+# Kurogaki を動かすときは ./scripts/local-start.sh を使ってください。
+# 以下の中国語のコメントは、上流の原文です。
+#
+# Kurogaki 腾讯 TSec Benchmark 测评镜像 —— 本地一键 build + run。
+# 与生产用的 docker-compose.yml(多服务:kurogaki+postgres)互不影响。
+# 用法：
+#   cp bench/.env.example bench/.env   # 填 LLM_API_KEY / BENCHMARK_TOKEN 等
+#   docker compose -f docker-compose.bench.yml up --build      # 构建并前台运行(看日志)
+#   docker compose -f docker-compose.bench.yml up --build -d   # 后台
+#   docker compose -f docker-compose.bench.yml logs -f
+#   docker compose -f docker-compose.bench.yml down            # 停止(加 -v 连数据卷一起删)
+# 浏览器：http://localhost:8787（用 ADMIN_PASSWORD 登录）
+
+services:
+  kurogaki-bench:
+    build:
+      context: .
+      dockerfile: Dockerfile.bench
+    image: kurogaki-bench:latest
+    container_name: kurogaki-bench
+    env_file:
+      - bench/.env
+    # 与物理机共享网络：容器直接用宿主网络栈，可直连宿主/VPN 上的靶机网络。
+    # host 模式下不用 ports 映射，容器直接绑宿主端口：8787(UI/API)、8788(代理)、
+    # 以及内部 PostgreSQL 5432 —— 请确保宿主这三个端口空闲（本地测前先停掉占用它们的服务）。
+    network_mode: host
+    restart: "no"
+
+volumes:
+  kurogaki_bench_data:

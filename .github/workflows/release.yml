@@ -1,0 +1,226 @@
+# タグ v* を push すると、画面のワンクリックアップデートが受け取れる GitHub Release の下書きを作る。
+# 参照先は selfupdate.Repo（Elysia20220909/kurogaki）のみ。
+# ここでは下書き・SBOM・ビルド来歴証明までを作る。管理者が手元で scripts/sign-release.sh を実行すると、
+# SHA256SUMS.sig（Ed25519）と SHA256SUMS.pq.sig（ML-DSA-87）が付いて公開され、/releases/latest に出る。
+# 署名のないリリースを、アプリは受け取らない（selfupdate/signature.go）。
+#
+# 資産名は build.sh と selfupdate.AssetName で揃える:
+#   kurogaki-<version>-<os>-<arch>.zip   version はタグ先頭の v を除いたもの
+#   sbom-go.json                      Go モジュール依存一覧（go list -m -json all）
+#   sbom-web.cdx.json                 Web フロントエンド CycloneDX SBOM（npm sbom）
+#   SHA256SUMS                        sha256sum 形式。各 zip と SBOM のファイル名が鍵
+#   SHA256SUMS.sig / .pq.sig          オフライン署名。このワークフローは作らない（秘密鍵を GitHub に置かないため）
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# 書き込み権限で動き、成果物は自己更新で利用者に届くため、Action はタグでなく 40 桁 SHA で固定し、
+# ビルドキャッシュ（setup-go / setup-node）は完全に無効化する（RFC 0010 / #250）。
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate stable release tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo 'Expected a stable release tag in vMAJOR.MINOR.PATCH format.' >&2
+            exit 1
+          fi
+
+      # レビューを通っていないブランチのコミットにタグを打っても、リリースにしない。
+      - name: Require the tagged commit to be on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo 'The tagged commit is not on main.' >&2
+            exit 1
+          fi
+
+      # .github/release-signers に公開鍵が登録されている場合、署名付きタグを強制検証する（RFC 0010）。
+      - name: Verify signed release tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: ./scripts/verify-release-tag.sh "$TAG" .github/release-signers
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Install packaging tools
+        run: sudo apt-get update && sudo apt-get install -y zip rsync
+
+      - name: Build release archives
+        env:
+          # タグ v1.2.3 のまま渡す。build.sh が先頭の v を外し、zip 名は kurogaki-1.2.3-<os>-<arch>.zip になる。
+          KUROGAKI_BUILD_VERSION: ${{ github.ref_name }}
+        run: ./build.sh --release
+
+      - name: Generate SBOMs and update SHA256SUMS
+        run: |
+          set -eu
+          (cd web && npm sbom --sbom-format=cyclonedx --omit=dev) > dist/sbom-web.cdx.json
+          python3 - <<'PY'
+          import json, subprocess
+          raw = subprocess.check_output(["go", "list", "-m", "-json", "all"], text=True)
+          dec = json.JSONDecoder()
+          idx, n = 0, len(raw)
+          mods = []
+          while idx < n:
+              while idx < n and raw[idx].isspace():
+                  idx += 1
+              if idx >= n:
+                  break
+              obj, idx = dec.raw_decode(raw, idx)
+              mods.append({
+                  "path": obj.get("Path", ""),
+                  "version": obj.get("Version", ""),
+                  "main": bool(obj.get("Main", False)),
+                  "indirect": bool(obj.get("Indirect", False)),
+              })
+          with open("dist/sbom-go.json", "w", encoding="utf-8") as f:
+              json.dump({"format": "kurogaki-go-modules-v1", "modules": mods}, f, indent=2, sort_keys=True)
+              f.write("\n")
+          PY
+          (cd dist && sha256sum *.zip sbom-go.json sbom-web.cdx.json > SHA256SUMS)
+
+      - name: Run Go tests
+        run: go test -p 1 ./...
+
+      - name: Smoke-test linux/amd64
+        run: ./dist/kurogaki-linux-amd64/kurogaki -h
+
+      - name: Verify release archives, SBOMs, and checksums
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path, PurePosixPath
+          import re
+          import stat
+          from zipfile import ZipFile
+
+          dist = Path("dist")
+          version = os.environ["TAG"][1:]
+          targets = ("linux-amd64", "linux-arm64", "darwin-amd64",
+                     "darwin-arm64", "windows-amd64")
+          expected_zips = {f"kurogaki-{version}-{target}.zip": target for target in targets}
+          expected_sboms = {"sbom-go.json", "sbom-web.cdx.json"}
+          expected_all = set(expected_zips.keys()) | expected_sboms
+
+          def require(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+
+          require({p.name for p in dist.glob("*.zip")} == expected_zips.keys(),
+                  "Unexpected set of release ZIPs")
+          for sbom in expected_sboms:
+              data = json.loads((dist / sbom).read_text(encoding="utf-8"))
+              require(isinstance(data, dict) and len(data) > 0, f"Invalid SBOM JSON: {sbom}")
+
+          checksums = {}
+          for line in (dist / "SHA256SUMS").read_text(encoding="ascii").splitlines():
+              entry = re.fullmatch(r"([a-f0-9]{64})  ([^/]+)", line)
+              require(entry is not None, "Invalid SHA256SUMS entry")
+              digest, name = entry.groups()
+              require(name in expected_all and name not in checksums,
+                      f"Unexpected or duplicate checksum entry: {name}")
+              checksums[name] = digest
+          require(checksums.keys() == expected_all, "Missing release or SBOM checksum")
+
+          for name in expected_all:
+              with (dist / name).open("rb") as asset:
+                  require(hashlib.file_digest(asset, "sha256").hexdigest() == checksums[name],
+                          f"SHA-256 mismatch: {name}")
+
+          for name, target in expected_zips.items():
+              root = name.removesuffix(".zip")
+              windows = target.startswith("windows-")
+              binary = "kurogaki.exe" if windows else "kurogaki"
+              launcher = "start.bat" if windows else "start.sh"
+              with ZipFile(dist / name) as archive:
+                  files = {}
+                  seen = set()
+                  for entry in archive.infolist():
+                      path = entry.filename.rstrip("/")
+                      parts = path.split("/")
+                      require(parts[0] == root and chr(92) not in path and ":" not in path
+                              and all(part not in ("", ".", "..") for part in parts),
+                              f"Invalid ZIP path: {entry.filename}")
+                      key = path.casefold() if windows else path
+                      require(key not in seen, f"Duplicate ZIP path: {entry.filename}")
+                      seen.add(key)
+                      mode = entry.external_attr >> 16
+                      require(stat.S_IFMT(mode) in (0, stat.S_IFREG, stat.S_IFDIR),
+                              f"Unsupported ZIP entry type: {entry.filename}")
+                      if not entry.is_dir():
+                          files[str(PurePosixPath(path))] = entry
+                  for required in (binary, launcher, "config.example.json"):
+                      entry = files.get(f"{root}/{required}")
+                      require(entry is not None and entry.file_size > 0,
+                              f"Missing or empty {required} in {name}")
+                      if not windows and required in (binary, launcher):
+                          require((entry.external_attr >> 16) & stat.S_IXUSR,
+                                  f"Missing executable bit on {required} in {name}")
+                  require(any(path.startswith(f"{root}/skills/") for path in files),
+                          f"Missing skills in {name}")
+                  require(archive.testzip() is None, f"Corrupt ZIP entry in {name}")
+          PY
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.zip
+            dist/sbom-*.json
+            dist/SHA256SUMS
+
+      - name: Create draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          version="${TAG#v}"
+          # 下書きで作る。署名して公開するのは scripts/sign-release.sh である。
+          notes=$(printf '%s\n' \
+            "Kurogaki ${TAG}" \
+            "" \
+            "自己更新（画面のワンクリックアップデート・手動適用）が受け取る資産です。" \
+            "" \
+            "- kurogaki-<version>-<os>-<arch>.zip（version はタグ先頭の v を除いたもの。例: ${TAG} → kurogaki-${version}-linux-amd64.zip）" \
+            "- sbom-go.json / sbom-web.cdx.json（Go・Web の依存 SBOM）" \
+            "- SHA256SUMS（sha256sum 形式。各 zip と SBOM のダイジェスト）" \
+            "- SHA256SUMS.sig / SHA256SUMS.pq.sig（SHA256SUMS に対する Ed25519＋ML-DSA-87 のオフライン署名。公開の前に付く）" \
+            "" \
+            "公開先: https://github.com/Elysia20220909/kurogaki/releases")
+          gh release create "${TAG}" dist/*.zip dist/sbom-*.json dist/SHA256SUMS \
+            --title "${TAG}" \
+            --draft \
+            --verify-tag \
+            --notes "${notes}"

@@ -1,0 +1,108 @@
+# RFC 0004 / #245 案 3（任意・opt-in）：タスクごとのランナーコンテナを起動する専用起動役（launcher）。
+#
+# docker-compose.local.yml と docker-compose.runner.yml に重ねて使う：
+#   KUROGAKI_OFFENSIVE=1 KUROGAKI_TASK_CONTAINERS=1 ./scripts/local-start.sh
+#
+# 権限境界：
+#   - /var/run/docker.sock を持つのは control 側の launcher コンテナだけ。
+#   - kurogaki サーバーには docker.sock も DOCKER_HOST も渡さず、「タスク <id> の起動・停止・一覧」の
+#     3 操作だけを共有トークン付き HTTP で依頼する。
+#   - launcher は sandbox ネットワークにつなげない（ランナー内プロセスから到達不能）。
+#   - タスクに属さない stdio MCP とチャットは既存の共有 runner をそのまま使い続ける。
+
+services:
+  launcher:
+    image: ${KUROGAKI_OFFENSIVE_IMAGE:-kurogaki-local:offensive}
+    init: true
+    # kurogaki およびタスク別ランナーと同じ UID:GID で動かし、launcher-auth/token の読み取りと
+    # data/tasks/<id>・data/cmd-output/tasks/<id> の所有者を一致させる（非 root 実行）。
+    # /var/run/docker.sock へのアクセスにはホスト側の docker ソケット GID のみを付加する。
+    user: "${KUROGAKI_UID:-1000}:${KUROGAKI_GID:-1000}"
+    group_add:
+      - "${KUROGAKI_DOCKER_GID:-999}"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    entrypoint:
+      - /app/kurogaki
+      - launcher
+      - -listen
+      - ":8792"
+      - -docker-sock
+      - /var/run/docker.sock
+      - -image
+      - "${KUROGAKI_OFFENSIVE_IMAGE:-kurogaki-local:offensive}"
+      - -sandbox-network
+      - "${KUROGAKI_SANDBOX_NETWORK:-kurogaki_sandbox}"
+      - -host-data
+      - "${KUROGAKI_HOST_ROOT:-.}/data"
+      - -data
+      - /app/data
+      - -host-runtime
+      - "${KUROGAKI_HOST_ROOT:-.}/.local-runtime/launcher-tokens"
+      - -runtime-dir
+      - /run/kurogaki-launcher/tokens
+      - -host-skills
+      - "${KUROGAKI_HOST_ROOT:-.}/skills"
+      - -host-ice-lock
+      - "${KUROGAKI_HOST_ROOT:-.}/.local-runtime/ice-lock"
+      - -proxy
+      - "kurogaki:8788"
+      - -socks
+      - "kurogaki:8789"
+      - -uid
+      - "${KUROGAKI_UID:-1000}"
+      - -gid
+      - "${KUROGAKI_GID:-1000}"
+      - -max-containers
+      - "${KUROGAKI_TASK_RUNNER_MAX:-8}"
+      - -mem-mb
+      - "${KUROGAKI_TASK_RUNNER_MEM_MB:-1024}"
+      - -pids-limit
+      - "${KUROGAKI_TASK_RUNNER_PIDS:-256}"
+      - -runtime
+      - "${KUROGAKI_RUNNER_RUNTIME:-}"
+      - -auth-token-file
+      - /run/kurogaki-launcher/auth/token
+    command: []
+    networks: [control]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/app/data
+      - ./.local-runtime/launcher-tokens:/run/kurogaki-launcher/tokens
+      - ./.local-runtime/launcher-auth:/run/kurogaki-launcher/auth:ro
+    restart: unless-stopped
+
+  kurogaki:
+    environment:
+      KUROGAKI_LAUNCHER_ADDR: http://launcher:8792
+      KUROGAKI_LAUNCHER_TOKEN_FILE: /run/kurogaki-launcher/auth/token
+      # 共有 runner (:8790) にも専用認証トークンを要求し、同一 sandbox ネットワーク上の
+      # タスク別コンテナから共有 runner へ接続してセッション・.tools を操作されるのを防ぐ。
+      KUROGAKI_RUNNER_TOKEN_FILE: /run/kurogaki-runner/token
+    volumes:
+      - ./.local-runtime/launcher-auth:/run/kurogaki-launcher/auth:ro
+      - ./.local-runtime/runner-auth:/run/kurogaki-runner:ro
+    depends_on:
+      launcher:
+        condition: service_started
+
+  runner:
+    # 共有 runner に必須トークン認証を有効化（launcher やタスク別コンテナにはこのトークンを渡さない）。
+    entrypoint: ["/app/kurogaki", "runner", "-listen", ":8790", "-proxy", "kurogaki:8788", "-socks", "kurogaki:8789", "-lockdown-file", "/run/kurogaki-ice/ice-lockdown.json", "-reject-self-peer", "-token-file", "/run/kurogaki-runner/token"]
+    volumes:
+      # タスク実行はすべてタスク別ランナーコンテナへ振り分けられるため（失敗時は exit 126 で
+      # fail-closed し共有 runner へフォールバックしない）、共有 runner からホスト ./data/tasks
+      # への RW マウントと ./data/cmd-output/tasks の参照を外す。これにより共有 runner 側から
+      # data/tasks/<id> をシンボリックリンクへ差し替える TOCTOU や他タスク出力の読み出しを断つ。
+      - type: tmpfs
+        target: /app/data/tasks
+        read_only: true
+      - type: tmpfs
+        target: /app/data/cmd-output
+        tmpfs:
+          size: 1048576
+      - ./data/cmd-output/sessions:/app/data/cmd-output/sessions:ro
+      - ./.local-runtime/runner-auth:/run/kurogaki-runner:ro
