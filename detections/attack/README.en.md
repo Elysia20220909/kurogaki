@@ -2,8 +2,6 @@
 
 [日本語](README.md) · English
 
-> [日本語](README.md) · English
-
 A [MITRE ATT&CK](https://attack.mitre.org/) Navigator layer that maps the detection rules in this
 repository to the ATT&CK (Enterprise) techniques they tag. It is built by hand from the `attack.*` tags on
 the [Sigma rules](../sigma/) — every technique is grounded in a rule whose indicator is a string or

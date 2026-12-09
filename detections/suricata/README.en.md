@@ -2,8 +2,6 @@
 
 [日本語](README.md) · English
 
-> [日本語](README.md) · English
-
 The network-layer companion to the [Sigma rules](../sigma/). These [Suricata](https://suricata.io)
 signatures cover the two Kurogaki artifacts that are observable on the wire, and every indicator is grounded in a
 string or behaviour verified in this repository's source, not inferred. The host, log, and SIEM layers live

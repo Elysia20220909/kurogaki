@@ -2,8 +2,6 @@
 
 [日本語](README.md) · English
 
-> [日本語](README.md) · English
-
 Reproducible regression tests that prove the rules under [`../`](../) actually fire — and, just as
 important, stay silent on benign traffic. A detection rule you cannot run is a claim; these tests turn the
 claims in the rule files and the defense guide into something a reviewer can re-run from source.

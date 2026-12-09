@@ -3,7 +3,7 @@
 [日本語](MAINTAINING.md) · English
 
 This document lays out the procedure a **maintainer** follows to keep up with changes in the
-upstream repository [Autumn-27/artex](https://github.com/Autumn-27/artex) while maintaining the
+upstream repository `Autumn-27/artex` (no longer publicly accessible on GitHub as of 2026-12) while maintaining the
 localization that makes Japanese the default. Contribution scope, legal responsibility, and the localization policy live in
 [CONTRIBUTING.en.md](CONTRIBUTING.en.md); user-facing guidance lives in [README.en.md](README.en.md).
 This document therefore focuses solely on **how that policy is actually enforced**.
@@ -18,11 +18,7 @@ translation drift.
 
 ## 1. The localization structure at a glance
 
-This repository evolved from upstream ARTEX (Autumn-27/artex) and the Korean edition (artex-ko) before becoming the independent Kurogaki project; the upstream-tracking notes below retain the original fork workflow against upstream ARTEX and the
-Japanese edition's commits, on top of its history. Every commit on upstream `main` is contained in this repository's history, with the
-localization commits added above them. Bringing in an upstream change therefore becomes a matter of
-"inspecting the difference against upstream `main`, then separating what to preserve from what to
-translate and applying each accordingly."
+This repository is the independent **Kurogaki** project, evolved from `Autumn-27/artex` (no longer publicly accessible on GitHub as of 2026-12) and `jiwoochris/artex-ko`. Because Kurogaki begins from a clean initial commit, upstream `main`'s historical commits are not contained in this repository's Git history. The notes below define the boundary between preserved internal reasoning prompts and localized user-facing text, along with reference diffing practices.
 
 The deliverables fall into three groups.
 

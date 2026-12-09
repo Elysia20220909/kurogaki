@@ -279,7 +279,7 @@ level: high
 
 このテンプレートを使うときに留意する点です。
 
-- このブロックは、検知パックが使うのと同じ道具で検証しました。`sigma check` を SigmaHQ の規約一式で回すと、エラー 0・issue 0 で通り、`sigma convert -t splunk` でクエリが生成されます（三つの下位ルールを 10 分の窓で `c-ip` に束ね、三つすべてを満たすと発火）。ただし Kurogaki のソースで根拠を固定できないため、`detections/` の、テストされるルールツリーには入れていません。そのツリーの「推定ではなく、ソースで確認したものだけを載せる」という原則を守るためです。これらの事実は、一度測っただけの数値ではありません。[`detections/tests/check-defense-template.sh`](../detections/tests/check-defense-template.sh) が、このガイドが変わるたびに CI で再び回し（`sigma check` の通過、splunk・eql・loki への変換、lucene・kusto の相関拒否、韓国語版と英語版のルール本文がバイト単位で同一であること）を確認するので、上の主張が上流の `sigma-cli` の変更で静かに古くなることを防ぎます。
+- このブロックは、検知パックが使うのと同じ道具で検証しました。`sigma check` を SigmaHQ の規約一式で回すと、エラー 0・issue 0 で通り、`sigma convert -t splunk` でクエリが生成されます（三つの下位ルールを 10 分の窓で `c-ip` に束ね、三つすべてを満たすと発火）。ただし Kurogaki のソースで根拠を固定できないため、`detections/` の、テストされるルールツリーには入れていません。そのツリーの「推定ではなく、ソースで確認したものだけを載せる」という原則を守るためです。これらの事実は、一度測っただけの数値ではありません。[`detections/tests/check-defense-template.sh`](../detections/tests/check-defense-template.sh) が、このガイドが変わるたびに CI で再び回し（`sigma check` の通過、splunk・eql・loki への変換、lucene・kusto の相関拒否、日本語版と英語版のルール本文がバイト単位で同一であること）を確認するので、上の主張が上流の `sigma-cli` の変更で静かに古くなることを防ぎます。
 - このテンプレートは相関（correlation）ルールなので、`sigma convert` がテンプレート全体を書き出すか、三つの下位ルールだけを書き出すかは、バックエンドが Sigma の相関変換に対応しているかに依存します。同じ固定バージョン（`sigma-cli` 3.1.0）で実測すると、テンプレート全体は Splunk（`-t splunk`）・Elasticsearch EQL（`-t eql`）・Grafana Loki（`-t loki`）で変換されます。一方、Microsoft の `kusto` バックエンド（Sentinel・Defender）と Elasticsearch Lucene（`-t lucene`）では相関ルールが変換されないため（`Backend does not support correlation rules`）、そのときは三つの下位ルールだけを変換し、「10 分の窓・同一の `c-ip`」という相関は製品の中で直接表現してください（例: Sentinel の予約分析ルールの `summarize ... by bin(TimeGenerated, 10m), <クライアント>`）。これは検知パックが文書化した移植性と同じであり、実測の対応表は [Sigma バックエンドの移植性](../detections/README.md#sigma-バックエンドの移植性) にまとめてあります。
 - 第2段階（プローブ）は、注入・トラバーサルのマーカー一覧に頼る粗い信号なので、単独では誤検知が多くなります。そのため三つの下位ルールの `level` は低く置き、三つが一つの送信元で一緒に現れる相関ルールでのみ、高い警報になるようにしました。
 - クライアントは `c-ip` で束ねています。プロキシや CDN の後ろなら、`X-Forwarded-For` から復元した実際のクライアントアドレスか、セッション識別子に変えてください。三つの段階をすべて要求するのが厳しすぎて見逃す事例があれば、三つのうち二つを満たせば発火するよう緩めてください。
@@ -385,7 +385,7 @@ Kurogaki の関与が疑われるとき、最初に確認することを順に�
 
 ## 参考
 
-- 派生元プロジェクト: [Autumn-27/artex](https://github.com/Autumn-27/artex) / [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)（AGPL-3.0。詳細は [NOTICE](../NOTICE) を参照）。
+- 派生元プロジェクト: `Autumn-27/artex`（2026-12 時点で GitHub 上に公開なし） / [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)（AGPL-3.0。詳細は [NOTICE](../NOTICE) を参照）。
 - 上位 [README のセキュリティおよび誤用に関する警告、使用の範囲、国内法の告知](../README.md)。
 - この日本語版が記載する日本の法令は、権限のないアクセスについての不正アクセス行為の禁止等に関する法律、業務妨害に当たるコンピューターの損壊等についての刑法第234条の2、個人情報の取扱いについての個人情報の保護に関する法律です。いずれも、条文の要件を満たす場合の話です。権限のない点検は、対象の所在地の法令でも問題になりえます。書面の許可と、合意した範囲を先に確保してから進めてください。
 - 一般的なウェブセキュリティのハードニングの標準的な参考: [OWASP Top 10](https://owasp.org/www-project-top-ten/)、[OWASP ASVS（アプリケーションセキュリティ検証標準）](https://owasp.org/www-project-application-security-verification-standard/)、[OWASP API Security Top 10](https://api-security.owasp.org/)。

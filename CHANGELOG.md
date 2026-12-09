@@ -10,7 +10,7 @@
 
 - **防御中心の独立プロジェクト `Kurogaki`（黒垣）として全面再構成しました。** Go モジュール（`github.com/Elysia20220909/kurogaki`）、CLI バイナリ（`cmd/kurogaki`）、環境変数（`KUROGAKI_*`）、認証 Cookie（`kurogaki_token`）、コンテナ構成・イメージ・ラベル、検知ルール・指標（`detections/`）、暗号ヘッダー（`KUROPQ01` / `KUROGAKI ML-DSA-87`）、Web UI ブランドおよびロゴ一式を `Kurogaki` に統一しました。
 - **オフライン耐量子署名鍵の後方互換性と暗号ドメイン分離の明記**：`selfupdate/signature.go` は新しい `KUROGAKI ML-DSA-87` PEM ヘッダーに加え、既存のオフライン署名鍵ファイル（`ARTEX ML-DSA-87` PEM ヘッダー）も読み取れるようにしています。一方、`secretbox`（HKDF ドメイン `kurogaki/secretbox/v1/`・`v2/`）および `pqarchive`（マジック `KUROPQ01`・HPKE info `kurogaki/pqarchive/v1`・PEM ヘッダー `KUROGAKI PQ ARCHIVE ...`）は独立プロジェクトとしてドメインを分離しているため、旧 ARTEX 環境で暗号化された保存データ・アーカイブ・アーカイブ鍵のインプレース移行は対象外です（復号時はフェイルクローズで拒否されます。新規データベースで運用を開始してください）。
-- **AGPL-3.0 準拠の帰属表示**：ルートに [`NOTICE`](NOTICE) を新設し、[`LICENSE`](LICENSE)（GNU AGPL-3.0）および `webfetch/LICENSE-APACHE-2.0`（Apache-2.0）とあわせて上流プロジェクトと改変日を明記しました。
+- **AGPL-3.0 準拠の帰属表示**：ルートに [`NOTICE`](NOTICE) を新設し、[`LICENSE`](LICENSE)（GNU AGPL-3.0）、`webfetch/LICENSE-APACHE-2.0`・`filetools/LICENSE-APACHE-2.0`（Apache-2.0）、および `web/LICENSE`（MIT）とあわせて上流プロジェクトと改変日を明記しました。
 
 ### 主要なセキュリティ・防御機能ベースライン（RFC 0001〜0011）
 

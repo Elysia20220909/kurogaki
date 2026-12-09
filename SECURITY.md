@@ -41,7 +41,7 @@
 
 ## サポートの範囲
 
-このリポジトリーは、派生元プロジェクト（[Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) および [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)、詳細は [`NOTICE`](NOTICE)）から独立発展させた、ボランティア維持のプロジェクト **Kurogaki** です。セキュリティ修正は、**最新のデフォルトブランチ**を基準に提供します。過去のリリースへの遡及的なバックポートは保証しません。派生元の原作コードに共通して該当する脆弱性であれば、あわせて [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) にも報告することをおすすめします。
+このリポジトリーは、派生元プロジェクト（`Autumn-27/ARTEX`［2026-12 時点で GitHub 上に公開なし］および [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)、詳細は [`NOTICE`](NOTICE)）から独立発展させた、ボランティア維持のプロジェクト **Kurogaki** です。セキュリティ修正は、**最新のデフォルトブランチ**を基準に提供します。過去のリリースへの遡及的なバックポートは保証しません。Kurogaki の脆弱性は、このリポジトリーの非公開セキュリティアドバイザリーへ報告してください。
 
 ## 範囲外の報告
 

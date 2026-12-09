@@ -360,8 +360,8 @@ See the [changelog (CHANGELOG.en.md)](CHANGELOG.en.md) for release history and t
 
 - **Attribution & Modification Notice (GNU AGPL-3.0 §5(a)):** see [`NOTICE`](NOTICE) and [`LICENSE`](LICENSE) at the repository root.
 - **Upstream lineage:**
-  - [Autumn-27/artex](https://github.com/Autumn-27/artex) (original upstream project, GNU AGPL-3.0)
-  - [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko) (initial defense/detection guide and localization foundation, GNU AGPL-3.0)
+  - `Autumn-27/artex` (original upstream project, GNU AGPL-3.0; no longer publicly accessible on GitHub as of 2026-12)
+  - [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko) (initial defense/detection guide and localization foundation, GNU AGPL-3.0; redirects to `artex-global`)
 - **Agent SDK & adapted tooling:**
   - [Autumn-27/norma](https://github.com/Autumn-27/norma) (Copyright 2026 Autumn-27, Apache License 2.0; external Go module dependency and basis for adapted `webfetch/` and `filetools/`)
 - **Localization & reasoning boundary:** To preserve agent decision-making quality, internal reasoning prompts remain in their original benchmarked language while user-facing outputs (findings, summaries, reports, chat replies), UI, and backend messages are localized in Japanese. Commands, payloads, code, URLs, and raw logs are preserved verbatim for analysis.

@@ -2,8 +2,6 @@
 
 [日本語](README.md) · English
 
-> [日本語](README.md) · English
-
 A single, machine-readable list of the unique fingerprints Kurogaki itself emits, for defenders who want the
 atomic indicators rather than the detection logic: drop [`kurogaki_indicators.csv`](kurogaki_indicators.csv)
 into a threat-intelligence platform, a SIEM lookup table, or a host-triage checklist. Every value is a

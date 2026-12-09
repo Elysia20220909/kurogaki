@@ -2,8 +2,6 @@
 
 [日本語](README.md) · English
 
-> [日本語](README.md) · English
-
 Deployable [Sigma](https://sigmahq.io) rules that formalize the pseudo-rules in the defense guide
 ([Japanese](../docs/defense.md) · [English](../docs/defense-en.md), section 4) into a vendor-neutral
 format you can convert to your own SIEM or EDR query language. Every indicator here is grounded in a

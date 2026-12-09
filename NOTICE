@@ -21,12 +21,12 @@ Upstream & Third-Party Attributions
 ================================================================================
 
 1. ARTEX (Original Upstream Project)
-   - Repository: https://github.com/Autumn-27/artex
+   - Historical Repository: https://github.com/Autumn-27/artex (no longer publicly accessible on GitHub as of 2026-12)
    - License: GNU Affero General Public License v3.0 (AGPL-3.0)
    - The full GNU AGPL-3.0 license text is preserved verbatim in LICENSE.
 
 2. artex-ko (Defense & Localization Lineage)
-   - Repository: https://github.com/jiwoochris/artex-ko
+   - Repository: https://github.com/jiwoochris/artex-ko (redirects to https://github.com/jiwoochris/artex-global)
    - License: GNU Affero General Public License v3.0 (AGPL-3.0)
    - Contributed the initial defense/detection guide structure, Sigma/Suricata
      detection test harness, and closed-loop verification foundations.

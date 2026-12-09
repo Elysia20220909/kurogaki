@@ -102,7 +102,7 @@
 
 ## 7. 上流・ライセンス・免責
 
-- 派生元：[Autumn-27/artex](https://github.com/Autumn-27/artex) / [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)（AGPL-3.0、[`NOTICE`](../NOTICE)）。Kurogaki も
+- 派生元：`Autumn-27/artex`（2026-12 時点で GitHub 上に公開なし） / [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)（AGPL-3.0、[`NOTICE`](../NOTICE)）。Kurogaki も
   AGPL-3.0 を継承します。
 - 本プロジェクトは無保証で提供されます。利用に伴う一切の責任は利用者が負います。
 - 本方針は、法令・契約・対象組織の規則に優先しません。それらに反する利用はできません。

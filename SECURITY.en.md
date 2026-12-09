@@ -32,7 +32,7 @@ Including the following in your report speeds up triage:
 
 ## Supported scope
 
-This repository is the volunteer-maintained independent project **Kurogaki**, evolved from [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) and [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko) (see [`NOTICE`](NOTICE)). Security fixes are provided against the **latest default branch**. We do not guarantee backports to earlier releases. If a vulnerability also affects the original upstream codebase independently of Kurogaki's changes, we recommend reporting it to [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) as well.
+This repository is the volunteer-maintained independent project **Kurogaki**, evolved from `Autumn-27/ARTEX` (no longer publicly accessible on GitHub as of 2026-12) and [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko) (see [`NOTICE`](NOTICE)). Security fixes are provided against the **latest default branch**. We do not guarantee backports to earlier releases. Please report vulnerabilities affecting Kurogaki through this repository's Private Vulnerability Reporting channel.
 
 ## Out of scope
 

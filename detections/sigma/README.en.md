@@ -2,8 +2,6 @@
 
 [日本語](README.md) · English
 
-> [日本語](README.md) · English
-
 The host, log, and SIEM layer of the Kurogaki detection set. These [Sigma](https://sigmahq.io) rules
 formalize the pseudo-rules in the defense guide ([Japanese](../../docs/defense.md) ·
 [English](../../docs/defense-en.md), section 4) into a vendor-neutral format you convert to your own

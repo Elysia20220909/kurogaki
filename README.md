@@ -359,8 +359,8 @@ docker compose --env-file .env.local -f docker-compose.local.yml stop
 
 - **帰属・改変告知（GNU AGPL-3.0 §5(a)）**：詳細はリポジトリルートの [`NOTICE`](NOTICE) と [`LICENSE`](LICENSE) を参照してください。
 - **派生元プロジェクト**：
-  - [Autumn-27/artex](https://github.com/Autumn-27/artex)（原典プロジェクト、GNU AGPL-3.0）
-  - [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)（防御・検知ガイドおよびローカライズ基盤、GNU AGPL-3.0）
+  - `Autumn-27/artex`（原典プロジェクト、GNU AGPL-3.0。2026-12 時点で GitHub 上に公開なし）
+  - [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)（防御・検知ガイドおよびローカライズ基盤、GNU AGPL-3.0。現 `artex-global` へリダイレクト）
 - **エージェント SDK・適応コンポーネント**：
   - [Autumn-27/norma](https://github.com/Autumn-27/norma)（Copyright 2026 Autumn-27、Apache License 2.0。外部 Go モジュール依存および `webfetch/`・`filetools/` の改変元）
 - **多言語と推論品質の方針**：エージェントの判断性能を保つため、内部の推論プロンプトは原文のまま維持し、利用者に見える成果物（検知結果・要約・レポート・対話応答）と UI・バックエンドメッセージを日本語化しています。コマンド・ペイロード・コード・URL・ログ原文は分析に必要なため変換しません。
