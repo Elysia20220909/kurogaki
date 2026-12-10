@@ -1037,6 +1037,8 @@ export interface LLMProfile {
   api_key_hint?: string;
   /** 保存済みの API キーを復号できない（RFC 0006）。キーを入力し直すまで使えない。 */
   key_unreadable?: boolean;
+  /** 保存済みのプロキシを復号できない（RFC 0006）。直接接続へ落とさず停止する。 */
+  proxy_unreadable?: boolean;
   rate_per_second: number;
   rate_per_minute: number;
   context_window_k?: number;
@@ -1244,6 +1246,9 @@ export interface Tool {
   exec?: Record<string, any>; // 自定义工具执行规格(kind!=builtin)
   deferred?: boolean; // schema 延迟(SearchExtraTools/ExecuteExtraTool)
   calls?: number; // persistent runtime invocation count (older APIs may omit it)
+  /** カスタム HTTP ツールの保存済みヘッダー・プロキシを復号できない（RFC 0006）。 */
+  headers_unreadable?: boolean;
+  proxy_unreadable?: boolean;
 }
 
 // ---- Stats ----

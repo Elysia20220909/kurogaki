@@ -94,14 +94,16 @@ func DSN() (dsn, source string, err error) {
 // (MVCC), so unlike the old SQLite store there is no process-wide write mutex.
 type DB struct {
 	*sql.DB
-	// profileKeys seals llm_profiles.api_key (RFC 0006). nil until SetProfileKeyBox.
-	profileKeys *secretbox.Box
+	// profileKeys seals llm_profiles.api_key; profileProxies seals llm_profiles.proxy (RFC 0006).
+	profileKeys    *secretbox.Box
+	profileProxies *secretbox.Box
 	// settingSecrets seals the secrets kept in settings; channelConfigs seals
 	// notification_channels.config (RFC 0006). nil until their Set…Box is called.
 	settingSecrets *secretbox.Box
 	channelConfigs *secretbox.Box
-	// mcpEnvs seals mcp_servers.env (RFC 0006, third stage). nil until SetMCPEnvBox.
-	mcpEnvs *secretbox.Box
+	// mcpEnvs seals mcp_servers.env; toolSecrets seals custom HTTP tools.exec headers/proxy (RFC 0006, third stage).
+	mcpEnvs     *secretbox.Box
+	toolSecrets *secretbox.Box
 }
 
 // ensureDatabase connects to the postgres system database and creates the target

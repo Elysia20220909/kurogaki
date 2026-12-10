@@ -2,14 +2,17 @@ package server
 
 import (
 	"context"
+	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/sha3"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io/fs"
 	"log"
 	"math"
@@ -163,10 +166,35 @@ type sessionClaims struct {
 	jwt.RegisteredClaims
 }
 
+// sessionSigningKey derives a dedicated 64-byte HMAC-SHA512 session signing key
+// from the master jwt.key using HKDF-SHA3-512 (RFC 0006 item 6 + RFC 0008),
+// separating JWT authentication from the master key used to derive secretbox keys.
+func sessionSigningKey(master []byte) []byte {
+	if len(master) == 0 {
+		return nil
+	}
+	sub, err := hkdf.Key(func() hash.Hash { return sha3.New512() }, master, nil, "kurogaki/session-jwt/v2", 64)
+	if err != nil {
+		return nil
+	}
+	return sub
+}
+
 // passwordFingerprint derives the token's password binding using HMAC-SHA512
-// (RFC 0008, NIST Category 5 margin). It is keyed because JWT payloads are
-// readable by the browser and must not expose the stored hash.
+// keyed with the separated session signing key (RFC 0006/0008). It is keyed
+// because JWT payloads are readable by the browser and must not expose the stored hash.
 func passwordFingerprint(key []byte, passwordHash string) string {
+	if passwordHash == "" {
+		return ""
+	}
+	mac := hmac.New(sha512.New, sessionSigningKey(key))
+	mac.Write([]byte("kurogaki-session-v2\x00" + passwordHash))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// passwordFingerprintRawV2 computes the pre-key-separation HS512 fingerprint keyed
+// directly with the raw master key, used only to verify legacy HS512 tokens during upgrade.
+func passwordFingerprintRawV2(key []byte, passwordHash string) string {
 	if passwordHash == "" {
 		return ""
 	}
@@ -212,7 +240,8 @@ func newSessionJTI() (string, error) {
 }
 
 // signSessionJWT issues a 7-day HS512 token for user Kurogaki carrying a unique
-// 128-bit jti (for RFC 0009 RED ICE revocation) and password binding (RFC 0008).
+// 128-bit jti (for RFC 0009 RED ICE revocation) and password binding (RFC 0006/0008),
+// signed with the HKDF-separated session key derived from key.
 func signSessionJWT(key []byte, passwordHash string) (string, error) {
 	jti, err := newSessionJTI()
 	if err != nil {
@@ -227,30 +256,48 @@ func signSessionJWT(key []byte, passwordHash string) (string, error) {
 			ExpiresAt: jwt.NewNumericDate(now.Add(jwtTTL)),
 			IssuedAt:  jwt.NewNumericDate(now),
 		},
-	}).SignedString(key)
+	}).SignedString(sessionSigningKey(key))
 }
 
 // parseSessionJWT returns the claims of a validly signed, non-expired HS512 or
 // legacy HS256 token.
 func parseSessionJWT(tokenStr string, key []byte) (*sessionClaims, bool) {
-	claims, _, ok := parseSessionJWTWithAlg(tokenStr, key)
+	claims, _, _, ok := parseSessionJWTWithMode(tokenStr, key)
 	return claims, ok
 }
 
 // parseSessionJWTWithAlg returns the validated claims and JWT signing algorithm
 // ("HS512" for current tokens or "HS256" for legacy pre-RFC 0008 tokens).
 func parseSessionJWTWithAlg(tokenStr string, key []byte) (*sessionClaims, string, bool) {
-	claims := &sessionClaims{}
-	t, err := jwt.ParseWithClaims(tokenStr, claims, func(*jwt.Token) (any, error) {
+	claims, alg, _, ok := parseSessionJWTWithMode(tokenStr, key)
+	return claims, alg, ok
+}
+
+// parseSessionJWTWithMode verifies tokenStr first against the HKDF-separated
+// session key (HS512 only) and falls back to the legacy raw master key (HS512/HS256)
+// so unexpired tokens issued before key separation keep working across an upgrade.
+func parseSessionJWTWithMode(tokenStr string, key []byte) (claims *sessionClaims, alg string, legacyRaw bool, ok bool) {
+	if sub := sessionSigningKey(key); len(sub) > 0 {
+		c := &sessionClaims{}
+		if t, err := jwt.ParseWithClaims(tokenStr, c, func(*jwt.Token) (any, error) {
+			return sub, nil
+		}, jwt.WithValidMethods([]string{
+			jwt.SigningMethodHS512.Alg(),
+		}), jwt.WithExpirationRequired()); err == nil && t.Valid {
+			return c, t.Method.Alg(), false, true
+		}
+	}
+	c := &sessionClaims{}
+	t, err := jwt.ParseWithClaims(tokenStr, c, func(*jwt.Token) (any, error) {
 		return key, nil
 	}, jwt.WithValidMethods([]string{
 		jwt.SigningMethodHS512.Alg(),
 		jwt.SigningMethodHS256.Alg(),
 	}), jwt.WithExpirationRequired())
 	if err != nil || !t.Valid {
-		return nil, "", false
+		return nil, "", false, false
 	}
-	return claims, t.Method.Alg(), true
+	return c, t.Method.Alg(), true, true
 }
 
 // authenticate validates the request's token and writes the error response when
@@ -268,7 +315,7 @@ func (s *Server) authenticateSession(w http.ResponseWriter, r *http.Request) (*s
 		writeErr(w, 401, authErrUnauthorized)
 		return nil, false
 	}
-	claims, alg, ok := parseSessionJWTWithAlg(tok, s.jwtKey)
+	claims, alg, legacyRaw, ok := parseSessionJWTWithMode(tok, s.jwtKey)
 	if !ok {
 		writeErr(w, 401, authErrTokenInvalid)
 		return nil, false
@@ -287,8 +334,12 @@ func (s *Server) authenticateSession(w http.ResponseWriter, r *http.Request) (*s
 		return nil, false
 	}
 	current := passwordFingerprint(s.jwtKey, hash)
-	if alg == jwt.SigningMethodHS256.Alg() {
-		current = passwordFingerprintLegacy(s.jwtKey, hash)
+	if legacyRaw {
+		if alg == jwt.SigningMethodHS256.Alg() {
+			current = passwordFingerprintLegacy(s.jwtKey, hash)
+		} else {
+			current = passwordFingerprintRawV2(s.jwtKey, hash)
+		}
 	}
 	if hmac.Equal([]byte(claims.PasswordFingerprint), []byte(current)) {
 		return claims, true

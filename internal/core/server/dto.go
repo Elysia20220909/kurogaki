@@ -608,8 +608,9 @@ type LLMProfileDTO struct {
 	Proxy      string `json:"proxy,omitempty"`
 	Model      string `json:"model"`
 	APIKeyHint string `json:"api_key_hint,omitempty"`
-	// 保存済みのキーを復号できない（RFC 0006）。キーの入力し直しを画面が促す。
+	// 保存済みのキー・プロキシを復号できない（RFC 0006）。再入力を画面が促す。
 	KeyUnreadable   bool    `json:"key_unreadable,omitempty"`
+	ProxyUnreadable bool    `json:"proxy_unreadable,omitempty"`
 	RatePerSecond   float64 `json:"rate_per_second"`
 	RatePerMinute   float64 `json:"rate_per_minute"`
 	ContextWindowK  int     `json:"context_window_k"`
@@ -642,10 +643,11 @@ func llmProfileDTO(p *db.LLMProfile) LLMProfileDTO {
 		Name:             p.Name,
 		Format:           p.Format,
 		BaseURL:          p.BaseURL,
-		Proxy:            p.Proxy,
+		Proxy:            maskProxyURL(p.Proxy),
 		Model:            p.Model,
 		APIKeyHint:       p.APIKeyHint,
 		KeyUnreadable:    p.APIKeyUnreadable,
+		ProxyUnreadable:  p.ProxyUnreadable,
 		RatePerSecond:    p.RatePerSecond,
 		RatePerMinute:    p.RatePerMinute,
 		ContextWindowK:   p.ContextWindowK,

@@ -1,6 +1,6 @@
 # RFC 0006：保存している秘密を暗号化する
 
-- 状態：提案（2026-12-03）。第 1 段階（鍵の分離、LLM の API キー、ログ接続の認証情報の鍵の移行、鍵の置き場所）を実装しました。第 2 段階（検索の API キー、通知チャネルの設定）を Draft で実装しています（2026-12-04）。第 3 段階のうち、設定の出口プロキシ（5 の `web_search_proxy`・`global_proxy`）を Draft で実装しています（2026-12-05）
+- 状態：実装完了（2026-12-10）。第 1 段階（鍵の分離・LLM API キー・ログ接続認証情報・鍵の置き場所）、第 2 段階（検索 API キー・通知チャネル設定）、第 3 段階（MCP サーバー環境変数/ヘッダー・出口プロキシ・`llm_profiles.proxy`・カスタム HTTP ツール `tools.exec` の `headers`/`proxy`）、およびログイン JWT 署名鍵の HKDF-SHA3-512 分離（旧鍵互換付き）とマスターキーローテーション CLI（`kurogaki secrets rotate-key`）まですべて実装しました
 - 作成：2026-12-03
 - 追跡：旧開発追跡 #184（第 1 段階の実装）
 - 追跡（第 2 段階）：旧開発追跡 #193（検索の API キー、通知チャネルの設定）、旧開発追跡 #192（3〜5）
@@ -382,11 +382,11 @@ jwt.key
 
 1. **（第 2 段階で実装）Brave・Tavily の検索の API キー（`settings`）。** 「第 2 段階：検索の API キーと通知チャネルの設定」のとおりです。
 2. **（第 2 段階で実装）通知チャネルの設定（`notification_channels.config`）。** 列ごと暗号化しました（決定事項 10）。
-3. **（第 3 段階で実装）MCP サーバーの環境変数・ヘッダー（`mcp_servers.env`）。** 「第 3 段階：MCP サーバーの環境変数・ヘッダー」のとおりです。
-4. **カスタムツールのヘッダー（`tools.exec`）。** 3 と同じです。
-5. **プロキシの URL に含まれるパスワード（`settings`、`llm_profiles.proxy`）。** 画面に全文を出しているので、表示の伏せ字とあわせて決めます。
-6. **ログインのトークンの署名鍵の分離。** 全員のログインが 1 回切れます。パスワードのハッシュを変える作業（別の PR）と時期を合わせるのがよいです。
-7. **鍵の交換（ローテーション）。** 古い鍵で開き、新しい鍵で書き直す手順と、鍵の版の持ち方が要ります。
+3. **（第 3 段階で実装）MCP サーバーの環境変数・ヘッダー（`mcp_servers.env`）。** `internal/core/db/mcp_secrets.go`・`internal/core/server/mcp_secrets.go` で実装済み。
+4. **（第 3 段階で実装）カスタム HTTP ツールのヘッダー・プロキシ（`tools.exec`）。** `internal/core/db/tool_secrets.go`・`internal/core/server/tool_secrets.go` で実装済み（用途 `custom-tool-secret`、文脈 `tools.exec/<key>`、宛先変更時 400、復号不能時 fail-closed）。
+5. **（第 3 段階で実装）プロキシの URL に含まれるパスワード（`settings`、`llm_profiles.proxy`）。** `web_search_proxy`・`global_proxy` および `llm_profiles.proxy`（用途 `llm-profile-proxy`、文脈 `llm_profiles.proxy/<id>`）を暗号化・伏せ字化・宛先変更時 400・復号不能時 fail-closed で実装済み。
+6. **（実装済み）ログインのトークンの署名鍵の分離。** `internal/core/server/auth.go` でマスターキーから HKDF-SHA3-512（`"kurogaki/session-jwt/v2"`）でセッション署名鍵を分離し、旧マスターキー直署名トークンとの段階的互換検証を保持しました。
+7. **（実装済み）鍵の交換（ローテーション）。** `DB.RotateMasterKey`（`internal/core/db/rotate_secrets.go`）とオフライン CLI `kurogaki secrets rotate-key`（`cmd/kurogaki/secrets.go`）により、全 7 種の保存秘密を単一トランザクションで再暗号化し、旧 `jwt.key` のバックアップ保存後に置換します。
 
 ### 3〜5 の設計（第 3 段階）
 
@@ -417,7 +417,7 @@ jwt.key
 - **browser MCP の `--proxy-server` に、ユーザー名とパスワードを渡しません。** これまでは、記録を止めているとグローバルプロキシの URL をそのまま渡し、`mcp_servers.args` に平文で残り、MCP の一覧の応答に出ていました。Chromium と Playwright は、この引数の資格情報を使わないと見ています（推測。確かめていません）。
 - 起動時の移行は、検索の API キーと同じ `EncryptLegacySecretSettings` を、プロキシの鍵名で呼びます。ログは別にしました（鍵名を「検索の API キー」と書かないため）。
 
-**残り（#192）。** `llm_profiles.proxy`（用途 `llm-profile-proxy`、文脈 `llm_profiles.proxy/<行の ID>`）、HTTP 型のカスタムツールの `tools.exec` の `proxy`・`headers`、MCP サーバーの環境変数・ヘッダー。1 つの PR の目安（800 行、目標）に収めるため分けました。
+**完了（2026-12-10）。** `llm_profiles.proxy`（用途 `llm-profile-proxy`）、HTTP 型カスタムツール `tools.exec` の `headers`・`proxy`（用途 `custom-tool-secret`）、MCP サーバーの環境変数・ヘッダー（用途 `mcp-server-env`）、JWT 署名鍵の HKDF 分離、およびマスターキーローテーション（`kurogaki secrets rotate-key`）まで全項目を実装しました。
 
 この段階に残る、設計上の限界です。
 

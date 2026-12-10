@@ -15,18 +15,60 @@ import (
 // ProfileKeyPurpose is the secretbox purpose of llm_profiles.api_key.
 const ProfileKeyPurpose = "llm-profile-api-key"
 
+// ProfileProxyPurpose is the secretbox purpose of llm_profiles.proxy (RFC 0006, item 5).
+const ProfileProxyPurpose = "llm-profile-proxy"
+
 var (
 	// ErrNoProfileKeyBox is returned when the legacy keys are to be encrypted but no box is set.
 	ErrNoProfileKeyBox = errors.New("no encryption key is set for LLM profile API keys")
 	// ErrProfileKeySealed rejects an API key that already looks like a sealed value:
 	// stored as given it would be read back as a value that does not open.
 	ErrProfileKeySealed = errors.New("the API key must not start with " + secretbox.Prefix)
+	// ErrNoProfileProxyBox is returned when legacy profile proxies are migrated without a box.
+	ErrNoProfileProxyBox = errors.New("no encryption key is set for LLM profile proxies")
+	// ErrProfileProxySealed rejects a proxy URL that already looks like a sealed value.
+	ErrProfileProxySealed = errors.New("the proxy URL must not start with a sealed prefix")
 )
 
 // SetProfileKeyBox sets the box that seals llm_profiles.api_key. The server sets it
 // once at startup, before it serves. Without a box, sealed keys are unreadable
 // (never returned as a key) and writes keep the plaintext form of older versions.
 func (d *DB) SetProfileKeyBox(b *secretbox.Box) { d.profileKeys = b }
+
+// SetProfileProxyBox sets the box that seals llm_profiles.proxy (RFC 0006).
+func (d *DB) SetProfileProxyBox(b *secretbox.Box) { d.profileProxies = b }
+
+func profileProxyContext(id int64) []byte {
+	return []byte("llm_profiles.proxy/" + strconv.FormatInt(id, 10))
+}
+
+func (d *DB) sealProfileProxy(id int64, proxy string) (string, error) {
+	if proxy == "" || d.profileProxies == nil {
+		return proxy, nil
+	}
+	return d.profileProxies.Seal([]byte(proxy), profileProxyContext(id))
+}
+
+// openProfileProxy replaces a sealed llm_profiles.proxy with the plaintext URL.
+// Fail-closed: if a sealed proxy cannot open (wrong key, wrong row, damaged value, no box),
+// Proxy is cleared and ProxyUnreadable is set so callers refuse to bypass to direct egress.
+func (d *DB) openProfileProxy(p *LLMProfile) {
+	stored := p.Proxy
+	p.Proxy, p.ProxyUnreadable = "", false
+	if stored == "" {
+		return
+	}
+	if !secretbox.IsSealed(stored) {
+		p.Proxy = stored
+		return
+	}
+	plain, err := d.profileProxies.Open(stored, profileProxyContext(p.ID))
+	if err != nil || len(plain) == 0 {
+		p.ProxyUnreadable = true
+		return
+	}
+	p.Proxy = string(plain)
+}
 
 // profileKeyContext binds a sealed key to its column and row, so a value copied
 // into another row or another column does not open there.
@@ -181,6 +223,64 @@ func (d *DB) encryptLegacyProfileKeys(ctx context.Context, onlyIDs []int64, hook
 			if err := hooks.afterRow(r.id); err != nil {
 				return out, err
 			}
+		}
+	}
+	return out, nil
+}
+
+// ProfileProxyMigration reports one EncryptLegacyProfileProxies run. It names profiles, never proxy URLs.
+type ProfileProxyMigration struct {
+	Encrypted  int
+	Unreadable []string
+}
+
+// EncryptLegacyProfileProxies seals every plaintext llm_profiles.proxy (RFC 0006, item 5).
+func (d *DB) EncryptLegacyProfileProxies(ctx context.Context) (ProfileProxyMigration, error) {
+	var out ProfileProxyMigration
+	if d.profileProxies == nil {
+		return out, ErrNoProfileProxyBox
+	}
+	type row struct {
+		id           int64
+		name, stored string
+	}
+	rows, err := d.QueryContext(ctx, `SELECT id, name, proxy FROM llm_profiles WHERE COALESCE(proxy,'') <> '' ORDER BY id`)
+	if err != nil {
+		return out, err
+	}
+	var todo []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.id, &r.name, &r.stored); err != nil {
+			rows.Close()
+			return out, err
+		}
+		todo = append(todo, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	for _, r := range todo {
+		if secretbox.IsSealed(r.stored) {
+			if _, err := d.profileProxies.Open(r.stored, profileProxyContext(r.id)); err != nil {
+				out.Unreadable = append(out.Unreadable, r.name)
+			}
+			continue
+		}
+		sealed, err := d.profileProxies.Seal([]byte(r.stored), profileProxyContext(r.id))
+		if err != nil {
+			return out, err
+		}
+		if back, err := d.profileProxies.Open(sealed, profileProxyContext(r.id)); err != nil || string(back) != r.stored {
+			return out, errors.New("a sealed LLM profile proxy did not open again; the row was left unchanged")
+		}
+		res, err := d.ExecContext(ctx, `UPDATE llm_profiles SET proxy=$1 WHERE id=$2 AND proxy=$3`, sealed, r.id, r.stored)
+		if err != nil {
+			return out, err
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			out.Encrypted++
 		}
 	}
 	return out, nil

@@ -37,9 +37,14 @@ func (s *Server) unlockStoredSecrets() {
 	if err != nil {
 		log.Fatalf("[auth] secrets key: %v", err)
 	}
+	toolSecrets, err := secretbox.New(s.jwtKey, db.CustomToolSecretPurpose)
+	if err != nil {
+		log.Fatalf("[auth] secrets key: %v", err)
+	}
 	s.m.pg.SetSettingSecretBox(settings)
 	s.m.pg.SetChannelConfigBox(channels)
 	s.m.pg.SetMCPEnvBox(mcpEnvs)
+	s.m.pg.SetToolSecretBox(toolSecrets)
 	s.m.loadSearchKeys()
 	// The egress proxies (third stage, item 5) share the settings key. NewManager blocked a
 	// sealed global proxy; now it opens, or stays blocked. The browser MCP follows (NewManager
@@ -52,10 +57,12 @@ func (s *Server) unlockStoredSecrets() {
 // the first, a failure is logged and the server keeps running: plaintext rows
 // still read, and the next start tries again.
 func (s *Server) encryptMoreStoredSecrets(ctx context.Context) {
+	logProfileProxyMigration(s.m.pg.EncryptLegacyProfileProxies(ctx))
 	logSettingSecretMigration(s.m.pg.EncryptLegacySecretSettings(ctx, secretSettingKeys))
 	logProxySettingMigration(s.m.pg.EncryptLegacySecretSettings(ctx, proxySettingKeys))
 	logChannelConfigMigration(s.m.pg.EncryptLegacyChannelConfigs(ctx))
 	logMCPEnvMigration(s.m.pg.EncryptLegacyMCPEnvs(ctx))
+	logToolSecretMigration(s.m.pg.EncryptLegacyToolSecrets(ctx))
 }
 
 // logSettingSecretMigration reports the run. It names settings keys and counts, never a value.

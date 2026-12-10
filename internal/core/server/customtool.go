@@ -93,8 +93,9 @@ func (s *Server) pgCreateCustomTool(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errCustomToolHTTPSchemaRequired)
 		return
 	}
-	if httpToolProxyInvalid(req.Kind, req.Exec) {
-		writeErr(w, 400, errCustomToolProxyInvalid)
+	cleanExec, _, _, err := prepareCustomToolExecSave(nil, req.Kind, req.Exec)
+	if err != nil {
+		writeErr(w, 400, err.Error())
 		return
 	}
 	if exist, _ := pg.GetTool(req.Key); exist != nil {
@@ -103,7 +104,7 @@ func (s *Server) pgCreateCustomTool(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := pg.CreateCustomTool(&db.Tool{
 		Key: req.Key, Description: req.Description, Schema: req.Schema, Agents: req.Agents,
-		Enabled: req.Enabled, Kind: req.Kind, Exec: req.Exec, Deferred: req.Deferred,
+		Enabled: req.Enabled, Kind: req.Kind, Exec: cleanExec, Deferred: req.Deferred,
 	}); err != nil {
 		writeErr(w, 500, err.Error())
 		return
@@ -139,13 +140,15 @@ func (s *Server) pgUpdateCustomTool(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errCustomToolHTTPSchemaRequired)
 		return
 	}
-	if httpToolProxyInvalid(req.Kind, req.Exec) {
-		writeErr(w, 400, errCustomToolProxyInvalid)
+	cleanExec, keepHeaders, keepProxy, err := prepareCustomToolExecSave(existing, req.Kind, req.Exec)
+	if err != nil {
+		writeErr(w, 400, err.Error())
 		return
 	}
 	if err := pg.UpdateCustomTool(&db.Tool{
 		Key: key, Description: req.Description, Schema: req.Schema, Agents: req.Agents,
-		Enabled: req.Enabled, Kind: req.Kind, Exec: req.Exec, Deferred: req.Deferred,
+		Enabled: req.Enabled, Kind: req.Kind, Exec: cleanExec, Deferred: req.Deferred,
+		KeepStoredHeaders: keepHeaders, KeepStoredProxy: keepProxy,
 	}); err != nil {
 		writeErr(w, 500, err.Error())
 		return
@@ -171,7 +174,8 @@ func (s *Server) pgDeleteCustomTool(w http.ResponseWriter, r *http.Request) {
 // real tool call — it runs arbitrary command/script/http on the server, which the
 // custom-tool feature already allows, so no new capability is granted.
 type testToolReq struct {
-	Kind   string          `json:"kind"` // command | script | http
+	Key    string          `json:"key,omitempty"` // optional existing tool key to resolve masked headers/proxy safely
+	Kind   string          `json:"kind"`          // command | script | http
 	Exec   json.RawMessage `json:"exec"`
 	Params map[string]any  `json:"params"`
 }
@@ -205,7 +209,20 @@ func (s *Server) pgTestCustomTool(w http.ResponseWriter, r *http.Request) {
 	case "script":
 		res, _ = s.runScriptTool(ctx, "test", req.Exec, params, tc)
 	case "http":
-		res, _ = s.runHTTPTool(ctx, req.Exec, params, tc)
+		var existing *db.Tool
+		if k := strings.TrimSpace(req.Key); k != "" {
+			existing, _ = pg.GetTool(k)
+		}
+		resolvedExec, keepHeaders, keepProxy, err := prepareCustomToolExecSave(existing, "http", req.Exec)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		if keepHeaders || keepProxy {
+			writeErr(w, 400, errCustomToolUnreadableHeadersDest.Error())
+			return
+		}
+		res, _ = s.runHTTPTool(ctx, resolvedExec, params, tc)
 	case "shell":
 		writeErr(w, 400, errCustomToolShellNoExec)
 		return
@@ -303,6 +320,7 @@ func (s *Server) customTools() ([]actool.CoreTool, error) {
 func (s *Server) buildCustomTool(t *db.Tool) actool.CoreTool {
 	schema := ensureSchema(t.Schema)
 	key, kind, execRaw := t.Key, t.Kind, t.Exec
+	headersUnreadable, proxyUnreadable := t.HeadersUnreadable, t.ProxyUnreadable
 	run := func(ctx context.Context, in json.RawMessage, tc *actool.ToolContext) (actool.Result, error) {
 		var params map[string]any
 		if len(in) > 0 {
@@ -317,6 +335,12 @@ func (s *Server) buildCustomTool(t *db.Tool) actool.CoreTool {
 		case "script":
 			return s.runScriptTool(ctx, key, execRaw, params, tc)
 		case "http":
+			if headersUnreadable {
+				return actool.Errorf("the HTTP tool's stored headers cannot be decrypted, so the request was not sent." + httpToolNoRetry), nil
+			}
+			if proxyUnreadable {
+				return actool.Errorf("the HTTP tool's stored proxy cannot be decrypted, so the request was not sent." + httpToolNoRetry), nil
+			}
 			return s.runHTTPTool(ctx, execRaw, params, tc)
 		default:
 			return actool.Errorf("未知自定义工具类型: " + kind), nil

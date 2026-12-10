@@ -303,9 +303,16 @@ func FuzzInvParseSessionJWT(f *testing.F) {
 		if h["alg"] == "HS256" {
 			newHash = sha256.New
 		}
-		mac := hmac.New(newHash, key)
-		mac.Write([]byte(parts[0] + "." + parts[1]))
-		if !hmac.Equal(mac.Sum(nil), sig) {
+		verifyWith := func(k []byte) bool {
+			mac := hmac.New(newHash, k)
+			mac.Write([]byte(parts[0] + "." + parts[1]))
+			return hmac.Equal(mac.Sum(nil), sig)
+		}
+		validSig := verifyWith(key)
+		if h["alg"] == "HS512" && !validSig {
+			validSig = verifyWith(sessionSigningKey(key))
+		}
+		if !validSig {
 			t.Fatal("J2: signature does not verify independently")
 		}
 		if claims.ExpiresAt == nil || !claims.ExpiresAt.After(time.Now()) {
