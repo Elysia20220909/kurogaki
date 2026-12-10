@@ -55,14 +55,16 @@ func (h *eventHub) publish(ev ObserveEvent) {
 // startProcessObserver polls /proc/<pid>/stat, /proc/<pid>/cwd, /proc/<pid>/fd,
 // and /proc/net/tcp{,6} to detect suspicious sockets opened by task processes
 // inside the runner without ever reading /proc/<pid>/environ or cmdline (#249).
-func startProcessObserver(stop <-chan struct{}, st *runnerState, dataDir string, hub *eventHub, interval time.Duration) {
+func startProcessObserver(stop <-chan struct{}, st *runnerState, dataDir string, hub *eventHub, dedup *ObserveDeduper, interval time.Duration) {
 	if hub == nil || dataDir == "" {
 		return
 	}
 	if interval <= 0 {
 		interval = time.Second
 	}
-	dedup := NewObserveDeduper(15 * time.Second)
+	if dedup == nil {
+		dedup = NewObserveDeduper(15 * time.Second)
+	}
 	go func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()

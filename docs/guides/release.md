@@ -12,7 +12,7 @@
 3. リポジトリのルートで次を実行します。
 
 ```sh
-./scripts/local-start.sh
+./scripts/dev/local-start.sh
 ```
 
 現在の UI と Go バックエンドをコンテナ内でビルドするので、ホストの Go・Node.js は不要です。初回ビルドは、イメージ、パッケージ、ブラウザランタイムを取得します。既定の UI は日本語です。`KUROGAKI_LOCALE=ko` を付けても日本語になります。
@@ -81,7 +81,7 @@ KUROGAKI_PROJECT_NAME=kurogaki-clean-check \
 KUROGAKI_LOCAL_IMAGE=kurogaki-clean-check:dev \
 KUROGAKI_LOCAL_PORT=18887 \
 KUROGAKI_LOCAL_PROXY_PORT=18888 \
-./scripts/local-start.sh
+./scripts/dev/local-start.sh
 ```
 
 [http://localhost:18887/setup/](http://localhost:18887/setup/) で、新しい初期設定画面を確認します。キーと DB をコピーしていないので、既存の開発者のログイン、LLM 接続、タスクとログが出てはいけません。このコマンドは自分のデータボリュームを作り、実際の点検や AI 調査を自動では実行しません。

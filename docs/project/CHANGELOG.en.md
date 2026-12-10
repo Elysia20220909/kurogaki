@@ -6,6 +6,14 @@ This document tracks changes in **Kurogaki**, following [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
+### Added & Hardened (v0.1.0 release)
+
+- **Completed RFC 0006 secrets-at-rest & master-key rotation (PR #1):** Added authenticated encryption, DTO masking, destination-change guards, and fail-closed runtime handling for `llm_profiles.proxy` and custom HTTP `tools.exec` (`headers`/`proxy`); separated session JWT HMAC-SHA512 signing keys via HKDF-SHA3-512 with legacy verification fallback; and added atomic cross-store master-key rotation (`DB.RotateMasterKey` and offline CLI `kurogaki secrets rotate-key`).
+- **Completed RFC 0011 KUROGAKI // CONTAINMENT OPS Phase 2 & Phase 3 (PR #2):** Added campaign Stages 4–5 (setsid orphan shield & multi-threat final lockdown), deterministic ChaCha8 Endless Defense with UTC daily seeds, 6 unlockable tactical modules (including real `closedloop.Evaluate` dry-run previews), 10 achievements, and optional default-OFF LLM Live Flavor Mode (`PublicView`-only prompt, 12s timeout, 400-token cap, strict control-tag sanitization, instant deterministic fallback).
+- **RFC 0005 5d Phase 2, dual-format tag verification, and test hardening (PR #3):** Added Linux `SECCOMP_RET_USER_NOTIF` real-time `connect`/`listen` syscall observation with automatic `/proc` fallback, OpenPGP (`.github/release-signers.asc`) + OpenSSH release tag verification, stabilized proxy own-side test port/NIC binding, and aligned script paths and `SHA256SUMS.mldsa87.sig` references across docs and workflows.
+
 ### Initial independent Kurogaki release structure (2026-12-10)
 
 - **Reorganized as an independent defense-first project, `Kurogaki — 黒柿（黒垣）`.** Unified the Go module (`github.com/Elysia20220909/kurogaki`), CLI binary (`cmd/kurogaki`), environment prefix (`KUROGAKI_*`), auth cookie (`kurogaki_token`), container images/labels/paths, detection rules and indicators (`detections/`), cryptographic headers (`KUROPQ01` / `KUROGAKI ML-DSA-87`), web UI branding, and original emblem assets under `Kurogaki`.

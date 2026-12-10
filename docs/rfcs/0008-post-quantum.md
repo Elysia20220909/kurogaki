@@ -2,7 +2,7 @@
 
 - 状態：実装済み（#299・ML-DSA-87 公開鍵ピン留め有効化済み）
 - 作成：2026-12-06
-- 対象：TLS 鍵交換（`cmd/kurogaki/listen.go`、`server/tls_pq.go`）、保存時暗号化（`secretbox`）、セッション JWT（`server/auth.go`）、リリース署名検証（`selfupdate/signature.go`、`scripts/sign-release.sh`）、アーカイブ／証跡のオフライン公開鍵暗号化（`pqarchive`、`cmd/kurogaki/pq.go`、`server/pq_archive.go`）
+- 対象：TLS 鍵交換（`cmd/kurogaki/listen.go`、`server/tls_pq.go`）、保存時暗号化（`secretbox`）、セッション JWT（`server/auth.go`）、リリース署名検証（`selfupdate/signature.go`、`scripts/release/sign-release.sh`）、アーカイブ／証跡のオフライン公開鍵暗号化（`pqarchive`、`cmd/kurogaki/pq.go`、`server/pq_archive.go`）
 - 関連：[RFC 0006（保存時の秘密の暗号化）](0006-secrets-at-rest.md)、[RFC 0007（管理者パスワードのハッシュ）](0007-password-hashing.md)、[通信の暗号](../security/transport-encryption.md)
 
 ## 概要
@@ -61,7 +61,7 @@ Kurogaki が扱う暗号処理の全体について、将来の大規模量子�
 - 検証ポリシー：
   - Ed25519（`SHA256SUMS.sig`）は常に必須です。
   - `selfupdate.releasePQKeys` に 1 本以上の ML-DSA-87 公開鍵がピン留めされている場合、`SHA256SUMS.mldsa87.sig` の存在と検証成功の両方を **必須（AND 条件・fail-closed）** とします。どちらか片方でも失敗すれば更新を拒否します。
-  - 鍵生成・署名は `kurogaki pq sign-keygen` / `kurogaki pq sign` および `scripts/sign-release.sh` でオフライン実行できます。
+  - 鍵生成・署名は `kurogaki pq sign-keygen` / `kurogaki pq sign` および `scripts/release/sign-release.sh` でオフライン実行できます。
 
 ### 4. アーカイブ／証跡のオフライン耐量子暗号化（`pqarchive`）
 

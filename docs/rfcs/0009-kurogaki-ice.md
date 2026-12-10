@@ -89,7 +89,7 @@ AI エージェントがプロンプトインジェクション等によって�
   - LEVEL 4 BLACK ICE または LEVEL 5 ABSOLUTE ICE 発動時、ハッシュ連鎖監査台帳・Liminal 統計・封鎖状態を含むフォレンジックバンドルをワークスペース外の `<keyDir>/ice-evidence/`（ディレクトリ `0700`・ファイル `0600`・原子的書き込み）へ自動出力。
   - 公開鍵は ①環境変数 `KUROGAKI_ARCHIVE_PQ_PUBKEY` → ②`<keyDir>/archive-pq.pub.pem`（自動検出、秘密鍵はサーバーに置かない）の順で解決し、[RFC 0008](0008-post-quantum.md) の `pqarchive.EncryptStream`（ハイブリッド HPKE `MLKEM1024-P384` / `MLKEM768-X25519`）で即時暗号化して `.json.pq` として保存。
   - 厳格モード `KUROGAKI_ICE_REQUIRE_PQ_EVIDENCE=1` を有効にすると、**起動時に `server.ValidateICEStartupConfig` で有効な公開鍵の存在を fail-fast 検証**し、未設定・破損時は起動を即座に中止。稼働中の発動時にも平文 `.json` フォールバックを fail-closed で拒否し、ICE ハッシュ連鎖へ拒否記録を残しつつ Web UI コンソールへ警告表示。未指定時は平文 `.json`＋SHA-256 へフォールバック。
-- **マルチコンテナ結合検証（`scripts/test-runner-isolation.sh` 第 16 節）**：
+- **マルチコンテナ結合検証（`scripts/lab/test-runner-isolation.sh` 第 16 節）**：
   - GitHub Actions `isolation` ジョブで、`postgres`・`kurogaki`・`runner`・実 `nginx:1.27-alpine` リバースプロキシの 4 コンテナ構成を起動し、①`:ro` ロックミラー改ざん不能とゼロウィンドウ再起動封鎖、②`MLKEM1024-P384` 証拠自動暗号化→`kurogaki pq decrypt` 復号往復、③実 Nginx 経由の未信頼ヘッダー検知と `KUROGAKI_TRUSTED_PROXIES` 複数クライアント IP 分離を自動検証。
 - **Web UI ICE コンソール（`/system/ice`）と防御専用ビルド対応（`server/defense_only.go`）**：
   - 防御専用ビルド（RFC 0003）でも `/api/ice/*` とサイドバー項目 `Kurogaki ICE` を有効化。

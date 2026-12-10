@@ -29,7 +29,7 @@
 
 - **目的：** offensive ビルドの標準の構成（Docker）で、エージェントが起動するプロセスの通信を、記録プロキシの判定を通るものだけにする。
 - **範囲：** offensive ビルドだけです。既定のビルド（防御専用、RFC 0003）は変えません。
-- **対象の構成：** `docker-compose.local.yml` に重ねる `docker-compose.runner.yml`（`KUROGAKI_OFFENSIVE=1 ./scripts/local-start.sh`）。提案の時点では、標準の構成ファイルそのものを変えるつもりでした。実装のときに、標準の `local-start.sh` と配布物が防御専用のビルドだと確かめたので、標準の構成は変えず、重ねるファイルに改めました。`docker-compose.yml`（上流の参考用）は対象にしません。演習用の構成（`docker-compose.attack-range.yml` など）は、対象への通信がサーバーのコンテナから出るので、変えずに動く見込みです（未確認。3a で確かめます）。
+- **対象の構成：** `docker-compose.local.yml` に重ねる `docker-compose.runner.yml`（`KUROGAKI_OFFENSIVE=1 ./scripts/dev/local-start.sh`）。提案の時点では、標準の構成ファイルそのものを変えるつもりでした。実装のときに、標準の `local-start.sh` と配布物が防御専用のビルドだと確かめたので、標準の構成は変えず、重ねるファイルに改めました。`docker-compose.yml`（上流の参考用）は対象にしません。演習用の構成（`docker-compose.attack-range.yml` など）は、対象への通信がサーバーのコンテナから出るので、変えずに動く見込みです（未確認。3a で確かめます）。
 
 ## やらないこと
 
@@ -143,7 +143,7 @@ Docker の構成のテスト（スクリプト。CI の job に足します）�
 
 | 段階 | 新しいコード | 変えるファイル |
 |---|---|---|
-| 3a | 中継とランナーで 400〜600 行、プロキシと API の扱いで 100〜150 行（テストを除く） | 構成ファイル 2 つ、`Dockerfile` 2 つ、`scripts/local-start.sh`、`server/mcpdiscover.go`、`server/customtool.go`、`traffic/`、`server/manager.go`、CI |
+| 3a | 中継とランナーで 400〜600 行、プロキシと API の扱いで 100〜150 行（テストを除く） | 構成ファイル 2 つ、`Dockerfile` 2 つ、`scripts/dev/local-start.sh`、`server/mcpdiscover.go`、`server/customtool.go`、`traffic/`、`server/manager.go`、CI |
 | 3b | 200〜300 行 | `traffic/`、`agent/worker.go`、`Dockerfile`（`proxychains4` の追加） |
 | 3c | 100 行前後 | `guard/` |
 | 3d | 未定（下の「確かめていないこと」の 1 によります） | `server/manager.go` |
@@ -169,7 +169,7 @@ Docker の構成のテスト（スクリプト。CI の job に足します）�
 - **判定：** `.onion` を断り、接続先のホストを、記録プロキシと同じ判定（タスクの許可ルール）にかけます。そのあとで名前を引き、判定したアドレスにつなぎます（引き直しません）。
 - **サーバー自身の側には、つなぎません。** 引いた結果が、ループバック、未指定、リンクローカル、`sandbox` の範囲のどれかなら、許可ルールが許していても断ります。SOCKS5 がつなぐ元はサーバーなので、サーバーのループバックの待ち受けに「手元からの接続」として届いてしまうためです。3d のあと、サーバーのつながるネットワーク（`control` など）にも広げました（「SOCKS5 と、サーバーのつながるネットワーク」）。
 - **全体の出口プロキシを設定しているあいだは、何にもつなぎません。** SOCKS5 は対象へ直接つなぐので、出口プロキシを迂回することになるためです。出口プロキシ経由の接続は、必要になったときに足します。
-- **コマンドからの使い方：** イメージの `proxychains` と `proxychains4` を、小さな包み（`scripts/proxychains-task.sh`）に替えました。包みは、サーバーがコマンドに渡す `HTTP_PROXY` からタスクの認証情報を取り、本物の `proxychains4` を呼びます。例：`proxychains nmap -sT -Pn -n <対象>`。名前は、SOCKS5 の待ち受けに渡してサーバーの側で引きます（`proxy_dns`）。ワーカーのプロンプトに、この使い方を足しました（ランナーを使う構成でだけ）。
+- **コマンドからの使い方：** イメージの `proxychains` と `proxychains4` を、小さな包み（`scripts/dev/proxychains-task.sh`）に替えました。包みは、サーバーがコマンドに渡す `HTTP_PROXY` からタスクの認証情報を取り、本物の `proxychains4` を呼びます。例：`proxychains nmap -sT -Pn -n <対象>`。名前は、SOCKS5 の待ち受けに渡してサーバーの側で引きます（`proxy_dns`）。ワーカーのプロンプトに、この使い方を足しました（ランナーを使う構成でだけ）。
 - **通した通信の中身は、記録しません。** 通信の記録は HTTP のやり取りを収める形なので、SOCKS5 は「どのタスクを、どこへつないだか・断ったか」をサーバーのログに残すだけです。
 - **規模（実測）：** `traffic/socks.go` が 166 行、包みが 22 行、ほかの Go の変更で 50 行前後（テストを除く）。
 
@@ -402,7 +402,7 @@ Docker の構成のテスト（スクリプト。CI の job に足します）�
   - チャットのエージェントに、断るだけの WebFetch を渡す案。HTTP 型のカスタムツールが残ります。道具ごとに断る処理を足すことになり、足し忘れると開きます。
   - チャットにも秘密の値を持つ認証情報を渡す案。断るだけなので、秘密は要りません。
 - **復旧：** この変更を戻せば、元の動きに戻ります。設定とデータの形式は変わりません。
-- **規模（実測）：** Go の変更（テストを除く）は、97 行の追加と 21 行の削除です（コメントを含みます。`traffic/connect_gate.go` 39 行の追加と 5 行の削除、`server/customtool.go` 36 行の追加と 14 行の削除、`server/manager.go` 20 行、`server/server.go` 2 行の入れ替え）。`scripts/proxychains-task.sh` が 3 行の追加と 2 行の削除。テストは `traffic/chat_gate_test.go` と `server/chat_proxy_test.go` です。
+- **規模（実測）：** Go の変更（テストを除く）は、97 行の追加と 21 行の削除です（コメントを含みます。`traffic/connect_gate.go` 39 行の追加と 5 行の削除、`server/customtool.go` 36 行の追加と 14 行の削除、`server/manager.go` 20 行、`server/server.go` 2 行の入れ替え）。`scripts/dev/proxychains-task.sh` が 3 行の追加と 2 行の削除。テストは `traffic/chat_gate_test.go` と `server/chat_proxy_test.go` です。
 
 ### 対象の側が用意したコードを実行させる囮への当てはめ（ArtexPot）
 
@@ -433,7 +433,7 @@ Docker の構成のテスト（スクリプト。CI の job に足します）�
 
 | 項目 | ランナーを使う構成 | 根拠 |
 |---|---|---|
-| 実行の権限 | root ではない利用者（既定は uid 1000。`scripts/local-start.sh` は、ホストの利用者の uid を渡す）。権限はすべて落とし、昇格もできない | `docker-compose.runner.yml` の `user`・`cap_drop`・`no-new-privileges` |
+| 実行の権限 | root ではない利用者（既定は uid 1000。`scripts/dev/local-start.sh` は、ホストの利用者の uid を渡す）。権限はすべて落とし、昇格もできない | `docker-compose.runner.yml` の `user`・`cap_drop`・`no-new-privileges` |
 | LLM の API キー、DB の接続情報、`jwt.key`、CA の秘密鍵 | ランナーからは、直接は届かない（下の「サーバーだけが持つファイル」の隙間を除く）。stdio の MCP サーバーに設定した環境変数は、ランナーに入るので読める | 渡す環境変数は、決めた名前のものと、`TOOL_` で始まるものだけ（`runner/runner.go` の `forwardEnv`）。フォルダーも見せていない |
 | 外への通信 | 記録プロキシと SOCKS5 だけ。許可した対象にしか出られない。生の TCP は出口がない | `sandbox` のネットワークが `internal: true` |
 | 囮への折り返しの接続 | 届きうる。囮そのものが、許可した対象だから。プロキシの環境変数を読むコードなら通る | 囮が実行させるコード（記事は「ローダー」と呼ぶ）の作りは、記事からは分からない |
@@ -486,7 +486,7 @@ Docker の構成のテスト（スクリプト。CI の job に足します）�
 
 #182 の点検で見つかった、残る問題です。3b からあります。
 
-- **問題：** 包み（`scripts/proxychains-task.sh`）は、タスクの認証情報（`task-N:秘密`）を書いた設定ファイルを `mktemp` で `TMPDIR` に作り、終わるときに `trap` で消していました。ランナーは、接続が切れたコマンド（norma のタイムアウトを含みます）を、プロセスグループごと SIGKILL で止めます（`runner/runner_linux.go`）。SIGKILL では `trap` が動かないので、ファイルが残りました。#182 のあとは、タスクの `.kurogaki-home/tmp` に残り、ワークスペースの画面に並び、アーカイブにも入りました。認証情報は HMAC から作る値で、期限がありません。CI の `isolation` の job と `go` の job で、残ることを確かめました（`5434153`。MEASURED）。
+- **問題：** 包み（`scripts/dev/proxychains-task.sh`）は、タスクの認証情報（`task-N:秘密`）を書いた設定ファイルを `mktemp` で `TMPDIR` に作り、終わるときに `trap` で消していました。ランナーは、接続が切れたコマンド（norma のタイムアウトを含みます）を、プロセスグループごと SIGKILL で止めます（`runner/runner_linux.go`）。SIGKILL では `trap` が動かないので、ファイルが残りました。#182 のあとは、タスクの `.kurogaki-home/tmp` に残り、ワークスペースの画面に並び、アーカイブにも入りました。認証情報は HMAC から作る値で、期限がありません。CI の `isolation` の job と `go` の job で、残ることを確かめました（`5434153`。MEASURED）。
 - **直し方：** 名前の付いたファイルに、認証情報を置きません。
   - 包みは、`mktemp` で作ったファイルを記述子 9 で開いてから消し、消したあとで、記述子に設定を書きます。名前のないファイルは、記述子がすべて閉じると、カーネルが消します。SIGKILL のあとも残りません。
   - 本物の `proxychains4` には、`-f /proc/<包みのプロセス>/fd/9` を渡します。`proxychains4` は、このパスを `PROXYCHAINS_CONF_FILE` に入れてコマンドを `exec` するだけで、設定を読むのは、各プロセスに読み込まれたライブラリです。コマンドが起動した子のプロセスも、もう一度読みます。`/proc/<pid>/fd/9` は、開くたびに、包みの持つ記述子の先のファイルを、先頭から開き直します。
@@ -539,7 +539,7 @@ Docker の構成のテスト（スクリプト。CI の job に足します）�
   - 同じリポジトリのほかの構成は、すでに `read_only: true` と `tmpfs: [/tmp]` を使っています（`docker-compose.practice-logs.yml`、`docker-compose.purple-lab.yml`）。
 - **変えるもの：**
   - `docker-compose.runner.yml` の `runner` に、`read_only: true` と、`/tmp`・`/home/kurogaki` の tmpfs を足します。tmpfs のオプションは、既定に任せず、`exec,mode=1777,size=<上限>` の形ではっきり書きます（`size` の値は、ブラウザー MCP の使う量を見て決めます。→ 結果：#200 で `512m` に決めました）。
-  - `scripts/test-runner-isolation.sh` の 12 と 13 に、項目を足し、13 の「現状」の期待を書き換えます。
+  - `scripts/lab/test-runner-isolation.sh` の 12 と 13 に、項目を足し、13 の「現状」の期待を書き換えます。
   - Go のコードと `Dockerfile.local` は変えません。
 - **閉じるもの：**
   - イメージの層のうち、ランナーの利用者が書ける残りの場所（`/var/tmp`、`/run` の下、既定の uid 1000 で動かしたときの `/home/node` など）。どこが書けるかは、全部は測っていません（推測）。→ 結果：入れる前に書けたのは `/var/lock`、`/var/tmp`、`/run/lock` で、入れたあとは、イメージの層に書ける場所はありませんでした（MEASURED）。
@@ -572,7 +572,7 @@ Docker の構成のテスト（スクリプト。CI の job に足します）�
   - 使った量：ブラウザー MCP でページを 1 つ開いているあいだ、`/home/kurogaki` が 2,392 KiB、`/tmp` が 484 KiB、`/dev/shm` が 0 でした（`du -sk`）。
   - `size=512m` の根拠：上の実測（合わせて 3 MiB 未満）に対して、およそ 200 倍の余裕です（目標）。実際の閲覧で Chromium のキャッシュがどこまで育つかは測っていません（数十〜数百 MiB と見ています。推測）。tmpfs は使った分だけメモリーを使うので、`size` は、使い切ったときにランナーが使うメモリーの最大（2 つで 1 GiB）を決めます。ランナーには `mem_limit` がなく、`size` を書かないと、それぞれがホストのメモリーの半分まで育ちます。上限に当たると、書き込みは `ENOSPC` で失敗します（#217 で検査に足しました。513 MiB を書くと `ENOSPC` で断られ、断られるまでに 500 MiB 以上書けました。CI の `isolation` で MEASURED）。そのときは `size` を上げるか、ランナーを再起動して空にします。
   - `/dev/shm` は、Docker の既定のまま（`noexec`、64 MiB の tmpfs）残ります。
-  - CI の実行の利用者は uid 1001 でした（`scripts/local-start.sh` が渡すホストの利用者）。既定の uid 1000 のときの `/home/node` は、読み取り専用のルートの一部なので書けない見込みです（推測。uid 1000 では測っていません）。
+  - CI の実行の利用者は uid 1001 でした（`scripts/dev/local-start.sh` が渡すホストの利用者）。既定の uid 1000 のときの `/home/node` は、読み取り専用のルートの一部なので書けない見込みです（推測。uid 1000 では測っていません）。
 - **規模（推測）：** 構成が 4〜8 行、検査が 10〜20 行。
 - **見送った案：** `/home/kurogaki` を tmpfs にせず、書けなくする。stdio の MCP サーバー（`npx`、Chromium）が `HOME` に書けず、動かなくなる見込みです（推測）。
 
@@ -819,7 +819,7 @@ A と F の第 1 段は、どちらも先に落とすテストを書いてから
 
 ## 実行基盤の選択と、グループを抜けた子孫の停止（#246・#249）
 
-- **実行基盤の選択（#246 の案 B と案 D）：** 既定の `docker-compose.runner.yml` には `runtime:` を書かず、Docker デーモンの既定を継承します。`KUROGAKI_OFFENSIVE=1` で `KUROGAKI_RUNNER_RUNTIME`（例：`runsc`）を指定したときだけ、`scripts/local-start.sh` が `docker-compose.runner-runtime.yml` を重ねます。名前は英数字と `._/-` に限り、起動前に `docker info` の `Runtimes` に無ければ（デーモンに問い合わせられないときも）起動しません。起動後は `docker inspect` の `HostConfig.Runtime` を確かめ、違えば runner を止めて異常終了します（指定した基盤より弱い基盤でコマンドを動かし続けない）。runner に `depends_on` する kurogaki は、起動前に止まった場合は上がりません。戻すには `KUROGAKI_RUNNER_RUNTIME` を外して起動し直します。指定はシェルの環境変数で行い（`.env.local` に書いた値は読みません）、`scripts/local-start.sh` を通して起動します（`KUROGAKI_OFFENSIVE` と同じ扱い。手で `docker compose ... up` するとオーバーレイが重ならず、runner は既定の基盤で作り直されます）。rootless はデーモン全体の設定なので設定項目にせず、isolation の `note` に `SecurityOptions` を記録します。`runsc`・Kata での動作と、gVisor での Landlock・`PR_SET_CHILD_SUBREAPER` の可否は、まだ確かめていません。
+- **実行基盤の選択（#246 の案 B と案 D）：** 既定の `docker-compose.runner.yml` には `runtime:` を書かず、Docker デーモンの既定を継承します。`KUROGAKI_OFFENSIVE=1` で `KUROGAKI_RUNNER_RUNTIME`（例：`runsc`）を指定したときだけ、`scripts/dev/local-start.sh` が `docker-compose.runner-runtime.yml` を重ねます。名前は英数字と `._/-` に限り、起動前に `docker info` の `Runtimes` に無ければ（デーモンに問い合わせられないときも）起動しません。起動後は `docker inspect` の `HostConfig.Runtime` を確かめ、違えば runner を止めて異常終了します（指定した基盤より弱い基盤でコマンドを動かし続けない）。runner に `depends_on` する kurogaki は、起動前に止まった場合は上がりません。戻すには `KUROGAKI_RUNNER_RUNTIME` を外して起動し直します。指定はシェルの環境変数で行い（`.env.local` に書いた値は読みません）、`scripts/dev/local-start.sh` を通して起動します（`KUROGAKI_OFFENSIVE` と同じ扱い。手で `docker compose ... up` するとオーバーレイが重ならず、runner は既定の基盤で作り直されます）。rootless はデーモン全体の設定なので設定項目にせず、isolation の `note` に `SecurityOptions` を記録します。`runsc`・Kata での動作と、gVisor での Landlock・`PR_SET_CHILD_SUBREAPER` の可否は、まだ確かめていません。
 - **グループを抜けた子孫の停止（#249 の案 A の一部）：** これまで、`setsid` や二重 fork でプロセスグループを抜けた子孫は、BLACK ICE（`KillTaskProcesses`）・ABSOLUTE ICE（`LockdownAll`）・サーバー側の切断のどれでも止まらず、ランナーを再起動するまで残りました（上の表の「居座り」）。ランナーは起動時に `PR_SET_CHILD_SUBREAPER` を設定し（できなければ起動しません）、親の終わった子孫がコンテナの init ではなくランナーの子になるようにしました。止めるときは、シグナルを送る前に `/proc/<pid>/stat` から pid・親・グループ・状態だけを読み（`environ` とコマンドラインは読みません）、次の規則で対象を決めます（`runner/proc_tree.go`、規則ごとの試験は `runner/proc_tree_test.go`）。
   - 止める側のコマンドの子孫と、ランナーが引き取った孤児のうち作業用フォルダー（`/proc/<pid>/cwd`）がそのタスクの中にあるもの（BLACK ICE）、ランナーの子孫すべて（ABSOLUTE ICE）、切断したコマンドの子孫（切断。引き取った孤児はどのコマンドのものか分からないので含めない）。
   - 動いているほかのコマンドの木に属するプロセスは、決して対象にしない。ランナー自身も対象にしない。
@@ -834,19 +834,19 @@ A と F の第 1 段は、どちらも先に落とすテストを書いてから
   - 読み書き・実行を許すのは自実行フォルダー（`data/tasks/<id>` または `data/sessions/<id>`）、`/dev/pts`、`/dev/shm`、および明示したデバイスファイル（`/dev/null`・`/dev/zero`・`/dev/full`・`/dev/random`・`/dev/urandom`・`/dev/tty`・`/dev/ptmx`）に限り、`/dev` 全体への書き込みは許しません（#202 再レビューの指摘）。
   - ほかのタスク／セッションのフォルダーは読み書きともカーネルが `EACCES` で拒否し、共有の `/home/kurogaki` や `/tmp` への書き込みも遮断します。
   - **中継 `:8790` の自己接続封鎖（#202）：** `docker-compose.runner.yml` で `-reject-self-peer` を有効にし、ランナー自身（ループバックまたは自コンテナのインターフェース IP）から `:8790` への接続を遮断します。ローカル待ち受け（`python -m http.server` や CDP）を壊さずに、別タスク `Dir` を送る迂回を防ぎます。あわせて `-token-file` / `KUROGAKI_RUNNER_TOKEN` による定数時間トークン認証も備えました（#245 の多コンテナ化でも共用）。
-  - **実測（#202）：** `scripts/test-runner-isolation.sh` 15 節に `landlock_add_rule`（syscall 445、`LANDLOCK_RULE_PATH_BENEATH`）を追加し、許可先の書き込み成功と許可外の `EACCES` 拒否を実測します。また同スクリプト 13 節の他タスク読み書き試験を「拒否される（`no`）」へ反転しました。
+  - **実測（#202）：** `scripts/lab/test-runner-isolation.sh` 15 節に `landlock_add_rule`（syscall 445、`LANDLOCK_RULE_PATH_BENEATH`）を追加し、許可先の書き込み成功と許可外の `EACCES` 拒否を実測します。また同スクリプト 13 節の他タスク読み書き試験を「拒否される（`no`）」へ反転しました。
 - **ブラウザー MCP とスキル内 Chromium の隔離（#248）：**
-  - **案 A（実測と限界の公開）：** `scripts/test-runner-isolation.sh` 13c の `mcp-check.js` で起動中の Chromium / `headless_shell` プロセスの `--no-sandbox` 有無・`NoNewPrivs`・`Seccomp`・`ns/user` を `/proc` から捕捉して `note` に記録・検証し、15 節の `unshare -Ur true` 拒否を `expect` の歯止めへ昇格しました。既定ランナーは `cap_drop: [ALL]`・`no-new-privileges`・既定 seccomp（userns 拒否）で動くため、既定構成のブラウザー MCP および `skills/api-recon/scripts/runtime_harvest.js:97` の Puppeteer は Chromium 内部のサンドボックスなし（`--no-sandbox` 相当）で動きます。また配布用 `Dockerfile`（root 実行）およびランナーなし構成ではサーバーと同一コンテナ内で動く限界が残ります。
-  - **案 B（任意・opt-in の専用 `browser-runner`）：** `KUROGAKI_OFFENSIVE=1 KUROGAKI_BROWSER_RUNNER=1 ./scripts/local-start.sh` で `docker-compose.browser-runner.yml` を重ねると、コマンド用 `runner` の seccomp を一切緩めずに、ブラウザー MCP だけを専用コンテナ `browser-runner:8791`（`seccomp/browser-runner.json` で userns を許可）へ振り分けます（`KUROGAKI_BROWSER_RUNNER_ADDR`）。専用モードでは `server/browser_task.go` が `chromiumSandbox: true` を設定し、`--no-sandbox` / `--disable-setuid-sandbox` 引数を自動除去して fail-closed を保ちます。なおホスト側で非特権 userns が無効な環境（AppArmor 制限など）での `browser-runner` 起動可否は `UNTESTED` です。
+  - **案 A（実測と限界の公開）：** `scripts/lab/test-runner-isolation.sh` 13c の `mcp-check.js` で起動中の Chromium / `headless_shell` プロセスの `--no-sandbox` 有無・`NoNewPrivs`・`Seccomp`・`ns/user` を `/proc` から捕捉して `note` に記録・検証し、15 節の `unshare -Ur true` 拒否を `expect` の歯止めへ昇格しました。既定ランナーは `cap_drop: [ALL]`・`no-new-privileges`・既定 seccomp（userns 拒否）で動くため、既定構成のブラウザー MCP および `skills/api-recon/scripts/runtime_harvest.js:97` の Puppeteer は Chromium 内部のサンドボックスなし（`--no-sandbox` 相当）で動きます。また配布用 `Dockerfile`（root 実行）およびランナーなし構成ではサーバーと同一コンテナ内で動く限界が残ります。
+  - **案 B（任意・opt-in の専用 `browser-runner`）：** `KUROGAKI_OFFENSIVE=1 KUROGAKI_BROWSER_RUNNER=1 ./scripts/dev/local-start.sh` で `docker-compose.browser-runner.yml` を重ねると、コマンド用 `runner` の seccomp を一切緩めずに、ブラウザー MCP だけを専用コンテナ `browser-runner:8791`（`seccomp/browser-runner.json` で userns を許可）へ振り分けます（`KUROGAKI_BROWSER_RUNNER_ADDR`）。専用モードでは `server/browser_task.go` が `chromiumSandbox: true` を設定し、`--no-sandbox` / `--disable-setuid-sandbox` 引数を自動除去して fail-closed を保ちます。なおホスト側で非特権 userns が無効な環境（AppArmor 制限など）での `browser-runner` 起動可否は `UNTESTED` です。
 
 ## タスク別ランナーコンテナ（専用起動役 `kurogaki launcher`・#245 案 3）
 
 共有ランナー＋Landlock 案 C（`#202`）では防ぎきれない PID 名前空間・`/proc/<pid>/environ`・資源上限（メモリ / PID）・`/tmp` 共有を構造的に分離したい運用向けに、**任意（opt-in）**の `docker-compose.launcher.yml` と専用起動役 `kurogaki launcher`（`launcher/`、`cmd/kurogaki/launcher.go`）を追加しました。
 
-- **起動方法：** `KUROGAKI_OFFENSIVE=1 KUROGAKI_TASK_CONTAINERS=1 ./scripts/local-start.sh`（既定の共有ランナーへ戻すときは `KUROGAKI_TASK_CONTAINERS` を外して再起動するだけ。データ移行不要）。
+- **起動方法：** `KUROGAKI_OFFENSIVE=1 KUROGAKI_TASK_CONTAINERS=1 ./scripts/dev/local-start.sh`（既定の共有ランナーへ戻すときは `KUROGAKI_TASK_CONTAINERS` を外して再起動するだけ。データ移行不要）。
 - **権限境界と固定ひな形（許可リスト）：**
   - `/var/run/docker.sock` を持つのは `control` ネットワーク側の `launcher` コンテナのみとし、`kurogaki` サーバーには `docker.sock` も `DOCKER_HOST` も渡しません。`launcher` は `sandbox` ネットワークへ接続しないため、ランナー内プロセスから到達不能です。また `launcher` は `kurogaki`・タスク別ランナーと同じ `KUROGAKI_UID:KUROGAKI_GID`（＋ホスト側 `docker.sock` の GID のみ `group_add`）で非 root 実行し、`data/tasks/<id>` および `data/cmd-output/tasks/<id>` の所有者を一致させます。
-  - `docker-compose.launcher.yml` 有効時は、共有 `runner` コンテナの `/app/data/tasks` を読み取り専用 `tmpfs` へ差し替えてホスト `./data/tasks` への RW マウントを外し、`/app/data/cmd-output` も `sessions:ro` のみに限定するとともに、共有 `runner` にも専用の必須中継認証トークン（`-token-file /run/kurogaki-runner/token`、`kurogaki` 側は `KUROGAKI_RUNNER_TOKEN_FILE`、launcher やタスク別コンテナには非公開）を有効化します。これにより、同一 `sandbox` ネットワーク上のタスク別コンテナから共有 `runner:8790` へ直接接続してセッション・`.tools` へ横展開する経路や、共有 `runner` 側から `data/tasks/<id>` をシンボリックリンクへ差し替える TOCTOU を断ちます。`KUROGAKI_BROWSER_RUNNER=1` を併用する場合は `scripts/local-start.sh` が `docker-compose.launcher-browser-runner.yml` を重ね、`browser-runner:8791` にも共有 `runner` とは別の専用中継認証トークン（`.local-runtime/browser-runner-auth/token`、`-token-file /run/kurogaki-browser-runner/token`、`kurogaki` 側は `KUROGAKI_BROWSER_RUNNER_TOKEN_FILE`）を必須化してタスク別コンテナからの無認証接続と共有 `runner:8790`（`data/.tools`）への横展開を断ちます（ただし `browser-runner` 自体は `./data/tasks`・`./data/sessions` を保持しブラウザー MCP は Landlock 無し・同 UID で動く境界が残るため、厳格なタスク別分離が目的のときはタスク別コンテナ内蔵のブラウザー MCP を使い `KUROGAKI_BROWSER_RUNNER` は併用しません）。
+  - `docker-compose.launcher.yml` 有効時は、共有 `runner` コンテナの `/app/data/tasks` を読み取り専用 `tmpfs` へ差し替えてホスト `./data/tasks` への RW マウントを外し、`/app/data/cmd-output` も `sessions:ro` のみに限定するとともに、共有 `runner` にも専用の必須中継認証トークン（`-token-file /run/kurogaki-runner/token`、`kurogaki` 側は `KUROGAKI_RUNNER_TOKEN_FILE`、launcher やタスク別コンテナには非公開）を有効化します。これにより、同一 `sandbox` ネットワーク上のタスク別コンテナから共有 `runner:8790` へ直接接続してセッション・`.tools` へ横展開する経路や、共有 `runner` 側から `data/tasks/<id>` をシンボリックリンクへ差し替える TOCTOU を断ちます。`KUROGAKI_BROWSER_RUNNER=1` を併用する場合は `scripts/dev/local-start.sh` が `docker-compose.launcher-browser-runner.yml` を重ね、`browser-runner:8791` にも共有 `runner` とは別の専用中継認証トークン（`.local-runtime/browser-runner-auth/token`、`-token-file /run/kurogaki-browser-runner/token`、`kurogaki` 側は `KUROGAKI_BROWSER_RUNNER_TOKEN_FILE`）を必須化してタスク別コンテナからの無認証接続と共有 `runner:8790`（`data/.tools`）への横展開を断ちます（ただし `browser-runner` 自体は `./data/tasks`・`./data/sessions` を保持しブラウザー MCP は Landlock 無し・同 UID で動く境界が残るため、厳格なタスク別分離が目的のときはタスク別コンテナ内蔵のブラウザー MCP を使い `KUROGAKI_BROWSER_RUNNER` は併用しません）。
   - `launcher` の HTTP API は `GET /v1/tasks`・`POST /v1/tasks/{id}/start`・`POST /v1/tasks/{id}/stop` の 3 操作（必須の共有 Bearer トークン認証 `-auth-token-file` で未設定起動を拒否・未知 JSON フィールド拒否 `DisallowUnknownFields`・数値タスク ID 検証・`O_NOFOLLOW` による起動前後 `os.SameFile` inode 再検証）に限定します。
   - 作成するタスク別コンテナの定義は `launcher/launcher.go` の固定ひな形のみ（`Privileged=false`、`CapDrop=["ALL"]`、`no-new-privileges:true`、`ReadonlyRootfs=true`、`NetworkMode=sandbox`、`Memory=1GiB`、`PidsLimit=256`、`/tmp` と `/home/kurogaki` の `tmpfs`、環境変数空、**当該タスクの `data/tasks/<id>` と `data/cmd-output/tasks/<id>:ro` のみ**をバインドマウントし、タスクごとの 256-bit 乱数トークンを `:ro` ファイルで渡して `-reject-self-peer -token-file` で中継 `:8790` を保護）。
 - **全経路の宛先解決と障害時（fail-closed）：**
@@ -856,5 +856,5 @@ A と F の第 1 段は、どちらも先に落とすテストを書いてから
   - タスク削除（`pgDeleteTask`）、BLACK ICE 隔離（`quarantineTask`）、LEVEL 5 ABSOLUTE ICE 発動（`haltAllTasksForLockdown`）時に該当タスクコンテナを停止・削除します。
   - `launcher` 起動時に管理ラベル（`kurogaki.managed=true, kurogaki.role=task-runner`）付きの孤立コンテナと古いトークンファイルを掃除するため、`docker compose restart launcher` で安全に復旧できます。
 - **検証済み範囲と `UNTESTED`：**
-  - 検証済み（Go 単体試験＋Python 構成試験）：数値 ID / パストラバーサル / 桁あふれ拒否、`Lstat` シンボリックリンク拒否、未知 JSON フィールド拒否、固定ひな形（`Privileged=false`・`CapDrop=ALL`・`ReadonlyRootfs=true`・`sandbox` のみ・単一タスクバインド・環境変数空・トークン保護）、Bearer 認証、上限 `429`、孤立掃除、`server` 側 fail-closed（`KUROGAKI_RUNNER_ADDR=""`）、`docker-compose.launcher.yml` 権限境界と `scripts/local-start.sh` 分岐。
+  - 検証済み（Go 単体試験＋Python 構成試験）：数値 ID / パストラバーサル / 桁あふれ拒否、`Lstat` シンボリックリンク拒否、未知 JSON フィールド拒否、固定ひな形（`Privileged=false`・`CapDrop=ALL`・`ReadonlyRootfs=true`・`sandbox` のみ・単一タスクバインド・環境変数空・トークン保護）、Bearer 認証、上限 `429`、孤立掃除、`server` 側 fail-closed（`KUROGAKI_RUNNER_ADDR=""`）、`docker-compose.launcher.yml` 権限境界と `scripts/dev/local-start.sh` 分岐。
   - `UNTESTED`：CI 上での実 Docker デーモン経由の動的タスクコンテナ起動（DinD 連携実測）、および Windows Docker Desktop 環境でのホスト側バインドパス（`KUROGAKI_HOST_ROOT`）挙動。

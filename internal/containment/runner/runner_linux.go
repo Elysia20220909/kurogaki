@@ -553,23 +553,24 @@ func ServeWithOptions(ln net.Listener, dataDir string, opts ServeOptions) error 
 	startOrphanReaper()
 	st := newRunnerState(opts.LockdownFile)
 	hub := newEventHub()
+	dedup := NewObserveDeduper(15 * time.Second)
 	stopObs := make(chan struct{})
 	defer close(stopObs)
-	startProcessObserver(stopObs, st, dataDir, hub, opts.ObserveInterval)
+	startProcessObserver(stopObs, st, dataDir, hub, dedup, opts.ObserveInterval)
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
 			return err
 		}
-		go handleWithOptions(conn, dataDir, st, hub, opts)
+		go handleWithOptions(stopObs, conn, dataDir, st, hub, dedup, opts)
 	}
 }
 
 func handle(conn net.Conn, dataDir string, st *runnerState) {
-	handleWithOptions(conn, dataDir, st, nil, ServeOptions{})
+	handleWithOptions(nil, conn, dataDir, st, nil, nil, ServeOptions{})
 }
 
-func handleWithOptions(conn net.Conn, dataDir string, st *runnerState, hub *eventHub, opts ServeOptions) {
+func handleWithOptions(stopObs <-chan struct{}, conn net.Conn, dataDir string, st *runnerState, hub *eventHub, dedup *ObserveDeduper, opts ServeOptions) {
 	defer conn.Close()
 	if opts.RejectSelfPeer && isSelfOrLoopbackPeer(conn.RemoteAddr()) {
 		log.Printf("[runner] rejected self/loopback relay connection from %v (#202)", conn.RemoteAddr())
@@ -672,19 +673,41 @@ func handleWithOptions(conn net.Conn, dataDir string, st *runnerState, hub *even
 		send(msg{Kind: kExit, Code: exitNoRunner})
 		return
 	}
-	var cmd *exec.Cmd
-	if home != "" && !opts.DisableLandlock && LandlockExecSupported && LandlockABI() >= 1 {
+	var (
+		cmd           *exec.Cmd
+		parentSock    = -1
+		childSockFile *os.File
+	)
+	taskID := TaskIDFromDir(dataDir, h.Dir)
+	useLandlock := home != "" && !opts.DisableLandlock && LandlockABI() >= 1
+	useSeccomp := taskID > 0 && hub != nil && !opts.DisableSeccompNotify && SeccompNotifySupported()
+
+	if LandlockExecSupported && (useLandlock || useSeccomp) {
 		exe, exeErr := os.Executable()
 		if exeErr != nil {
 			send(msg{Kind: kStderr, Data: []byte("【Kurogaki】Landlock 実行補助のバイナリを解決できません: " + exeErr.Error() + "\n")})
 			send(msg{Kind: kExit, Code: exitNoRunner})
 			return
 		}
-		runRoot := filepath.Dir(home)
-		llArgs := make([]string, 0, 4+len(h.Args))
-		llArgs = append(llArgs, landlockExecFlag, dataDir, runRoot, "--")
+		runRoot := ""
+		if useLandlock {
+			runRoot = filepath.Dir(home)
+		}
+		llArgs := make([]string, 0, 5+len(h.Args))
+		llArgs = append(llArgs, landlockExecFlag, dataDir, runRoot)
+		if useSeccomp {
+			if fds, spErr := unix.Socketpair(unix.AF_UNIX, unix.SOCK_SEQPACKET|unix.SOCK_CLOEXEC, 0); spErr == nil {
+				parentSock = fds[0]
+				childSockFile = os.NewFile(uintptr(fds[1]), "seccomp-handoff")
+				llArgs = append(llArgs, seccompOptionPrefix+"3")
+			}
+		}
+		llArgs = append(llArgs, "--")
 		llArgs = append(llArgs, h.Args...)
 		cmd = exec.Command(exe, llArgs...)
+		if childSockFile != nil {
+			cmd.ExtraFiles = []*os.File{childSockFile}
+		}
 	} else {
 		cmd = exec.Command(h.Args[0], h.Args[1:]...)
 	}
@@ -728,10 +751,19 @@ func handleWithOptions(conn net.Conn, dataDir string, st *runnerState, hub *even
 		ownChild(cmd.Process.Pid)
 	}
 	orphans.spawn.RUnlock()
+	if childSockFile != nil {
+		_ = childSockFile.Close()
+	}
 	if err != nil {
+		if parentSock >= 0 {
+			_ = unix.Close(parentSock)
+		}
 		send(msg{Kind: kStderr, Data: []byte("【Kurogaki】ランナーでコマンドを起動できません: " + err.Error() + "\n")})
 		send(msg{Kind: kExit, Code: exitNoRunner})
 		return
+	}
+	if parentSock >= 0 {
+		go serveSeccompNotify(stopObs, parentSock, taskID, hub, dedup)
 	}
 
 	pgid := cmd.Process.Pid

@@ -71,11 +71,12 @@ func DefaultBrowserToken() string {
 
 // ServeOptions configures security controls on ServeWithOptions.
 type ServeOptions struct {
-	LockdownFile    string
-	Token           string        // if non-empty, every message must carry this exact Token
-	RejectSelfPeer  bool          // if true, drop connections from loopback or the runner's own IPs (#202)
-	DisableLandlock bool          // if true, skip per-run Landlock confinement (#202 Option C)
-	ObserveInterval time.Duration // /proc observer polling interval (defaults to 1s; #249)
+	LockdownFile         string
+	Token                string        // if non-empty, every message must carry this exact Token
+	RejectSelfPeer       bool          // if true, drop connections from loopback or the runner's own IPs (#202)
+	DisableLandlock      bool          // if true, skip per-run Landlock confinement (#202 Option C)
+	DisableSeccompNotify bool          // if true, skip SECCOMP_RET_USER_NOTIF real-time syscall observer (RFC 0005 5d Phase 2)
+	ObserveInterval      time.Duration // /proc observer polling interval (defaults to 1s; #249)
 }
 
 // DirVar names the environment variable in which the server tells the relay the work folder of

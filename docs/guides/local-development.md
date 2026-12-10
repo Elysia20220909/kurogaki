@@ -8,7 +8,7 @@ Kurogaki は、派生元（ARTEX / artex-ko、詳細は [`NOTICE`](../../NOTICE)
 Docker Desktop または Docker Engine と Compose v2 を起動したあと、リポジトリのルートで次を実行します。ホストに Go や Node.js を別に入れる必要はありません。
 
 ```sh
-./scripts/local-start.sh
+./scripts/dev/local-start.sh
 ```
 
 初回ビルドは依存関係と Chromium を取得するため、時間がかかります。完了後、<http://localhost:8787/setup/> で管理者パスワードを設定します。LLM のキーは UI で設定でき、キーがなくても初期設定画面は開きます。
@@ -24,7 +24,7 @@ UI の言語は **ビルド時** に決まり、ユーザーに見える文言�
 | `ja`（既定） | 日本語（[README.md](../../README.md) · [利用ガイド](USER_GUIDE_JA.md)） |
 
 ```sh
-./scripts/local-start.sh   # 日本語
+./scripts/dev/local-start.sh   # 日本語
 ```
 
 `deploy/compose/local.yml` は、同じ値をフロントエンドのビルド引数（`NEXT_PUBLIC_LOCALE`）とバックエンドの環境変数（`KUROGAKI_LOCALE`）へ渡します。言語を変えると UI を再ビルドします。メッセージカタログは `web/messages/ja.json` です。日本語ビルドに韓国語が残っていないかは `python3 -I scripts/ci/check-web-cjk.py web/out`（既定がハングル検査）で確認します。
@@ -44,7 +44,7 @@ docker compose --env-file .env.local -f deploy/compose/local.yml logs --tail=100
 docker compose --env-file .env.local -f deploy/compose/local.yml stop
 
 # ソース変更後の再ビルド・起動
-./scripts/local-start.sh
+./scripts/dev/local-start.sh
 
 # 防御検証・再検証・保管機能のテスト: 別の一時 DB を使う
 ./scripts/local-test.sh
@@ -63,7 +63,7 @@ docker compose --env-file .env.local -f deploy/compose/local.yml stop
 他のローカルアプリが既定ポートを使っているときは、実行前にポートを指定できます。
 
 ```sh
-KUROGAKI_LOCAL_PORT=18887 KUROGAKI_LOCAL_PROXY_PORT=18888 ./scripts/local-start.sh
+KUROGAKI_LOCAL_PORT=18887 KUROGAKI_LOCAL_PROXY_PORT=18888 ./scripts/dev/local-start.sh
 ```
 
 この場合の接続先は `http://localhost:18887` です。次の実行でも同じ値を指定するか、`.env.local` に残します。別のソースチェックアウトを同時に検証するなら、`KUROGAKI_PROJECT_NAME` と `KUROGAKI_LOCAL_IMAGE` も別に指定し、コンテナ・DB ボリューム・イメージが混ざらないようにします。
