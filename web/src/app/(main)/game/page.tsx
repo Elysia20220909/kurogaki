@@ -5,12 +5,16 @@ import * as React from "react";
 import {
   AlertTriangle,
   Award,
+  Bot,
+  Calendar,
   CheckCircle2,
   Clock,
+  Cpu,
   Crosshair,
   Eye,
   Flame,
   KeyRound,
+  Layers,
   Lock,
   Play,
   Radio,
@@ -38,7 +42,9 @@ import type {
   GameCatalogResponse,
   GameHistoryItem,
   GameInterruptResult,
+  GameModuleID,
   GameNode,
+  GameRunOptions,
   GameRunState,
 } from "@/lib/types";
 
@@ -91,9 +97,18 @@ function logBadgeTone(severity: string): string {
 }
 
 function nextStageFor(stageID: string): string {
-  if (stageID === "stage-1") return "stage-2";
-  if (stageID === "stage-2") return "stage-3";
-  return "";
+  switch (stageID) {
+    case "stage-1":
+      return "stage-2";
+    case "stage-2":
+      return "stage-3";
+    case "stage-3":
+      return "stage-4";
+    case "stage-4":
+      return "stage-5";
+    default:
+      return "";
+  }
 }
 
 function decoyButtonClass(deployed: boolean, active: boolean): string {
@@ -151,6 +166,12 @@ export default function ContainmentOpsGamePage() {
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
 
+  // Phase 2 & 3 Lobby loadout options
+  const [equippedModules, setEquippedModules] = React.useState<GameModuleID[]>([]);
+  const [endlessSeed, setEndlessSeed] = React.useState<string>("");
+  const [llmEnabled, setLlmEnabled] = React.useState(false);
+  const [llmProfileID, setLlmProfileID] = React.useState<number>(0);
+
   // 2-step safety cover for ABSOLUTE ICE
   const [absCoverOpen, setAbsCoverOpen] = React.useState(false);
   const [absConfirm, setAbsConfirm] = React.useState("");
@@ -166,6 +187,11 @@ export default function ContainmentOpsGamePage() {
       const [cat, hist] = await Promise.all([api.gameCatalog(), api.gameHistory(15)]);
       setCatalog(cat);
       setHistory(hist.items ?? []);
+      setEndlessSeed((prev) => (prev ? prev : String(cat.daily_seed ?? 0)));
+      setLlmProfileID((prev) => {
+        if (prev > 0 && (cat.llm_profiles ?? []).some((p) => p.id === prev)) return prev;
+        return cat.llm_profiles?.[0]?.id ?? 0;
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "作戦カタログを読み込めませんでした");
     } finally {
@@ -176,6 +202,18 @@ export default function ContainmentOpsGamePage() {
   React.useEffect(() => {
     void loadLobby();
   }, [loadLobby]);
+
+  const toggleModule = React.useCallback((id: GameModuleID, unlocked: boolean) => {
+    if (!unlocked) return;
+    setEquippedModules((prev) => {
+      if (prev.includes(id)) return prev.filter((m) => m !== id);
+      if (prev.length >= 2) {
+        toast.info("戦術モジュールは最大 2 つまで装備できます");
+        return prev;
+      }
+      return [...prev, id];
+    });
+  }, []);
 
   const syncSelections = React.useCallback((next: GameRunState) => {
     setSelectedNodeID((prev) => {
@@ -189,17 +227,21 @@ export default function ContainmentOpsGamePage() {
     });
   }, []);
 
-  const startStage = React.useCallback(
-    async (stageID: string) => {
+  const startRun = React.useCallback(
+    async (opts: GameRunOptions) => {
       setBusy(true);
       try {
-        const res = await api.gameCreateRun(stageID);
+        const res = await api.gameCreateRun(opts);
         setRun(res.run);
         setLastInterruptFeedback(null);
         setAbsCoverOpen(false);
         setAbsConfirm("");
         syncSelections(res.run);
-        toast.success(`Stage ${res.run.stage_number}「${res.run.stage_title}」を開始しました`);
+        if (res.run.mode === "endless") {
+          toast.success(`Endless Defense（Seed #${res.run.seed} / Wave 1）を開始しました`);
+        } else {
+          toast.success(`Stage ${res.run.stage_number}「${res.run.stage_title}」を開始しました`);
+        }
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "作戦を開始できませんでした");
       } finally {
@@ -208,6 +250,31 @@ export default function ContainmentOpsGamePage() {
     },
     [syncSelections],
   );
+
+  const startStage = React.useCallback(
+    (stageID: string) =>
+      startRun({
+        mode: "campaign",
+        stage_id: stageID,
+        modules: equippedModules,
+        llm_enabled: llmEnabled,
+        llm_profile_id: llmEnabled && llmProfileID > 0 ? llmProfileID : undefined,
+      }),
+    [equippedModules, llmEnabled, llmProfileID, startRun],
+  );
+
+  const startEndless = React.useCallback(() => {
+    const parsedSeed = Number.parseInt(endlessSeed.trim(), 10);
+    const seed = Number.isFinite(parsedSeed) && parsedSeed > 0 ? parsedSeed : (catalog?.daily_seed ?? 0);
+    return startRun({
+      mode: "endless",
+      stage_id: "endless",
+      seed,
+      modules: equippedModules,
+      llm_enabled: llmEnabled,
+      llm_profile_id: llmEnabled && llmProfileID > 0 ? llmProfileID : undefined,
+    });
+  }, [catalog?.daily_seed, endlessSeed, equippedModules, llmEnabled, llmProfileID, startRun]);
 
   const resumeRun = React.useCallback(
     async (runID: number) => {
@@ -383,7 +450,7 @@ export default function ContainmentOpsGamePage() {
               </Badge>
             </div>
             <p className="text-muted-foreground text-sm">
-              Kurogaki ICE・Liminal Mirror Hall・AegisLoop（closedloop 実評価）・Judgment 試験を統合した戦術防衛シミュレーション（RFC 0011 Phase 1 MVP）。
+              Kurogaki ICE・Liminal Mirror Hall・AegisLoop（closedloop 実評価）・Judgment 試験を統合した戦術防衛シミュレーション（RFC 0011 Phase 1–3：全 5 作戦・Endless Defense・戦術モジュール・任意 LLM Live 演出）。
             </p>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={() => void loadLobby()}>
@@ -392,41 +459,230 @@ export default function ContainmentOpsGamePage() {
           </Button>
         </div>
 
-        {/* Career Summary + Achievements */}
-        <div className="grid gap-4 md:grid-cols-3">
+        {/* Career Summary + Endless Record + Achievements */}
+        <div className="grid gap-4 md:grid-cols-4">
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>作戦戦績</CardDescription>
               <CardTitle className="font-mono text-2xl tabular-nums">
-                {progress?.total_clears ?? 0} <span className="font-normal text-muted-foreground text-sm">/ {progress?.total_runs ?? 0} 回</span>
+                {progress?.total_clears ?? 0}{" "}
+                <span className="font-normal text-muted-foreground text-sm">/ {progress?.total_runs ?? 0} 回</span>
               </CardTitle>
             </CardHeader>
-            <CardContent className="text-muted-foreground text-xs">クリア回数 / 累計出撃数</CardContent>
+            <CardContent className="text-muted-foreground text-xs">
+              クリア回数 / 累計出撃数（Judgment 正解累計 {progress?.total_correct_judgments ?? 0}）
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Endless 最高到達</CardDescription>
+              <CardTitle className="font-mono text-2xl tabular-nums">
+                Wave {progress?.endless_best_wave ?? 0}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-muted-foreground text-xs">
+              最高スコア {(progress?.endless_best_score ?? 0).toLocaleString()} pt
+            </CardContent>
           </Card>
 
           <Card className="md:col-span-2">
             <CardHeader className="pb-2">
               <CardDescription className="flex items-center gap-1.5">
                 <Award className="size-3.5 text-amber-500" />
-                獲得済み実績バッジ（{progress?.achievements.length ?? 0} 件）
+                実績バッジ（{progress?.achievements.length ?? 0} / {catalog?.achievements?.length ?? 10} 件）
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              {progress && progress.achievements.length > 0 ? (
-                progress.achievements.map((ach) => (
-                  <Badge key={ach} variant="secondary" className="gap-1 border border-amber-500/30">
-                    <Sparkles className="size-3 text-amber-500" />
-                    {ach}
-                  </Badge>
-                ))
-              ) : (
-                <span className="text-muted-foreground text-xs">
-                  Stage 1 をクリアすると最初の実績と Stage 2「鏡の廊下」が解放されます。
-                </span>
+            <CardContent className="flex flex-wrap gap-1.5">
+              {(catalog?.achievements ?? []).map((ach) => (
+                <Badge
+                  key={ach.id}
+                  variant={ach.unlocked ? "secondary" : "outline"}
+                  className={
+                    ach.unlocked
+                      ? "gap-1 border border-amber-500/40 bg-amber-500/10 text-xs"
+                      : "gap-1 text-muted-foreground text-xs opacity-60"
+                  }
+                  title={`${ach.name}: ${ach.description}`}
+                >
+                  {ach.unlocked ? <Sparkles className="size-3 text-amber-500" /> : <Lock className="size-3" />}
+                  {ach.name}
+                </Badge>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Tactical Modules + Optional Phase 3 LLM Live Mode */}
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardHeader className="pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-1.5 text-base">
+                  <Cpu className="size-4 text-primary" />
+                  戦術モジュール装備（{equippedModules.length} / 2）
+                </CardTitle>
+                {equippedModules.length > 0 && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setEquippedModules([])}>
+                    装備を外す
+                  </Button>
+                )}
+              </div>
+              <CardDescription className="text-xs">
+                キャンペーンの達成条件で解放される 6 種のモジュールから最大 2 つを次回の出撃へ持ち込めます。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-2 sm:grid-cols-2">
+              {(catalog?.modules ?? []).map((mod) => {
+                const selected = equippedModules.includes(mod.id);
+                return (
+                  <button
+                    key={mod.id}
+                    type="button"
+                    disabled={!mod.unlocked}
+                    onClick={() => toggleModule(mod.id, mod.unlocked)}
+                    className={`rounded-lg border p-2.5 text-left transition-colors ${
+                      selected
+                        ? "border-primary bg-primary/10"
+                        : mod.unlocked
+                          ? "border-border hover:border-primary/50"
+                          : "cursor-not-allowed border-border/50 opacity-60"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-xs">{mod.name}</span>
+                      {selected ? (
+                        <Badge className="bg-primary text-[10px]">装備中</Badge>
+                      ) : mod.unlocked ? (
+                        <Badge variant="outline" className="text-[10px]">
+                          選択可
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="gap-1 text-[10px]">
+                          <Lock className="size-2.5" />
+                          未解放
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="mt-1 text-muted-foreground text-[11px] leading-snug">{mod.effect}</p>
+                    {!mod.unlocked && (
+                      <p className="mt-1 font-mono text-[10px] text-amber-500">解放条件: {mod.unlock_hint}</p>
+                    )}
+                  </button>
+                );
+              })}
+            </CardContent>
+          </Card>
+
+          <Card className="flex flex-col justify-between">
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-1.5 text-base">
+                  <Bot className="size-4 text-sky-400" />
+                  LLM Live 演出（任意）
+                </CardTitle>
+                <Badge variant={llmEnabled ? "default" : "secondary"} className="font-mono text-[10px]">
+                  {llmEnabled ? "ON" : "OFF (既定)"}
+                </Badge>
+              </div>
+              <CardDescription className="text-xs">
+                既定は完全オフライン決定論エンジンです。有効化すると登録済み LLM プロファイルで共闘コメントと敵 AI の心理戦台詞のみを補強します（勝敗・ゲージ・検知判定は常に 100% 決定論／障害時は即時フォールバック）。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Button
+                type="button"
+                variant={llmEnabled ? "default" : "outline"}
+                size="sm"
+                className="w-full text-xs"
+                onClick={() => setLlmEnabled((v) => !v)}
+              >
+                {llmEnabled ? "LLM Live 演出を無効にする（決定論モード）" : "LLM Live 演出を有効にする"}
+              </Button>
+              {llmEnabled && (
+                <div className="space-y-1.5">
+                  <label htmlFor="game-llm-profile" className="block font-medium text-xs">
+                    使用する LLM プロファイル
+                  </label>
+                  {(catalog?.llm_profiles?.length ?? 0) > 0 ? (
+                    <select
+                      id="game-llm-profile"
+                      value={llmProfileID}
+                      onChange={(e) => setLlmProfileID(Number(e.target.value))}
+                      className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                    >
+                      {(catalog?.llm_profiles ?? []).map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.model})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="rounded border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] text-amber-400">
+                      利用可能な LLM プロファイルが未登録のため、出撃時は自動で決定論フォールバックへ切り替わります。
+                    </p>
+                  )}
+                </div>
               )}
             </CardContent>
           </Card>
         </div>
+
+        {/* Endless Defense Card */}
+        <Card className={catalog?.endless_unlocked ? "border-violet-500/50 bg-violet-950/10" : "border-border/50 opacity-75"}>
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Layers className="size-4 text-violet-400" />
+                  Endless Defense（エンドレス防衛・シード固定 Wave 戦）
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  同一シードで全プレイヤー同じ Wave・敵構成・ログを再現。Stage 3 クリアで解放されます。
+                </CardDescription>
+              </div>
+              <Badge variant={catalog?.endless_unlocked ? "default" : "secondary"} className="font-mono text-xs">
+                {catalog?.endless_unlocked ? "出撃可能" : "Stage 3 クリアで解放"}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-end justify-between gap-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="space-y-1">
+                <label htmlFor="endless-seed" className="block font-mono text-[11px] text-muted-foreground">
+                  決定論シード値（数値）
+                </label>
+                <Input
+                  id="endless-seed"
+                  value={endlessSeed}
+                  onChange={(e) => setEndlessSeed(e.target.value.replace(/[^0-9]/g, ""))}
+                  placeholder={String(catalog?.daily_seed ?? 20261210)}
+                  className="h-8 w-40 font-mono text-xs"
+                  disabled={!catalog?.endless_unlocked}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!catalog?.endless_unlocked}
+                onClick={() => setEndlessSeed(String(catalog?.daily_seed ?? 0))}
+              >
+                <Calendar className="mr-1.5 size-3.5" />
+                今日のシード ({catalog?.daily_seed})
+              </Button>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!catalog?.endless_unlocked || busy}
+              onClick={() => void startEndless()}
+            >
+              <Play className="mr-1.5 size-3.5" />
+              Endless 出撃
+            </Button>
+          </CardContent>
+        </Card>
 
         {/* Campaign Stages */}
         <div className="space-y-3">
@@ -509,6 +765,19 @@ export default function ContainmentOpsGamePage() {
                     )}
                     <span className="font-mono">{item.score} pt</span>
                     <span className="text-muted-foreground">Turn {item.turns}</span>
+                    {item.mode === "endless" && item.wave_reached ? (
+                      <Badge variant="outline" className="border-violet-500/50 font-mono text-[10px] text-violet-400">
+                        Wave {item.wave_reached}
+                      </Badge>
+                    ) : null}
+                    {item.seed ? (
+                      <span className="font-mono text-[11px] text-muted-foreground">Seed #{item.seed}</span>
+                    ) : null}
+                    {item.llm_enabled ? (
+                      <Badge variant="outline" className="border-sky-500/50 font-mono text-[10px] text-sky-400">
+                        LLM
+                      </Badge>
+                    ) : null}
                     {item.outcome && <span className="font-mono text-muted-foreground">{item.outcome}</span>}
                   </div>
                   <Button type="button" variant="ghost" size="sm" onClick={() => void resumeRun(item.id)}>
@@ -545,13 +814,32 @@ export default function ContainmentOpsGamePage() {
               </Badge>
               <Badge className={`font-mono text-xs ${iceMeta.badgeClass}`}>{iceMeta.label}</Badge>
               <span className="font-semibold text-sm">
-                Stage {run.stage_number}：{run.stage_title}
+                {run.mode === "endless"
+                  ? `Endless Defense · Wave ${run.wave ?? 1}（Seed #${run.seed ?? 0}）`
+                  : `Stage ${run.stage_number}：${run.stage_title}`}
               </span>
+              {run.llm_enabled && (
+                <Badge
+                  variant="outline"
+                  className={
+                    run.llm_status === "live"
+                      ? "border-sky-500/60 bg-sky-500/10 font-mono text-[11px] text-sky-400"
+                      : "border-amber-500/60 bg-amber-500/10 font-mono text-[11px] text-amber-400"
+                  }
+                >
+                  {run.llm_status === "live" ? "LLM LIVE" : "LLM FALLBACK"}
+                </Badge>
+              )}
+              {(run.equipped_modules ?? []).map((m) => (
+                <Badge key={m} variant="secondary" className="font-mono text-[10px]">
+                  {m}
+                </Badge>
+              ))}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" className="font-mono text-xs">
-                TURN {run.turn} / {run.max_turns}
+                {run.mode === "endless" ? `WAVE ${run.wave ?? 1} · TURN ${run.turn}` : `TURN ${run.turn} / ${run.max_turns}`}
               </Badge>
               <div className="flex items-center gap-1 rounded-md border px-2 py-1 font-mono text-xs">
                 <Zap className="size-3.5 text-amber-400" />
@@ -674,7 +962,22 @@ export default function ContainmentOpsGamePage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void startStage(run.stage_id)}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  void startRun({
+                    mode: run.mode === "endless" ? "endless" : "campaign",
+                    stage_id: run.stage_id,
+                    seed: run.mode === "endless" ? run.seed : undefined,
+                    modules: run.equipped_modules,
+                    llm_enabled: run.llm_enabled,
+                    llm_profile_id: run.llm_profile_id,
+                  })
+                }
+              >
                 <RotateCcw className="mr-1.5 size-3.5" />
                 もう一度挑戦
               </Button>
@@ -827,6 +1130,12 @@ export default function ContainmentOpsGamePage() {
                           侵害源{node.enemy_stage ? ` · ${node.enemy_stage}` : ""}
                         </Badge>
                       )}
+                      {node.revealed && node.orphan_shield && node.status !== "eliminated" && (
+                        <Badge className="bg-amber-600 font-mono text-[10px] text-white">孤児プロセス耐性</Badge>
+                      )}
+                      {!node.revealed && node.lens_hint && (
+                        <Badge className="bg-cyan-600 font-mono text-[10px] text-white">LENS: 異常帯域</Badge>
+                      )}
                       {node.revealed && node.truth === "benign" && (
                         <Badge className="bg-emerald-600 text-[10px] text-white">正常確認済</Badge>
                       )}
@@ -962,6 +1271,17 @@ export default function ContainmentOpsGamePage() {
                         <pre className="mt-2 overflow-x-auto rounded bg-muted/60 px-2 py-1 font-mono text-[11px]">
                           {cand.rule_summary}
                         </pre>
+                        {cand.dry_run_preview && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                            <Badge variant="outline" className="border-cyan-500/50 text-cyan-400">
+                              Dry-Run 試算: TP {cand.dry_run_preview.tp} / FP {cand.dry_run_preview.fp}
+                            </Badge>
+                            <span className="text-muted-foreground">
+                              Precision {formatRatioPct(cand.dry_run_preview.precision)} · Recall{" "}
+                              {formatRatioPct(cand.dry_run_preview.recall)}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -1012,7 +1332,7 @@ export default function ContainmentOpsGamePage() {
                 ] as const
               ).map(({ id, label, icon: Icon, desc }) => {
                 const check = canRunNodeAction(id, run, selectedNode);
-                const cost = actionCost(id);
+                const cost = actionCost(id, run.equipped_modules);
                 return (
                   <Button
                     key={id}
@@ -1097,6 +1417,17 @@ export default function ContainmentOpsGamePage() {
               </div>
               <p className="text-muted-foreground leading-relaxed">{run.copilot_note}</p>
             </div>
+
+            {/* Enemy AI Taunt (Phase 3 / Mirror Hall reaction) */}
+            {run.enemy_taunt && (
+              <div className="rounded-md border border-red-500/40 bg-red-950/20 p-2.5 text-xs">
+                <div className="mb-1 flex items-center gap-1.5 font-semibold text-red-400">
+                  <AlertTriangle className="size-3.5" />
+                  敵 AI 通信（傍受）
+                </div>
+                <p className="text-foreground/90 leading-relaxed">{run.enemy_taunt}</p>
+              </div>
+            )}
 
             {/* Resolve Turn */}
             <Button

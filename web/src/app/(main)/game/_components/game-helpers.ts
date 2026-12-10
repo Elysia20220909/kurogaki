@@ -1,4 +1,4 @@
-import type { GameActionID, GameICELevel, GameNode, GameRunState } from "@/lib/types";
+import type { GameActionID, GameICELevel, GameModuleID, GameNode, GameRunState } from "@/lib/types";
 
 export interface ICEVisualMeta {
   label: string;
@@ -75,12 +75,13 @@ export function computeInitialInterruptRemainingMs(limitSec: number, remainingMs
   return limitMs;
 }
 
-export function actionCost(action: GameActionID): number {
+export function actionCost(action: GameActionID, equippedModules?: GameModuleID[]): number {
   switch (action) {
     case "shadow_mirror":
     case "red_ice_revoke":
-    case "black_ice_kill":
       return 2;
+    case "black_ice_kill":
+      return equippedModules?.includes("isolated_task_launcher") ? 1 : 2;
     case "absolute_ice":
       return 0;
     default:
@@ -90,13 +91,13 @@ export function actionCost(action: GameActionID): number {
 
 export function canRunNodeAction(
   action: GameActionID,
-  run: Pick<GameRunState, "status" | "phase" | "ap">,
+  run: Pick<GameRunState, "status" | "phase" | "ap" | "equipped_modules">,
   node: GameNode | null,
 ): { ok: boolean; reason?: string } {
   if (run.status !== "active" || run.phase !== "COMMAND") {
     return { ok: false, reason: "指揮フェーズではありません" };
   }
-  const cost = actionCost(action);
+  const cost = actionCost(action, run.equipped_modules);
   if (run.ap < cost) {
     return { ok: false, reason: `AP 不足（必要 ${cost}）` };
   }

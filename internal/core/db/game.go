@@ -26,6 +26,9 @@ type GameHistoryItem struct {
 	ID           int64      `json:"id"`
 	Mode         string     `json:"mode"`
 	StageID      string     `json:"stage_id"`
+	Seed         int64      `json:"seed,omitempty"`
+	WaveReached  int        `json:"wave_reached,omitempty"`
+	LLMEnabled   bool       `json:"llm_enabled,omitempty"`
 	Status       string     `json:"status"`
 	Outcome      string     `json:"outcome"`
 	Rank         string     `json:"rank"`
@@ -79,12 +82,16 @@ func (d *DB) CreateGameRun(ctx context.Context, st *game.RunState) (*game.RunSta
 	if err != nil {
 		return nil, err
 	}
+	waveReached := st.WaveReached
+	if waveReached < 1 {
+		waveReached = 1
+	}
 	var id int64
 	err = tx.QueryRowContext(ctx,
 		`INSERT INTO game_runs(mode,stage_id,seed,llm_enabled,status,outcome,rank,score,turns,wave_reached,used_absolute,state_json)
-		 VALUES ($1,$2,0,FALSE,$3,$4,$5,$6,$7,1,$8,$9::jsonb)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)
 		 RETURNING id`,
-		st.Mode, st.StageID, string(st.Status), string(st.Outcome), st.Rank, st.Score, st.Turn, st.UsedAbsoluteICE, raw,
+		st.Mode, st.StageID, st.Seed, st.LLMEnabled, string(st.Status), string(st.Outcome), st.Rank, st.Score, st.Turn, waveReached, st.UsedAbsoluteICE, raw,
 	).Scan(&id)
 	if err != nil {
 		return nil, err
@@ -159,12 +166,16 @@ func (d *DB) MutateGameRun(ctx context.Context, id int64, mutate func(st *game.R
 	if wasActive && st.Status != game.StatusActive {
 		finishedAt = time.Now().UTC()
 	}
+	waveReached := st.WaveReached
+	if waveReached < 1 {
+		waveReached = 1
+	}
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE game_runs
-		 SET status=$2, outcome=$3, rank=$4, score=$5, turns=$6, used_absolute=$7, state_json=$8::jsonb,
-		     finished_at=COALESCE(finished_at, $9)
+		 SET status=$2, outcome=$3, rank=$4, score=$5, turns=$6, wave_reached=$7, used_absolute=$8, state_json=$9::jsonb,
+		     finished_at=COALESCE(finished_at, $10)
 		 WHERE id=$1`,
-		id, string(st.Status), string(st.Outcome), st.Rank, st.Score, st.Turn, st.UsedAbsoluteICE, nextRaw, finishedAt,
+		id, string(st.Status), string(st.Outcome), st.Rank, st.Score, st.Turn, waveReached, st.UsedAbsoluteICE, nextRaw, finishedAt,
 	); err != nil {
 		return nil, game.Progress{}, err
 	}
@@ -225,7 +236,7 @@ func (d *DB) ListGameHistory(ctx context.Context, limit int) ([]GameHistoryItem,
 		limit = 20
 	}
 	rows, err := d.QueryContext(ctx,
-		`SELECT id, mode, stage_id, status, outcome, rank, score, turns, used_absolute, started_at, finished_at
+		`SELECT id, mode, stage_id, seed, wave_reached, llm_enabled, status, outcome, rank, score, turns, used_absolute, started_at, finished_at
 		 FROM game_runs ORDER BY id DESC LIMIT $1`, limit)
 	if err != nil {
 		return nil, err
@@ -235,7 +246,7 @@ func (d *DB) ListGameHistory(ctx context.Context, limit int) ([]GameHistoryItem,
 	for rows.Next() {
 		var item GameHistoryItem
 		var finished sql.NullTime
-		if err := rows.Scan(&item.ID, &item.Mode, &item.StageID, &item.Status, &item.Outcome, &item.Rank, &item.Score, &item.Turns, &item.UsedAbsolute, &item.StartedAt, &finished); err != nil {
+		if err := rows.Scan(&item.ID, &item.Mode, &item.StageID, &item.Seed, &item.WaveReached, &item.LLMEnabled, &item.Status, &item.Outcome, &item.Rank, &item.Score, &item.Turns, &item.UsedAbsolute, &item.StartedAt, &finished); err != nil {
 			return nil, err
 		}
 		if finished.Valid {
