@@ -33,10 +33,15 @@ func (s *Server) EncryptStoredSecrets(ctx context.Context) {
 // logUnreadableActiveProfile は、有効な LLM 設定のキーを復号できないことをログに残す。
 // 名前だけを出し、キーもヒントも出さない。
 func logUnreadableActiveProfile(p *db.LLMProfile) {
-	if p == nil || !p.APIKeyUnreadable {
+	if p == nil {
 		return
 	}
-	log.Printf(locale.T("[engine] 有効な LLM 設定 %s の API キーを復号できないため、LLM を適用しませんでした。システム → LLM 設定で API キーを入力し直してください（RFC 0006）"), strconv.Quote(p.Name))
+	if p.APIKeyUnreadable {
+		log.Printf(locale.T("[engine] 有効な LLM 設定 %s の API キーを復号できないため、LLM を適用しませんでした。システム → LLM 設定で API キーを入力し直してください（RFC 0006）"), strconv.Quote(p.Name))
+	}
+	if p.ProxyUnreadable {
+		log.Printf(locale.T("[engine] 有効な LLM 設定 %s のプロキシを復号できないため、直接接続せず LLM を適用しませんでした。システム → LLM 設定でプロキシを入力し直してください（RFC 0006）"), strconv.Quote(p.Name))
+	}
 }
 
 // sealedLookingKeyError は、暗号化した値の印で始まる API Key を断る文言を返す。問題がなければ空。

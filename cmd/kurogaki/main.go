@@ -70,6 +70,8 @@ func main() {
 		os.Exit(runPQ(os.Args[2:]))
 	case len(os.Args) > 1 && os.Args[1] == "ice":
 		os.Exit(runICE(os.Args[2:]))
+	case len(os.Args) > 1 && os.Args[1] == "secrets":
+		os.Exit(runSecrets(os.Args[2:]))
 	}
 	os.Exit(run())
 }

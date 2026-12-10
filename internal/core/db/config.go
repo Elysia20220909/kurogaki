@@ -20,8 +20,14 @@ type LLMProfile struct {
 	Format  string `json:"format"`
 	BaseURL string `json:"base_url,omitempty"`
 	Proxy   string `json:"proxy,omitempty"` // LLM 出站代理(http/https/socks5);空=用环境变量
-	Model   string `json:"model"`
-	APIKey  string `json:"-"` // never serialized to UI
+	// ProxyUnreadable is set when a sealed proxy URL does not open with the current
+	// encryption key (RFC 0006). Proxy is then empty and the profile must not fall back to direct.
+	ProxyUnreadable bool `json:"-"`
+	// ProxyKeepStored tells SaveProfile(id!=0) not to overwrite the stored proxy column
+	// (preserves unreadable ciphertext when unrelated profile fields are edited).
+	ProxyKeepStored bool   `json:"-"`
+	Model           string `json:"model"`
+	APIKey          string `json:"-"` // never serialized to UI
 	// APIKeyUnreadable is set when a key is stored but does not open with the current
 	// encryption key (RFC 0006). APIKey is then empty and the key has to be entered again.
 	APIKeyUnreadable bool    `json:"-"`
@@ -112,6 +118,7 @@ func (d *DB) ListProfiles() ([]*LLMProfile, error) {
 		if err := scanProfile(rows, &p.APIKeyHint, &p); err != nil {
 			return nil, err
 		}
+		d.openProfileProxy(&p)
 		out = append(out, &p)
 	}
 	if err := rows.Err(); err != nil {
@@ -131,6 +138,7 @@ func (d *DB) ActiveProfile() (*LLMProfile, error) {
 		return nil, err
 	}
 	d.openProfileKey(&p)
+	d.openProfileProxy(&p)
 	return &p, nil
 }
 
@@ -146,6 +154,7 @@ func (d *DB) ProfileByID(id int64) (*LLMProfile, error) {
 		return nil, err
 	}
 	d.openProfileKey(&p)
+	d.openProfileProxy(&p)
 	return &p, nil
 }
 
@@ -168,8 +177,10 @@ ORDER BY is_default DESC, priority DESC, id ASC`)
 		if err := scanProfile(rows, &p.APIKey, &p); err != nil {
 			return nil, err
 		}
-		// A stored key that does not open (RFC 0006) cannot serve a request either.
-		if d.openProfileKey(&p); p.APIKey == "" {
+		// A stored key or proxy that does not open (RFC 0006) cannot serve a request safely.
+		d.openProfileKey(&p)
+		d.openProfileProxy(&p)
+		if p.APIKey == "" || p.ProxyUnreadable {
 			continue
 		}
 		out = append(out, &p)
@@ -184,14 +195,17 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 	if secretbox.IsSealed(p.APIKey) {
 		return 0, ErrProfileKeySealed
 	}
+	if secretbox.IsSealed(p.Proxy) {
+		return 0, ErrProfileProxySealed
+	}
 	hint := p.APIKeyHint
 	if len(p.APIKey) >= 4 {
 		hint = "…" + p.APIKey[len(p.APIKey)-4:]
 	}
 	r := p.Retry.Clamped()
 	if p.ID == 0 {
-		// The sealed key is bound to the row id, which only the insert yields: insert
-		// without the key, then set it, in one transaction.
+		// The sealed key and proxy are bound to the row id, which only the insert yields:
+		// insert without them, then seal and set them in one transaction.
 		tx, err := d.Begin()
 		if err != nil {
 			return 0, err
@@ -200,7 +214,7 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 		var id int64
 		err = tx.QueryRow(`INSERT INTO llm_profiles(name,format,base_url,proxy,model,api_key,api_key_hint,rate_per_second,rate_per_minute,context_window_k,reasoning_effort,priority,pool_exclude,thinking_type,streaming,max_tokens,max_tokens_field,session_header_key,retry_connect_attempts,retry_connect_interval_ms,retry_empty_attempts,retry_empty_interval_ms,retry_stream_attempts,retry_stream_interval_ms)
 VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),$5,NULLIF($6,''),NULLIF($7,''),$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24) RETURNING id`,
-			p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, "", hint, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
+			p.Name, p.Format, p.BaseURL, "", p.Model, "", hint, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
 			r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS).Scan(&id)
 		if err != nil {
 			return 0, err
@@ -214,11 +228,34 @@ VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),$5,NULLIF($6,''),NULLIF($7,''),$8,$9,$
 				return 0, err
 			}
 		}
+		if p.Proxy != "" {
+			sealedProxy, err := d.sealProfileProxy(id, p.Proxy)
+			if err != nil {
+				return 0, err
+			}
+			if _, err := tx.Exec(`UPDATE llm_profiles SET proxy=$1 WHERE id=$2`, sealedProxy, id); err != nil {
+				return 0, err
+			}
+		}
 		return id, tx.Commit()
 	}
+	var sealedProxy string
+	if !p.ProxyKeepStored && p.Proxy != "" {
+		var err error
+		sealedProxy, err = d.sealProfileProxy(p.ID, p.Proxy)
+		if err != nil {
+			return 0, err
+		}
+	}
 	if p.APIKey == "" {
+		if p.ProxyKeepStored {
+			_, err := d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),model=$4,rate_per_second=$5,rate_per_minute=$6,context_window_k=$7,reasoning_effort=$8,priority=$9,pool_exclude=$10,thinking_type=$11,streaming=$12,max_tokens=$13,max_tokens_field=$14,session_header_key=$15,retry_connect_attempts=$16,retry_connect_interval_ms=$17,retry_empty_attempts=$18,retry_empty_interval_ms=$19,retry_stream_attempts=$20,retry_stream_interval_ms=$21 WHERE id=$22`,
+				p.Name, p.Format, p.BaseURL, p.Model, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
+				r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, p.ID)
+			return p.ID, err
+		}
 		_, err := d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),proxy=NULLIF($4,''),model=$5,rate_per_second=$6,rate_per_minute=$7,context_window_k=$8,reasoning_effort=$9,priority=$10,pool_exclude=$11,thinking_type=$12,streaming=$13,max_tokens=$14,max_tokens_field=$15,session_header_key=$16,retry_connect_attempts=$17,retry_connect_interval_ms=$18,retry_empty_attempts=$19,retry_empty_interval_ms=$20,retry_stream_attempts=$21,retry_stream_interval_ms=$22 WHERE id=$23`,
-			p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
+			p.Name, p.Format, p.BaseURL, sealedProxy, p.Model, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
 			r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, p.ID)
 		return p.ID, err
 	}
@@ -226,8 +263,14 @@ VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),$5,NULLIF($6,''),NULLIF($7,''),$8,$9,$
 	if err != nil {
 		return 0, err
 	}
+	if p.ProxyKeepStored {
+		_, err = d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),model=$4,api_key=$5,api_key_hint=$6,rate_per_second=$7,rate_per_minute=$8,context_window_k=$9,reasoning_effort=$10,priority=$11,pool_exclude=$12,thinking_type=$13,streaming=$14,max_tokens=$15,max_tokens_field=$16,session_header_key=$17,retry_connect_attempts=$18,retry_connect_interval_ms=$19,retry_empty_attempts=$20,retry_empty_interval_ms=$21,retry_stream_attempts=$22,retry_stream_interval_ms=$23 WHERE id=$24`,
+			p.Name, p.Format, p.BaseURL, p.Model, sealed, hint, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
+			r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, p.ID)
+		return p.ID, err
+	}
 	_, err = d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),proxy=NULLIF($4,''),model=$5,api_key=$6,api_key_hint=$7,rate_per_second=$8,rate_per_minute=$9,context_window_k=$10,reasoning_effort=$11,priority=$12,pool_exclude=$13,thinking_type=$14,streaming=$15,max_tokens=$16,max_tokens_field=$17,session_header_key=$18,retry_connect_attempts=$19,retry_connect_interval_ms=$20,retry_empty_attempts=$21,retry_empty_interval_ms=$22,retry_stream_attempts=$23,retry_stream_interval_ms=$24 WHERE id=$25`,
-		p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, sealed, hint, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
+		p.Name, p.Format, p.BaseURL, sealedProxy, p.Model, sealed, hint, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
 		r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, p.ID)
 	return p.ID, err
 }

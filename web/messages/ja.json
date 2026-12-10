@@ -2077,8 +2077,10 @@
     "scriptLabel": "Python の本文（パラメーターは stdin の JSON または os.environ[\"TOOL_X\"] で渡されます）",
     "httpUrlLabel": "URL（'{param}' を含められます）",
     "httpHeadersLabel": "Headers（JSON、'{param}' を含められます）",
+    "httpHeadersUnreadable": "保存済みのヘッダーを復号できません（jwt.key が変わった可能性があります）。このツールは呼び出しを停止しています。値を入力し直してください",
     "httpBodyLabel": "Body（'{param}' を含められます）",
     "proxyLabel": "プロキシ URL（空欄なら直接接続）",
+    "proxyUnreadable": "保存済みのプロキシを復号できません（jwt.key が変わった可能性があります）。直接接続せず停止しています。パスワードを含めて入力し直してください",
     "useRecordingProxy": "記録プロキシを使う",
     "timeoutLabel": "タイムアウト（ms、空欄なら既定値）",
     "schemaLabel": "パラメーターの JSON Schema",
@@ -3336,6 +3338,10 @@
       "keyUnreadable": {
         "label": "Key を再入力",
         "hint": "保存済みの API Key を復号できません。編集画面で API Key を入力し直してください"
+      },
+      "proxyUnreadable": {
+        "label": "プロキシを再入力",
+        "hint": "保存済みのプロキシ URL を復号できません。直接接続せず停止しているため、編集画面で入力し直してください"
       },
       "tripped": "サーキット遮断中",
       "trippedCooldown": "サーキット遮断中 · {cooldown}",

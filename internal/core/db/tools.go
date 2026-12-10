@@ -20,6 +20,11 @@ type Tool struct {
 	Exec        json.RawMessage `json:"exec"`     // 自定义工具执行规格(kind!=builtin)
 	Deferred    bool            `json:"deferred"` // schema 延迟(走 SearchExtraTools/ExecuteExtraTool)
 	Calls       int             `json:"calls"`    // runtime ledger aggregate; not stored in tools
+	// RFC 0006 stage 3 (item 4): custom HTTP tool exec.headers / exec.proxy decryption status.
+	HeadersUnreadable bool `json:"headers_unreadable,omitempty"`
+	ProxyUnreadable   bool `json:"proxy_unreadable,omitempty"`
+	KeepStoredHeaders bool `json:"-"`
+	KeepStoredProxy   bool `json:"-"`
 }
 
 const toolCols = `key, system, description, schema, agents, enabled, kind, exec, deferred`
@@ -132,6 +137,7 @@ func (d *DB) ListTools() ([]*Tool, error) {
 		if err != nil {
 			return nil, err
 		}
+		d.openToolExec(t)
 		out = append(out, t)
 	}
 	return out, rows.Err()
@@ -144,17 +150,26 @@ func (d *DB) GetTool(key string) (*Tool, error) {
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
+	if err == nil && t != nil {
+		d.openToolExec(t)
+	}
 	return t, err
 }
 
 // CreateCustomTool inserts a user-defined tool (system=false) with an execution
 // spec. Fails if the key already exists.
 func (d *DB) CreateCustomTool(t *Tool) error {
+	if err := checkToolExec(t.Kind, t.Exec); err != nil {
+		return err
+	}
 	schema := t.Schema
 	if len(schema) == 0 {
 		schema = json.RawMessage("{}")
 	}
-	exec := t.Exec
+	exec, err := d.sealToolExec(t.Key, t.Kind, t.Exec)
+	if err != nil {
+		return err
+	}
 	if len(exec) == 0 {
 		exec = json.RawMessage("{}")
 	}
@@ -162,7 +177,7 @@ func (d *DB) CreateCustomTool(t *Tool) error {
 	if len(agents) == 0 {
 		agents = json.RawMessage("[]")
 	}
-	_, err := d.Exec(`
+	_, err = d.Exec(`
 INSERT INTO tools(key, system, description, schema, agents, enabled, kind, exec, deferred)
 VALUES ($1, false, $2, $3, $4, $5, $6, $7, $8)`,
 		t.Key, t.Description, schema, agents, t.Enabled, t.Kind, exec, t.Deferred)
@@ -172,11 +187,17 @@ VALUES ($1, false, $2, $3, $4, $5, $6, $7, $8)`,
 // UpdateCustomTool updates a custom tool's editable fields (kind/exec/deferred +
 // desc/schema/agents/enabled). Only touches system=false rows.
 func (d *DB) UpdateCustomTool(t *Tool) error {
+	if err := checkToolExec(t.Kind, t.Exec); err != nil {
+		return err
+	}
 	schema := t.Schema
 	if len(schema) == 0 {
 		schema = json.RawMessage("{}")
 	}
-	exec := t.Exec
+	exec, err := d.sealToolExec(t.Key, t.Kind, t.Exec)
+	if err != nil {
+		return err
+	}
 	if len(exec) == 0 {
 		exec = json.RawMessage("{}")
 	}
@@ -184,7 +205,25 @@ func (d *DB) UpdateCustomTool(t *Tool) error {
 	if len(agents) == 0 {
 		agents = json.RawMessage("[]")
 	}
-	_, err := d.Exec(`
+	if t.Kind == "http" && (t.KeepStoredHeaders || t.KeepStoredProxy) {
+		tx, err := d.Begin()
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		var existingRaw []byte
+		if err := tx.QueryRow(`SELECT exec FROM tools WHERE key=$1 AND system=false FOR UPDATE`, t.Key).Scan(&existingRaw); err == nil {
+			exec = preserveToolExecSealed(existingRaw, exec, t.KeepStoredHeaders, t.KeepStoredProxy)
+		}
+		if _, err := tx.Exec(`
+UPDATE tools SET description=$2, schema=$3, agents=$4, enabled=$5, kind=$6, exec=$7, deferred=$8
+WHERE key=$1 AND system=false`,
+			t.Key, t.Description, schema, agents, t.Enabled, t.Kind, exec, t.Deferred); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
+	_, err = d.Exec(`
 UPDATE tools SET description=$2, schema=$3, agents=$4, enabled=$5, kind=$6, exec=$7, deferred=$8
 WHERE key=$1 AND system=false`,
 		t.Key, t.Description, schema, agents, t.Enabled, t.Kind, exec, t.Deferred)
@@ -210,6 +249,7 @@ func (d *DB) ListCustomTools() ([]*Tool, error) {
 		if err != nil {
 			return nil, err
 		}
+		d.openToolExec(t)
 		out = append(out, t)
 	}
 	return out, rows.Err()

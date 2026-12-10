@@ -719,7 +719,7 @@ function CustomToolDialog({
     setTesting(true);
     setTestResult(null);
     try {
-      const r = await api.testCustomTool({ kind, exec: buildExec(), params });
+      const r = await api.testCustomTool({ key: tool?.key, kind, exec: buildExec(), params });
       setTestResult(r);
     } catch (e) {
       setTestResult({ output: (e as Error).message, is_error: true });
@@ -819,6 +819,9 @@ function CustomToolDialog({
               </div>
               <div className="grid gap-1.5">
                 <Label className="text-xs">{t("httpHeadersLabel")}</Label>
+                {tool?.headers_unreadable && (
+                  <p className="text-destructive text-xs">{t("httpHeadersUnreadable")}</p>
+                )}
                 <Textarea
                   className="font-mono text-xs"
                   rows={2}
@@ -839,6 +842,9 @@ function CustomToolDialog({
               <div className="flex items-center gap-4">
                 <div className="grid gap-1.5">
                   <Label className="text-xs">{t("proxyLabel")}</Label>
+                  {tool?.proxy_unreadable && (
+                    <p className="text-destructive text-xs">{t("proxyUnreadable")}</p>
+                  )}
                   <Input
                     className="font-mono text-xs w-56"
                     value={ex.proxy}

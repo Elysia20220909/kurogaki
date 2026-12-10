@@ -28,6 +28,7 @@ import (
 	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
 	"github.com/Elysia20220909/kurogaki/internal/core/db"
 	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/kurogaki/internal/security/notify"
 )
 
 // validSkillName checks the agentskills.io name constraints, widened so a skill can
@@ -878,7 +879,11 @@ func (s *Server) pgListTools(w http.ResponseWriter, r *http.Request) {
 			tool.Calls = counts[tool.Key]
 		}
 	}
-	writeJSON(w, 200, map[string]any{"tools": ts})
+	resp := make([]*db.Tool, len(ts))
+	for i, tool := range ts {
+		resp[i] = toolForResponse(tool)
+	}
+	writeJSON(w, 200, map[string]any{"tools": resp})
 }
 
 // pgUpdateTool saves the page-editable fields of a built-in tool: description,
@@ -1963,19 +1968,28 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	// 変える更新でキーを残すと、次の呼び出しでキーが新しい宛先へ送られるので断る
 	// （llm_endpoint.go）。保存済みの行を読めないときも、確かめられないので保存しない。
 	// 保存済みのキーを復号できないとき（RFC 0006）も、キーは行に残っているので、同じように断る。
-	if p.ID != 0 && p.APIKey == "" {
-		stored, err := pg.ProfileByID(p.ID)
+	var stored *db.LLMProfile
+	if p.ID != 0 {
+		var err error
+		stored, err = pg.ProfileByID(p.ID)
 		if err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
-		if stored != nil {
+		if p.APIKey == "" && stored != nil {
 			if storedKeyBlocksUpdate(&p, stored) {
 				writeErr(w, 400, errLLMKeyEndpointChanged)
 				return
 			}
 		}
 	}
+	resolvedProxy, keepStoredProxy, perr := prepareProfileProxySave(stored, p.Proxy)
+	if perr != nil {
+		writeErr(w, 400, perr.Error())
+		return
+	}
+	p.Proxy = resolvedProxy
+	p.ProxyKeepStored = keepStoredProxy
 	// 输出上限:负数无意义,归零(= 不发送该字段)。字段名开关只有 Chat Completions
 	// 用得上——anthropic 与 openai-responses 各自定死了字段名,存下来只会误导后续读者,
 	// 故非 openai 格式一律清空。未知取值同样清空,避免把 DB CHECK 的报错甩给用户。
@@ -2159,10 +2173,25 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 	// ときと同じ宛先にだけ使う（llm_endpoint.go）。
 	apiKey := strings.TrimSpace(req.APIKey)
 	keyBlocked := false
-	if apiKey == "" && req.ProfileID != nil {
+	reqProxy := strings.TrimSpace(req.Proxy)
+	if req.ProfileID != nil && (apiKey == "" || strings.Contains(reqProxy, notify.MaskedPrefix)) {
 		if p, err := s.m.pg.ProfileByID(*req.ProfileID); err == nil && p != nil {
-			apiKey, keyBlocked = savedKeyFor(req.Provider, req.BaseURL, p.Format, p.BaseURL, p.APIKey)
+			if apiKey == "" {
+				apiKey, keyBlocked = savedKeyFor(req.Provider, req.BaseURL, p.Format, p.BaseURL, p.APIKey)
+			}
+			if strings.Contains(reqProxy, notify.MaskedPrefix) {
+				resolved, _, perr := prepareProfileProxySave(p, reqProxy)
+				if perr != nil {
+					writeJSON(w, 200, map[string]any{"ok": false, "error": perr.Error()})
+					return
+				}
+				reqProxy = resolved
+			}
 		}
+	}
+	if strings.Contains(reqProxy, notify.MaskedPrefix) {
+		writeJSON(w, 200, map[string]any{"ok": false, "error": errProxyMaskedMisplaced.Error()})
+		return
 	}
 	if apiKey == "" {
 		msg := errMgmtNoAPIKey
@@ -2224,8 +2253,8 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 
 	// Build HTTP client with optional proxy.
 	transport := &http.Transport{}
-	if p := strings.TrimSpace(req.Proxy); p != "" {
-		if pu, err := url.Parse(p); err == nil {
+	if reqProxy != "" {
+		if pu, err := url.Parse(reqProxy); err == nil {
 			transport.Proxy = http.ProxyURL(pu)
 		}
 	}

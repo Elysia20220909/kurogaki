@@ -33,6 +33,7 @@ import (
 	"github.com/Elysia20220909/kurogaki/internal/core/db"
 	"github.com/Elysia20220909/kurogaki/internal/core/locale"
 	"github.com/Elysia20220909/kurogaki/internal/defense/report"
+	"github.com/Elysia20220909/kurogaki/internal/security/notify"
 	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
 )
 
@@ -248,14 +249,19 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	if err != nil {
 		log.Fatalf("[auth] setup token: %v", err)
 	}
-	// LLM の API キーは、マスターキーから用途ごとに導いた鍵で暗号化して保存する（RFC 0006）。
+	// LLM の API キーとプロキシは、マスターキーから用途ごとに導いた鍵で暗号化して保存する（RFC 0006）。
 	// 最初に設定を読む前に入れる。
 	profileKeys, err := secretbox.New(key, db.ProfileKeyPurpose)
 	if err != nil {
 		log.Fatalf("[auth] secrets key: %v", err)
 	}
+	profileProxies, err := secretbox.New(key, db.ProfileProxyPurpose)
+	if err != nil {
+		log.Fatalf("[auth] secrets key: %v", err)
+	}
 	if m != nil && m.pg != nil {
 		m.pg.SetProfileKeyBox(profileKeys)
+		m.pg.SetProfileProxyBox(profileProxies)
 	}
 	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, keyDir: keyDir, jwtKey: key, jwtKeyCreated: keyCreated, chatBusy: map[string]bool{},
 		setupToken: setupToken, setupTokenFromEnv: setupTokenFromEnv,
@@ -479,6 +485,9 @@ func (s *Server) loadLLMConfig() (agent.Config, bool) {
 	if err != nil || p == nil {
 		return agent.Config{}, false
 	}
+	if p.ProxyUnreadable {
+		return agent.Config{}, false
+	}
 	cfg := agent.ConfigFrom(p.Format, p.Model, p.BaseURL, p.APIKey, p.Proxy)
 	cfg.RatePerSecond, cfg.RatePerMinute = p.RatePerSecond, p.RatePerMinute
 	cfg.ContextWindowK = p.ContextWindowK
@@ -650,7 +659,7 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 // ok=false when the profile is missing or has no api key.
 func (s *Server) loadProfileConfig(id int64) (agent.Config, bool) {
 	p, err := s.m.pg.ProfileByID(id)
-	if err != nil || p == nil {
+	if err != nil || p == nil || p.ProxyUnreadable {
 		return agent.Config{}, false
 	}
 	cfg := agent.ConfigFrom(p.Format, p.Model, p.BaseURL, p.APIKey, p.Proxy)
@@ -1629,7 +1638,7 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 	// 会话头名同理：表单未带时用已存 profile 的值兜底。
 	// 保存済みのキーは、保存したときと同じ宛先のテストにだけ使う（llm_endpoint.go）。
 	keyBlocked := false
-	if req.ProfileID != nil && (cfg.APIKey == "" || cfg.SessionHeaderKey == "") {
+	if req.ProfileID != nil && (cfg.APIKey == "" || cfg.SessionHeaderKey == "" || strings.Contains(cfg.Proxy, notify.MaskedPrefix)) {
 		if p, err := s.m.pg.ProfileByID(*req.ProfileID); err == nil && p != nil {
 			if cfg.APIKey == "" {
 				cfg.APIKey, keyBlocked = savedKeyFor(req.Provider, req.BaseURL, p.Format, p.BaseURL, p.APIKey)
@@ -1637,7 +1646,19 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 			if cfg.SessionHeaderKey == "" {
 				cfg.SessionHeaderKey = p.SessionHeaderKey
 			}
+			if strings.Contains(cfg.Proxy, notify.MaskedPrefix) {
+				resolvedProxy, _, perr := prepareProfileProxySave(p, cfg.Proxy)
+				if perr != nil {
+					writeJSON(w, 200, map[string]any{"ok": false, "error": perr.Error()})
+					return
+				}
+				cfg.Proxy = resolvedProxy
+			}
 		}
+	}
+	if strings.Contains(cfg.Proxy, notify.MaskedPrefix) {
+		writeJSON(w, 200, map[string]any{"ok": false, "error": errProxyMaskedMisplaced.Error()})
+		return
 	}
 	if cfg.APIKey == "" {
 		s.cfgMu.Lock()

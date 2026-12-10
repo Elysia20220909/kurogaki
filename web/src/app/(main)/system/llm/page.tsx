@@ -749,6 +749,13 @@ export default function LLMPage() {
           hint: t("health.keyUnreadable.hint"),
         };
       }
+      if (p.proxy_unreadable) {
+        return {
+          label: t("health.proxyUnreadable.label"),
+          cls: "border-destructive/50 text-destructive",
+          hint: t("health.proxyUnreadable.hint"),
+        };
+      }
       if (!p.api_key_hint) {
         return {
           label: t("health.noKey.label"),
