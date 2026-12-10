@@ -69,7 +69,8 @@ if [ "$has_pgp_signers" -eq 1 ]; then
   GNUPGHOME="$tmp_gpg" gpg --batch --quiet --import "$pgp_signers" >/dev/null 2>&1
   if MSYS2_ENV_CONV_EXCL=GNUPGHOME GNUPGHOME="$tmp_gpg" git -c gpg.format=openpgp -c gpg.program=gpg verify-tag --raw "$tag" 2>"$tmp_gpg/raw.out" \
     && grep -q '^\[GNUPG:\] GOODSIG ' "$tmp_gpg/raw.out" \
-    && grep -q '^\[GNUPG:\] VALIDSIG ' "$tmp_gpg/raw.out"; then
+    && grep -q '^\[GNUPG:\] VALIDSIG ' "$tmp_gpg/raw.out" \
+    && ! grep -Eq '^\[GNUPG:\] (EXPSIG|EXPKEYSIG|REVKEYSIG) ' "$tmp_gpg/raw.out"; then
     printf 'Verified OpenPGP signature on tag %s against %s.\n' "$tag" "$pgp_signers"
     exit 0
   fi

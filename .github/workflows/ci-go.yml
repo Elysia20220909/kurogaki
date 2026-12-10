@@ -8,19 +8,6 @@ name: ci-go
 
 on:
   pull_request:
-    paths:
-      - "**"
-      # 文書と、Go が読まないディレクトリだけの変更では動かさない。
-      - "!**/*.md"
-      - "!docs/**"
-      - "!lab/**"
-      - "!detections/**"
-      - "!skills/**"
-      - "!web/**"
-      - "!.github/**"
-      # internal/core/server/server_mgmt_localized_test.go が読むので、web/ の中でもこのファイルは対象に戻す。
-      - "web/src/app/(main)/system/skills/page.tsx"
-      - ".github/workflows/ci-go.yml"
   push:
     branches:
       - main
@@ -47,7 +34,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check watched paths
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            python3 scripts/ci/check-paths-changed.py --always
+          else
+            python3 scripts/ci/check-paths-changed.py --base-ref "${{ github.base_ref }}" --from-workflow .github/workflows/ci-go.yml --trigger push
+          fi
+
   go:
+    needs: changes
+    if: ${{ needs.changes.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -136,3 +145,21 @@ jobs:
         env:
           KUROGAKI_GO_TESTS: "1"
         run: python3 -m unittest discover -s scripts/tests -p test_go_packages.py -v
+
+  go-gate:
+    needs: [changes, go]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enforce go merge gate
+        run: |
+          if [ "${{ needs.changes.result }}" != "success" ]; then
+            echo "changes job failed (${{ needs.changes.result }})" >&2
+            exit 1
+          fi
+          if [ "${{ needs.go.result }}" != "success" ] && [ "${{ needs.go.result }}" != "skipped" ]; then
+            echo "go job did not succeed (${{ needs.go.result }})" >&2
+            exit 1
+          fi
+          echo "go-gate passed (go=${{ needs.go.result }})"

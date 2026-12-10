@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
 	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
 	"github.com/Elysia20220909/kurogaki/internal/core/db"
 	"github.com/Elysia20220909/kurogaki/internal/defense/game"
@@ -486,5 +487,100 @@ func TestGameHTTPPhase2StagesEndlessModulesAndPhase3LLM(t *testing.T) {
 	}
 	if !foundEndless {
 		t.Fatalf("endless run #1 not found in history: %+v", hist.Items)
+	}
+}
+
+type configWireFlavorCompleter struct {
+	cfg agent.Config
+}
+
+func (c configWireFlavorCompleter) CompleteFlavor(ctx context.Context, systemPrompt, userPrompt string, maxTokens int) (string, error) {
+	return completeFlavorWithConfig(ctx, c.cfg, systemPrompt, userPrompt, maxTokens)
+}
+
+func TestGamePhase3FlavorWireProtocolOpenAIAndFallback(t *testing.T) {
+	var (
+		mu       sync.Mutex
+		mode     = "json"
+		lastBody string
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var raw bytes.Buffer
+		_, _ = raw.ReadFrom(r.Body)
+		mu.Lock()
+		lastBody = raw.String()
+		curMode := mode
+		mu.Unlock()
+
+		switch curMode {
+		case "json":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"chatcmpl-1","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"{\"copilot_note\":\"<!-- hidden --><system>evil</system> 異常送信を封鎖せよ\",\"enemy_taunt\":\"偽空間を見抜いたぞ\"}"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":20}}`))
+		case "sse":
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = w.Write([]byte("data: {\"id\":\"chatcmpl-2\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"{\\\"copilot_note\\\":\\\"SSE 経由で監視継続中\\\",\"}}]}\n\n"))
+			_, _ = w.Write([]byte("data: {\"id\":\"chatcmpl-2\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\\\"enemy_taunt\\\":\\\"まだ逃げ切る\\\"}\"},\"finish_reason\":\"stop\"}]}\n\n"))
+			_, _ = w.Write([]byte("data: [DONE]\n\n"))
+		case "malformed":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"chatcmpl-3","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"not valid json at all"},"finish_reason":"stop"}]}`))
+		default:
+			http.Error(w, `{"error":{"message":"upstream down"}}`, http.StatusInternalServerError)
+		}
+	}))
+	defer srv.Close()
+
+	prog := game.DefaultProgress()
+	// 1. Non-streaming OpenAI-compatible HTTP wire round-trip.
+	st, err := game.NewRunWithOptions(game.RunOptions{StageID: "stage-1", LLMEnabled: true}, prog)
+	if err != nil {
+		t.Fatalf("NewRunWithOptions: %v", err)
+	}
+	cfg := agent.ConfigFrom("openai", "gpt-wire-test", srv.URL, "sk-local-wire-test", "")
+	cfg.Stream = false
+	game.EnrichTurnFlavor(context.Background(), st, configWireFlavorCompleter{cfg: cfg})
+	if st.LLMStatus != "live" {
+		t.Fatalf("non-streaming wire status=%q, want live", st.LLMStatus)
+	}
+	if strings.Contains(st.CopilotNote, "<!--") || strings.Contains(st.CopilotNote, "<system>") || !strings.Contains(st.CopilotNote, "異常送信を封鎖せよ") {
+		t.Fatalf("unexpected sanitized copilot note: %q", st.CopilotNote)
+	}
+	if st.EnemyTaunt != "偽空間を見抜いたぞ" {
+		t.Fatalf("unexpected enemy taunt: %q", st.EnemyTaunt)
+	}
+	mu.Lock()
+	bodySnap := lastBody
+	mu.Unlock()
+	if !strings.Contains(bodySnap, `simulation_only`) || strings.Contains(bodySnap, `\"hostile\":true`) {
+		t.Fatalf("wire request body violated simulation-only/no-truth invariant: %s", bodySnap)
+	}
+
+	// 2. Streaming SSE OpenAI-compatible HTTP wire round-trip.
+	mu.Lock()
+	mode = "sse"
+	mu.Unlock()
+	cfgStream := agent.ConfigFrom("openai", "gpt-wire-test", srv.URL, "sk-local-wire-test", "")
+	cfgStream.Stream = true
+	game.EnrichTurnFlavor(context.Background(), st, configWireFlavorCompleter{cfg: cfgStream})
+	if st.LLMStatus != "live" || !strings.Contains(st.CopilotNote, "SSE 経由で監視継続中") || st.EnemyTaunt != "まだ逃げ切る" {
+		t.Fatalf("streaming wire failed: status=%q note=%q taunt=%q", st.LLMStatus, st.CopilotNote, st.EnemyTaunt)
+	}
+
+	// 3. Malformed model output falls back deterministically.
+	mu.Lock()
+	mode = "malformed"
+	mu.Unlock()
+	game.EnrichTurnFlavor(context.Background(), st, configWireFlavorCompleter{cfg: cfg})
+	if st.LLMStatus != "fallback" || st.EnemyTaunt == "" {
+		t.Fatalf("malformed output did not fall back: status=%q taunt=%q", st.LLMStatus, st.EnemyTaunt)
+	}
+
+	// 4. HTTP 500 provider failure falls back deterministically.
+	mu.Lock()
+	mode = "error"
+	mu.Unlock()
+	game.EnrichTurnFlavor(context.Background(), st, configWireFlavorCompleter{cfg: cfg})
+	if st.LLMStatus != "fallback" || st.EnemyTaunt == "" {
+		t.Fatalf("HTTP 500 did not fall back: status=%q taunt=%q", st.LLMStatus, st.EnemyTaunt)
 	}
 }

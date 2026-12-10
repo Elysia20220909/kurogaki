@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +21,13 @@ WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 
 def find_sh():
     for cand in (shutil.which("sh"), r"C:\Program Files\Git\bin\sh.exe"):
+        if cand and Path(cand).is_file():
+            return cand
+    return None
+
+
+def find_gpg():
+    for cand in (shutil.which("gpg"), r"C:\Program Files\Git\usr\bin\gpg.exe"):
         if cand and Path(cand).is_file():
             return cand
     return None
@@ -139,6 +147,43 @@ class SupplyChainPolicyTests(unittest.TestCase):
         self.assertIn("/api/update/check", sec_en)
         rel_doc = (ROOT / "docs" / "guides" / "release.md").read_text(encoding="utf-8")
         self.assertNotIn("自動更新", rel_doc, "docs/release.md must describe manual one-click update, not auto-update")
+
+    def test_release_signers_asc_keys_are_valid_and_not_expiring_soon(self):
+        gpg = find_gpg()
+        if not gpg:
+            self.skipTest("gpg unavailable")
+        asc = ROOT / ".github" / "release-signers.asc"
+        self.assertTrue(asc.is_file(), ".github/release-signers.asc must exist")
+        raw = asc.read_text(encoding="utf-8")
+        self.assertIn("-----BEGIN PGP PUBLIC KEY BLOCK-----", raw)
+        self.assertNotIn("PRIVATE KEY", raw)
+
+        res = subprocess.run(
+            [gpg, "--batch", "--with-colons", "--show-keys", str(asc)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        now = int(time.time())
+        min_remaining_sec = 90 * 24 * 3600
+        signing_keys = 0
+        for line in res.stdout.splitlines():
+            cols = line.split(":")
+            if len(cols) < 12 or cols[0] not in ("pub", "sub"):
+                continue
+            validity = cols[1]
+            self.assertNotIn(validity, ("e", "r", "d"), f"release signer key is expired/revoked/disabled: {line}")
+            caps = cols[11]
+            if "s" in caps.lower():
+                signing_keys += 1
+            if cols[6].isdigit():
+                exp = int(cols[6])
+                self.assertGreater(
+                    exp - now,
+                    min_remaining_sec,
+                    f"release signer key expires within 90 days (exp={exp}, now={now}); rotate/extend .github/release-signers.asc",
+                )
+        self.assertGreaterEqual(signing_keys, 1, "at least one active OpenPGP signing key must be present")
 
 
 if __name__ == "__main__":

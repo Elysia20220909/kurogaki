@@ -46,19 +46,6 @@ on:
       - "docs/security/defense-en.md"
       - ".github/workflows/detections.yml"
   pull_request:
-    paths:
-      - "detections/**"
-      - "internal/ai/enrich/enrich.go"
-      - "internal/security/selfupdate/github.go"
-      - "internal/security/selfupdate/stage.go"
-      - "internal/containment/guard/guard.go"
-      - "internal/core/db/db.go"
-      - "internal/core/db/schema.sql"
-      - "cmd/kurogaki/main.go"
-      - "internal/containment/traffic/traffic.go"
-      - "docs/security/defense.md"
-      - "docs/security/defense-en.md"
-      - ".github/workflows/detections.yml"
   workflow_dispatch:
 
 permissions:
@@ -70,7 +57,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check watched paths
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            python3 scripts/ci/check-paths-changed.py --always
+          else
+            python3 scripts/ci/check-paths-changed.py --base-ref "${{ github.base_ref }}" --from-workflow .github/workflows/detections.yml --trigger push --pattern "scripts/ci/check-paths-changed.py"
+          fi
+
   detections:
+    needs: changes
+    if: ${{ needs.changes.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -110,3 +119,21 @@ jobs:
         run: detections/tests/indicators/run.sh
       - name: 指標の MISP 書き出しと CSV の同期テスト（pymisp で MISP 形式を検証）
         run: detections/tests/misp/run.sh
+
+  detections-gate:
+    needs: [changes, detections]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enforce detections merge gate
+        run: |
+          if [ "${{ needs.changes.result }}" != "success" ]; then
+            echo "changes job failed (${{ needs.changes.result }})" >&2
+            exit 1
+          fi
+          if [ "${{ needs.detections.result }}" != "success" ] && [ "${{ needs.detections.result }}" != "skipped" ]; then
+            echo "detections job did not succeed (${{ needs.detections.result }})" >&2
+            exit 1
+          fi
+          echo "detections-gate passed (detections=${{ needs.detections.result }})"

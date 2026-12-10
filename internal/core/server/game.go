@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/norma/llm"
+	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
 	"github.com/Elysia20220909/kurogaki/internal/core/db"
 	"github.com/Elysia20220909/kurogaki/internal/defense/game"
 )
@@ -230,6 +231,10 @@ func (c serverGameFlavorCompleter) CompleteFlavor(ctx context.Context, systemPro
 	if !ok {
 		return "", errors.New("llm profile unavailable")
 	}
+	return completeFlavorWithConfig(ctx, cfg, systemPrompt, userPrompt, maxTokens)
+}
+
+func completeFlavorWithConfig(ctx context.Context, cfg agent.Config, systemPrompt, userPrompt string, maxTokens int) (string, error) {
 	cfg.Retry.ConnectAttempts = -1
 	cfg.Retry.EmptyAttempts = -1
 	prov, err := cfg.NewProvider()

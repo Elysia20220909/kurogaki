@@ -27,7 +27,8 @@ Kurogaki のリリース配布物およびビルド経路における供給網�
 - リリースワークフローは常に**下書き（`--draft`）**で止まるため、タグ検証・SBOM 生成・整合性検査・来歴証明のいずれかが失敗したビルドは公開されません（fail-closed）。
 - 適用済みの更新で障害が起きた場合、管理者は `/api/update/rollback` または自動ロールバック（`selfupdate/bootstrap.go`）で直前の版へ復旧できます。
 
-## 未確認（UNTESTED）と残る限界
+## 検証済み実績（`v0.1.0`）と残る限界
 
-- **初回正式リリース（`v0.1.0`）向け運用状態：** `.github/release-signers.asc` にメンテナーの OpenPGP 公開鍵を登録済みです（`scripts/tests/test_supply_chain.py`・`scripts/release/verify-release-tag.sh`・`selfupdate/sbom_sums_test.go` で自動検証）。`v0.1.0` タグ発行後に `release.yml`・オフライン二重署名・`gh attestation verify` の往復確認を記録します。
+- **初回正式リリース（`v0.1.0`）の往復確認完了（2026-12-10）：** `main`（`b356f32`）への OpenPGP 署名付きタグ `v0.1.0` に対し `release.yml` が `.github/release-signers.asc` で署名検証・5 プラットフォーム ZIP＋Go/Web SBOM＋`SHA256SUMS`＋ビルド来歴証明を生成し、オフライン鍵（Ed25519＋ML-DSA-87）での二重署名・公開を完了しました。全 8 来歴対象資産（ZIP 5 種・SBOM 2 種・`SHA256SUMS`）の `gh attestation verify` 合格、および公開 `v0.1.0` に対する `selfupdate.FetchLatest`＋`selfupdate.Stage`（二重署名＋SHA-256＋展開・スモークテスト）完走を確認済みです。
+- **署名鍵の有効期限監視と 5 プラットフォーム実機スモーク：** `scripts/release/verify-release-tag.sh` は期限切れ・失効鍵（`EXPSIG`/`EXPKEYSIG`/`REVKEYSIG`）を拒否し、`scripts/tests/test_supply_chain.py` が `.github/release-signers.asc` の公開鍵が 90 日以内に失効しないことを CI で継続検査します。全 5 プラットフォーム（`linux-amd64`/`arm64`、`darwin-amd64`/`arm64`、`windows-amd64`）の実機スモークテストは `.github/workflows/release-smoke.yml` から随時に再実行できます。
 - **Docker イメージ：** 本リポジトリのリリースワークフローは Docker イメージを発行しないため、イメージ SBOM は対象外です（`MAINTAINING.md` 9.4 節）。
