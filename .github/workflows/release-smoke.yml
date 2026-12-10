@@ -1,0 +1,140 @@
+# 公開済みリリースの全 5 プラットフォーム ZIP（linux-amd64/arm64, darwin-amd64/arm64, windows-amd64）を
+# 各 OS・CPU の実機標準ランナー上でダウンロードし、SHA256SUMS 照合・ビルド来歴証明検証・
+# 実バイナリ起動（-h スモークテスト）を行う検証ワークフロー。
+name: release-smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "検証する公開リリースタグ（例: v0.1.0）"
+        required: true
+        default: "v0.1.0"
+        type: string
+
+permissions:
+  contents: read
+  attestations: read
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            runs_on: ubuntu-latest
+            shell: bash
+            binary: kurogaki
+          - target: linux-arm64
+            runs_on: ubuntu-24.04-arm
+            shell: bash
+            binary: kurogaki
+          - target: darwin-amd64
+            runs_on: macos-15-intel
+            shell: bash
+            binary: kurogaki
+          - target: darwin-arm64
+            runs_on: macos-15
+            shell: bash
+            binary: kurogaki
+          - target: windows-amd64
+            runs_on: windows-latest
+            shell: pwsh
+            binary: kurogaki.exe
+    runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 15
+    steps:
+      - name: Verify archive, attestation, and native binary startup (${{ matrix.target }})
+        if: ${{ matrix.shell == 'bash' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ matrix.target }}
+          BINARY: ${{ matrix.binary }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Invalid release tag: $TAG" >&2
+            exit 1
+          fi
+          version="${TAG#v}"
+          asset="kurogaki-${version}-${TARGET}.zip"
+          root="kurogaki-${version}-${TARGET}"
+          echo "Host platform: $(uname -s) $(uname -m)"
+
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          gh release download "$TAG" --repo Elysia20220909/kurogaki --pattern SHA256SUMS --pattern "$asset" --dir "$work"
+
+          want=$(awk -v f="$asset" '$2 == f { print $1 }' "$work/SHA256SUMS")
+          if [ -z "$want" ]; then
+            echo "Missing $asset in SHA256SUMS" >&2
+            exit 1
+          fi
+          if command -v sha256sum >/dev/null 2>&1; then
+            got=$(sha256sum "$work/$asset" | awk '{print $1}')
+          else
+            got=$(shasum -a 256 "$work/$asset" | awk '{print $1}')
+          fi
+          if [ "$got" != "$want" ]; then
+            echo "SHA-256 mismatch: got=$got want=$want" >&2
+            exit 1
+          fi
+          echo "SHA-256 verified: $got"
+
+          gh attestation verify "$work/$asset" --repo Elysia20220909/kurogaki
+
+          unzip -q "$work/$asset" -d "$work/out"
+          bin="$work/out/$root/$BINARY"
+          chmod +x "$bin"
+          out=$("$bin" -h 2>&1 || true)
+          printf '%s\n' "$out" | head -n 10
+          printf '%s\n' "$out" | grep -q -- "-addr"
+          printf '%s\n' "$out" | grep -q -- "-data"
+          echo "Native smoke-test PASSED on ${TARGET} ($(uname -s)/$(uname -m))"
+
+      - name: Verify archive, attestation, and native binary startup (${{ matrix.target }})
+        if: ${{ matrix.shell == 'pwsh' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ matrix.target }}
+          BINARY: ${{ matrix.binary }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:TAG -notmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw "Invalid release tag: $env:TAG"
+          }
+          $version = $env:TAG.Substring(1)
+          $asset = "kurogaki-$version-$($env:TARGET).zip"
+          $root = "kurogaki-$version-$($env:TARGET)"
+          $work = Join-Path $env:RUNNER_TEMP ("kurogaki-smoke-" + [guid]::NewGuid().ToString("N"))
+          New-Item -ItemType Directory -Path $work | Out-Null
+          try {
+            gh release download $env:TAG --repo Elysia20220909/kurogaki --pattern SHA256SUMS --pattern $asset --dir $work
+            if ($LASTEXITCODE -ne 0) { throw "gh release download failed" }
+            $line = Get-Content (Join-Path $work 'SHA256SUMS') | Where-Object { $_ -match "  $([regex]::Escape($asset))$" } | Select-Object -First 1
+            if (-not $line) { throw "Missing $asset in SHA256SUMS" }
+            $want = ($line -split '\s+')[0].ToLowerInvariant()
+            $got = (Get-FileHash -Algorithm SHA256 (Join-Path $work $asset)).Hash.ToLowerInvariant()
+            if ($got -ne $want) { throw "SHA-256 mismatch: got=$got want=$want" }
+            Write-Output "SHA-256 verified: $got"
+
+            gh attestation verify (Join-Path $work $asset) --repo Elysia20220909/kurogaki
+            if ($LASTEXITCODE -ne 0) { throw "gh attestation verify failed" }
+
+            $outDir = Join-Path $work 'out'
+            Expand-Archive -Path (Join-Path $work $asset) -DestinationPath $outDir
+            $bin = Join-Path (Join-Path $outDir $root) $env:BINARY
+            $help = (& $bin -h 2>&1) -join "`n"
+            Write-Output (($help -split "`n" | Select-Object -First 10) -join "`n")
+            if ($help -notmatch '-addr' -or $help -notmatch '-data') {
+              throw "Unexpected -h output from $bin"
+            }
+            Write-Output "Native smoke-test PASSED on $($env:TARGET)"
+          } finally {
+            Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+          }

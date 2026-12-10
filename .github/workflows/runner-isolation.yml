@@ -11,36 +11,58 @@ on:
     types:
       - opened
       - reopened
+      - synchronize
       - ready_for_review
       - labeled
-    paths:
-      - deploy/compose/local.yml
-      - deploy/compose/runner.yml
-      - deploy/compose/runner-runtime.yml
-      - deploy/compose/browser-runner.yml
-      - deploy/seccomp/**
-      - deploy/docker/Dockerfile.local
-      - scripts/dev/local-start.sh
-      - scripts/lab/test-runner-isolation.sh
-      - scripts/dev/proxychains-task.sh
-      - internal/containment/traffic/socks.go
-      - internal/containment/traffic/connect_gate.go
-      - internal/containment/ice/**
-      - internal/containment/runner/**
-      - internal/core/server/ice*.go
-      - cmd/kurogaki/**
-      - .github/workflows/runner-isolation.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check watched paths
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            python3 scripts/ci/check-paths-changed.py --always
+          else
+            python3 scripts/ci/check-paths-changed.py --base-ref "${{ github.base_ref }}" \
+              --pattern "deploy/compose/local.yml" \
+              --pattern "deploy/compose/runner.yml" \
+              --pattern "deploy/compose/runner-runtime.yml" \
+              --pattern "deploy/compose/browser-runner.yml" \
+              --pattern "deploy/seccomp/**" \
+              --pattern "deploy/docker/Dockerfile.local" \
+              --pattern "scripts/dev/local-start.sh" \
+              --pattern "scripts/lab/test-runner-isolation.sh" \
+              --pattern "scripts/dev/proxychains-task.sh" \
+              --pattern "internal/containment/traffic/socks.go" \
+              --pattern "internal/containment/traffic/connect_gate.go" \
+              --pattern "internal/containment/ice/**" \
+              --pattern "internal/containment/runner/**" \
+              --pattern "internal/core/server/ice*.go" \
+              --pattern "cmd/kurogaki/**" \
+              --pattern ".github/workflows/runner-isolation.yml" \
+              --pattern "scripts/ci/check-paths-changed.py"
+          fi
+
   isolation:
+    needs: changes
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'run-isolation') ||
-      (github.event.action != 'labeled' && !github.event.pull_request.draft)
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft && needs.changes.outputs.run == 'true')
     # ほかのラベルを付けた実行（ジョブは飛ばされる）が、動いている検査を取り消さないよう、
     # 取り消しのまとまりはワークフローではなくジョブに置く。
     concurrency:
@@ -56,3 +78,21 @@ jobs:
 
       - name: Start the attack-simulation build and check the runner's network
         run: ./scripts/lab/test-runner-isolation.sh
+
+  isolation-gate:
+    needs: [changes, isolation]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enforce isolation merge gate
+        run: |
+          if [ "${{ needs.changes.result }}" != "success" ]; then
+            echo "changes job failed (${{ needs.changes.result }})" >&2
+            exit 1
+          fi
+          if [ "${{ needs.isolation.result }}" != "success" ] && [ "${{ needs.isolation.result }}" != "skipped" ]; then
+            echo "isolation job did not succeed (${{ needs.isolation.result }})" >&2
+            exit 1
+          fi
+          echo "isolation-gate passed (isolation=${{ needs.isolation.result }})"

@@ -5,9 +5,6 @@ name: ci-web
 
 on:
   pull_request:
-    paths:
-      - "web/**"
-      - ".github/workflows/ci-web.yml"
   push:
     branches:
       - main
@@ -21,7 +18,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check watched paths
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            python3 scripts/ci/check-paths-changed.py --always
+          else
+            python3 scripts/ci/check-paths-changed.py --base-ref "${{ github.base_ref }}" --pattern "web/**" --pattern ".github/workflows/ci-web.yml" --pattern "scripts/ci/check-paths-changed.py"
+          fi
+
   web:
+    needs: changes
+    if: ${{ needs.changes.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -86,3 +105,21 @@ jobs:
           # 型検査は Type check の段で済ませている。
           KUROGAKI_SKIP_BUILD_TYPECHECK: "1"
         run: npm run build:static
+
+  web-gate:
+    needs: [changes, web]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enforce web merge gate
+        run: |
+          if [ "${{ needs.changes.result }}" != "success" ]; then
+            echo "changes job failed (${{ needs.changes.result }})" >&2
+            exit 1
+          fi
+          if [ "${{ needs.web.result }}" != "success" ] && [ "${{ needs.web.result }}" != "skipped" ]; then
+            echo "web job did not succeed (${{ needs.web.result }})" >&2
+            exit 1
+          fi
+          echo "web-gate passed (web=${{ needs.web.result }})"

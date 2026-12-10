@@ -275,7 +275,17 @@ else:
         listed = paths_for_trigger(wf_text, trigger)
         if listed is None:
             bad("%s has no %s: trigger" % (WORKFLOW_REL, trigger))
-        elif "detections/**" in listed:
+            continue
+        # pull_request may delegate its path filter to check-paths-changed.py reading
+        # the canonical `push` paths list so `detections-gate` runs on every PR.
+        if (
+            trigger == "pull_request"
+            and not listed
+            and "--from-workflow .github/workflows/detections.yml --trigger push" in wf_text
+        ):
+            listed = paths_for_trigger(wf_text, "push") or set()
+            ok("%s pull_request reuses canonical push paths via check-paths-changed.py" % WORKFLOW_REL)
+        if "detections/**" in listed:
             ok("%s %s paths covers detections/** (CSV + MISP event)" % (WORKFLOW_REL, trigger))
         else:
             bad("%s %s paths is missing 'detections/**' — a change to the CSV or "
