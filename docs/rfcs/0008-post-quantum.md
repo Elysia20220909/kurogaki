@@ -3,7 +3,7 @@
 - 状態：実装済み（#299・ML-DSA-87 公開鍵ピン留め有効化済み）
 - 作成：2026-12-06
 - 対象：TLS 鍵交換（`cmd/kurogaki/listen.go`、`server/tls_pq.go`）、保存時暗号化（`secretbox`）、セッション JWT（`server/auth.go`）、リリース署名検証（`selfupdate/signature.go`、`scripts/sign-release.sh`）、アーカイブ／証跡のオフライン公開鍵暗号化（`pqarchive`、`cmd/kurogaki/pq.go`、`server/pq_archive.go`）
-- 関連：[RFC 0006（保存時の秘密の暗号化）](0006-secrets-at-rest.md)、[RFC 0007（管理者パスワードのハッシュ）](0007-password-hashing.md)、[通信の暗号](../transport-encryption.md)
+- 関連：[RFC 0006（保存時の秘密の暗号化）](0006-secrets-at-rest.md)、[RFC 0007（管理者パスワードのハッシュ）](0007-password-hashing.md)、[通信の暗号](../security/transport-encryption.md)
 
 ## 概要
 
@@ -38,7 +38,7 @@ Kurogaki が扱う暗号処理の全体について、将来の大規模量子�
 ### 1. TLS 鍵交換の強化（`cmd/kurogaki/listen.go`、`server/tls_pq.go`）
 
 - Go 1.26 の `crypto/tls` は既定で `X25519MLKEM768`、`SecP256r1MLKEM768`、`SecP384r1MLKEM1024` の 3 種類のハイブリッド PQC 鍵交換をサポートします。
-- コードベース全体で `CurvePreferences`・`tlsmlkem`・`tlssecpmlkem` を設定しないことを [tls_policy_test.go](../../server/tls_policy_test.go) で強制します。
+- コードベース全体で `CurvePreferences`・`tlsmlkem`・`tlssecpmlkem` を設定しないことを [tls_policy_test.go](../../internal/core/server/tls_policy_test.go) で強制します。
 - 厳格な環境向けに `-tls-pq-only`（環境変数 `KUROGAKI_TLS_PQ_ONLY=1`）を追加します。`CurvePreferences` を固定せず `tls.Config.VerifyConnection` で交渉済み `CurveID` を検査することで、将来の Go で追加されるハイブリッド KEM を自動的に受け入れつつ、古典のみのクライアント（`X25519` や `P-256` 等）を HTTP 要求到達前に fail-closed で拒否します。
 
 ### 2. 保存時暗号化とセッション JWT の NIST Category 5 相当化

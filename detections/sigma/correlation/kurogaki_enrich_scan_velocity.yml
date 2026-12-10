@@ -6,13 +6,13 @@ description: |
     Correlates a burst of Kurogaki asset-enrichment probes from a single client within a short
     window. The base rule matches the "kurogaki-enrich/1.0" User-Agent; this correlation adds the
     behaviour the single-request rule misses — velocity. Kurogaki enriches assets with a default
-    concurrency of 4 and ships no built-in rate limit (enrich/enrich.go), so an active run emits
+    concurrency of 4 and ships no built-in rate limit (internal/ai/enrich/enrich.go), so an active run emits
     many enrichment requests in quick succession rather than one. An operator can change the
     User-Agent, so a quiet result is inconclusive, not proof of safety; see the behaviour-based
     detection in the defense guide, section 4. Tune the count and window to your own baseline.
 references:
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense.md
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense-en.md
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense.md
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense-en.md
     - https://github.com/Elysia20220909/kurogaki
 author: kurogaki defense guide
 date: 2026-10-05

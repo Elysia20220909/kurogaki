@@ -1,6 +1,6 @@
 #!/usr/sbin/nft -f
 # kurogaki のコンテナから外へ出る通信を、Docker のホストで絞る。許可した宛先のほかは断る。
-# 使い方と限界は docs/egress-firewall.md。テストは scripts/test-egress-firewall.sh。
+# 使い方と限界は docs/security/egress-firewall.md。テストは scripts/lab/test-egress-firewall.sh。
 #
 # このファイルは、自分のテーブル（inet kurogaki_egress）だけを作り直す。Docker やほかの
 # ルールには触れない。ここで断った通信は、ほかのテーブルが通していても通らない。

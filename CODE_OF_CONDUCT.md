@@ -1,8 +1,8 @@
 # 行動規範 (Code of Conduct)
 
-日本語 · [English](CODE_OF_CONDUCT.en.md)
+日本語 · [English](docs/project/CODE_OF_CONDUCT.en.md)
 
-> このリポジトリの行動規範の正本は日本語です。英語版は [CODE_OF_CONDUCT.en.md](CODE_OF_CONDUCT.en.md) です。
+> このリポジトリの行動規範の正本は日本語です。英語版は [CODE_OF_CONDUCT.en.md](docs/project/CODE_OF_CONDUCT.en.md) です。
 
 ## 私たちの約束
 
@@ -45,7 +45,7 @@ Kurogaki は攻撃的なセキュリティツールです。このコミュニ�
 ## 報告
 
 受け入れられない行動を受けた、または目撃した場合は、リポジトリーのメンテナーに非公開で
-知らせてください([SECURITY.ja.md](SECURITY.ja.md)に案内している非公開の連絡経路を使えます)。
+知らせてください([SECURITY.ja.md](SECURITY.md)に案内している非公開の連絡経路を使えます)。
 すべての報告は検討され、状況に必要かつ適切な方法で対応します。報告者の身元は保護します。
 
 ## 出典

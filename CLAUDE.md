@@ -2,22 +2,22 @@
 
 Codex は `AGENTS.md` を、Claude Code は本ファイル（`CLAUDE.md`）を読む。設計とテストの基本方針の正本は [AGENTS.md](AGENTS.md) とし、本ファイルには同じ本文を置く。Claude Code はこのファイルだけで方針を読める。更新するときは両方を同じ文言にする。文言が食い違ったときは、より厳しい方と、下の既存文書に従う。
 
-このファイルの読み手は、このリポジトリを変更するコーディングエージェントである。製品の診断エージェント（`agent/`）の推論プロンプトではない。
+このファイルの読み手は、このリポジトリを変更するコーディングエージェントである。製品の診断エージェント（`internal/ai/agent/`）の推論プロンプトではない。
 
 ## 既存のルールが優先
 
 このファイルは既存文書を置き換えない。矛盾したら次を優先する。
 
-- [docs/whitehat-policy.md](docs/whitehat-policy.md) — 許可のない対象への操作、検知回避、破壊的操作の既定有効化をしない。能動的な操作は、所有または明示の許可がある対象に限る。
+- [docs/security/whitehat-policy.md](docs/security/whitehat-policy.md) — 許可のない対象への操作、検知回避、破壊的操作の既定有効化をしない。能動的な操作は、所有または明示の許可がある対象に限る。
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 貢献手順、テストの回し方、検知ルールの契約。
 - [SECURITY.md](SECURITY.md) — このソフトウェア自身の脆弱性の報告。詳細を公開 Issue に書かない。
-- [MAINTAINING.md](MAINTAINING.md) — 上流同期。エージェント内部の推論プロンプト（`agent/promptcatalog.go` と `agent_prompts`）は翻訳しない。
+- [docs/project/MAINTAINING.md](docs/project/MAINTAINING.md) — 上流同期。エージェント内部の推論プロンプト（`internal/ai/agent/promptcatalog.go` と `agent_prompts`）は翻訳しない。
 
 ## 設計とテストの基本方針
 
 原則: 壊したときに失敗するテストを書けるまで、その設計を理解したことにはならない。
 
-このリポジトリは、Go のサーバー（`server/`）、診断エージェント（`agent/`）、自己更新（`selfupdate/`）、ローカルのワークスペース、Web UI からなる。設計書のための新しいファイルは作らない。`SYSTEM.md`、`MODULES.md`、`tests/red/`、`docs/adr/` は必須にしない。設計は PR 本文に書く。長い記録が必要なら、既存の `docs/` に足す。
+このリポジトリは、Go のサーバー（`internal/core/server/`）、診断エージェント（`internal/ai/agent/`）、自己更新（`internal/security/selfupdate/`）、ローカルのワークスペース、Web UI（`web/`）からなる。設計書のための新しいファイルは作らない。`SYSTEM.md`、`MODULES.md`、`tests/red/`、`docs/adr/` は必須にしない。設計は PR 本文に書く。長い記録が必要なら、既存の `docs/` に足す。
 
 ### 小さな変更
 
@@ -35,8 +35,8 @@ Codex は `AGENTS.md` を、Claude Code は本ファイル（`CLAUDE.md`）を�
 - 個人データ、ワークスペース内の利用者ファイル、ログに残り得る機微な値
 - 外部呼び出し（LLM 提供者、GitHub Release、通知、エンリッチ、その他ネット越しの入出力）
 - セキュリティ境界、許可範囲、検知を欺く動作
-- 自己更新（`selfupdate/` と `/api/update/*`）
-- ワークスペースの外へ出られないようにする処理（`server/workspace.go` の `os.Root` など）
+- 自己更新（`internal/security/selfupdate/` と `/api/update/*`）
+- ワークスペースの外へ出られないようにする処理（`internal/core/server/workspace.go` の `os.Root` など）
 - 利用量・課金の判定。お金、権限、在庫、プラン状態を新しく保持する処理（現状、決済そのものは扱わない）
 - データの保持、削除、バックアップ
 
@@ -68,7 +68,7 @@ Codex は `AGENTS.md` を、Claude Code は本ファイル（`CLAUDE.md`）を�
 - ワークスペースのファイル操作はルートの外に出ない。抜け道になる変更は、抜けたときに失敗するテストを先に書く
 - 再試行する外部呼び出しは回数に上限を付ける。二度届いても結果が二重になってはいけない書き込みや送信は、同じ要求として一度だけ適用されることをテストする
 - 公開している入口（ログイン、初期パスワード設定など）を新設または緩和するときは、試行回数の上限を決める
-- 推論プロンプトの本文は翻訳しない（[MAINTAINING.md](MAINTAINING.md)）
+- 推論プロンプトの本文は翻訳しない（[docs/project/MAINTAINING.md](docs/project/MAINTAINING.md)）
 
 ### 作業の順（大きな変更と危険な変更）
 
@@ -78,4 +78,4 @@ Codex は `AGENTS.md` を、Claude Code は本ファイル（`CLAUDE.md`）を�
 4. 変えた範囲のテストを回す。判断を変えたら PR に書く。
 5. テストできない項目は `UNTESTED` とする。
 
-文書を変えたら `python3 -I scripts/check-doc-links.py` を回す。同じ検査を、CI の `docs-and-scripts` ジョブ（`ci.yml`）が PR のたびに動かす。壊れた参照が 1 件でもあると、CI は通らない。Go を変えたら、変えたパッケージの `go test` を回す。データベースが要るパッケージは [CONTRIBUTING.md](CONTRIBUTING.md) の手順に従う。
+文書を変えたら `python3 -I scripts/ci/check-doc-links.py` を回す。同じ検査を、CI の `docs-and-scripts` ジョブ（`ci.yml`）が PR のたびに動かす。壊れた参照が 1 件でもあると、CI は通らない。Go を変えたら、変えたパッケージの `go test` を回す。データベースが要るパッケージは [CONTRIBUTING.md](CONTRIBUTING.md) の手順に従う。

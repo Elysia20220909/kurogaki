@@ -16,13 +16,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/agent"
-	"github.com/Elysia20220909/kurogaki/config"
-	"github.com/Elysia20220909/kurogaki/launcher"
-	"github.com/Elysia20220909/kurogaki/locale"
-	"github.com/Elysia20220909/kurogaki/runner"
-	"github.com/Elysia20220909/kurogaki/selfupdate"
-	"github.com/Elysia20220909/kurogaki/server"
+	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
+	"github.com/Elysia20220909/kurogaki/internal/containment/launcher"
+	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
+	"github.com/Elysia20220909/kurogaki/internal/core/config"
+	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/kurogaki/internal/core/server"
+	"github.com/Elysia20220909/kurogaki/internal/security/selfupdate"
 )
 
 // version is the build version, injected at release time via

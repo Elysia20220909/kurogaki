@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 SPEC = importlib.util.spec_from_file_location(
-    "practice_export", Path(__file__).resolve().parents[1] / "practice-export-evidence.py")
+    "practice_export", Path(__file__).resolve().parents[1] / "lab" / "practice-export-evidence.py")
 exporter = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(exporter)
 VERIFICATION_ID = "11111111-2222-4333-8444-555555555555"

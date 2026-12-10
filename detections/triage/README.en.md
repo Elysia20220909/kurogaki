@@ -23,25 +23,25 @@ carries the same honest caveat as the matching Sigma rule or indicator row.
   on the live host, or from a file you pass with `--ports-from`.
 - **Recording-proxy artifacts** — the MITM CA the recorder writes on first start,
   `<data-dir>/traffic/_ca/mitmproxy-ca-cert.pem`, and the sibling `_index/index.sqlite` and `_blobs/`
-  ([`traffic/traffic.go`](../../traffic/traffic.go); the data directory default is `data/` next to the binary).
+  ([`traffic/traffic.go`](../../internal/containment/traffic/traffic.go); the data directory default is `data/` next to the binary).
   The CA is the trust anchor of an adversary-in-the-middle traffic recorder (ATT&CK T1557).
-- **Log markers** — the enrichment prober UA `kurogaki-enrich/1.0` ([`enrich/enrich.go`](../../enrich/enrich.go)),
-  the self-update egress UA `kurogaki-selfupdate` ([`selfupdate/github.go`](../../selfupdate/github.go)), and
-  the platform-guard audit marker ([`guard/guard.go`](../../guard/guard.go); kept verbatim, including the
+- **Log markers** — the enrichment prober UA `kurogaki-enrich/1.0` ([`enrich/enrich.go`](../../internal/ai/enrich/enrich.go)),
+  the self-update egress UA `kurogaki-selfupdate` ([`selfupdate/github.go`](../../internal/security/selfupdate/github.go)), and
+  the platform-guard audit marker ([`guard/guard.go`](../../internal/containment/guard/guard.go); kept verbatim, including the
   non-ASCII framing, so the grep matches) in the log file(s) you point it at. Rotated logs compressed as
   `.gz`/`.bz2`/`.xz` are decompressed and scanned too, so the host's log history is covered; a format with
   no standard-library codec (`.zst`/`.lz4`) is reported as **skipped** rather than silently treated as
   clean — decompress it first or `grep` it by hand.
 - **PostgreSQL exploration schema** — the dual-graph tables (`exploration_nodes`/`_edges`/`_anchors` with
   `assets`/`companies`/`activity` and the `agent_prompts` seed) in the Kurogaki store
-  ([`db/schema.sql`](../../db/schema.sql)). Run against a DSN with `psql` if available; otherwise the
+  ([`db/schema.sql`](../../internal/core/db/schema.sql)). Run against a DSN with `psql` if available; otherwise the
   script prints the exact read-only query for you to run by hand.
 - **Process env injection** — a running process whose environment carries a proxy var (`HTTP_PROXY` /
   `HTTPS_PROXY` / `ALL_PROXY`) **together with** a toolchain CA-trust var (`SSL_CERT_FILE` /
   `CURL_CA_BUNDLE` / `REQUESTS_CA_BUNDLE` / `GIT_SSL_CAINFO` / `NODE_EXTRA_CA_CERTS`) pointing at a
   `mitmproxy-ca-cert.pem`. Kurogaki injects exactly these into every worker tool it spawns
-  ([`agent/worker.go`](../../agent/worker.go) `proxyEnv`, asserted by
-  [`agent/proxyenv_test.go`](../../agent/proxyenv_test.go)). The variable **names are hard-coded** in the
+  ([`agent/worker.go`](../../internal/ai/agent/worker.go) `proxyEnv`, asserted by
+  [`agent/proxyenv_test.go`](../../internal/ai/agent/proxyenv_test.go)). The variable **names are hard-coded** in the
   source (only the values are configurable), so this tell survives an operator renaming the binary or
   changing the ports — a stronger signal than the bare listen port. Read from `/proc` on the live Linux
   host, or from a captured dump with `--proc-from`. A proxy and a mitmproxy CA together are reported high;

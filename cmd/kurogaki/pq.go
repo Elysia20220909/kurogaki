@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Elysia20220909/kurogaki/pqarchive"
-	"github.com/Elysia20220909/kurogaki/selfupdate"
+	"github.com/Elysia20220909/kurogaki/internal/security/pqarchive"
+	"github.com/Elysia20220909/kurogaki/internal/security/selfupdate"
 )
 
 // runPQ implements the `kurogaki pq` CLI subcommands (RFC 0008):

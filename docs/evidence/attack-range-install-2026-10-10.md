@@ -1,7 +1,7 @@
 
 # Attack Range 管理サービスのインストール確認 — 2026-10-10
 
-公式 Splunk Attack Range のコミット `fc9b9e719d8835da0bbb5c20d46c52a9778d64e2` を、別の非公開パスへ取得し、公式 Dockerfile で API とウェブ UI をビルドして起動しました。[インストール・運用のコマンド](../attack-range.md) に従います。既存の AegisLoop と [実際のウェブ演習環境](purple-lab-ready-2026-10-10.md) は維持しました。
+公式 Splunk Attack Range のコミット `fc9b9e719d8835da0bbb5c20d46c52a9778d64e2` を、別の非公開パスへ取得し、公式 Dockerfile で API とウェブ UI をビルドして起動しました。[インストール・運用のコマンド](../lab/attack-range.md) に従います。既存の AegisLoop と [実際のウェブ演習環境](purple-lab-ready-2026-10-10.md) は維持しました。
 
 ## 実際の確認結果
 

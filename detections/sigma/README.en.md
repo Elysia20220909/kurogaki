@@ -3,8 +3,8 @@
 [日本語](README.md) · English
 
 The host, log, and SIEM layer of the Kurogaki detection set. These [Sigma](https://sigmahq.io) rules
-formalize the pseudo-rules in the defense guide ([Japanese](../../docs/defense.md) ·
-[English](../../docs/defense-en.md), section 4) into a vendor-neutral format you convert to your own
+formalize the pseudo-rules in the defense guide ([Japanese](../../docs/security/defense.md) ·
+[English](../../docs/security/defense-en.md), section 4) into a vendor-neutral format you convert to your own
 SIEM or EDR query language. Every indicator is grounded in a string or behaviour verified in this
 repository's source, not inferred. The network layer lives under [`../suricata/`](../suricata/); the
 full detection set — the ATT&CK coverage layer, the indicator CSV / MISP export, and the host-triage
@@ -57,7 +57,7 @@ reference will not resolve (the [Sigma test](../tests/sigma/) asserts exactly th
 Thresholds and windows are conservative defaults — tune them to your baseline. The pure web multi-stage
 case (enumerate → probe → authenticate) still needs base rules specific to your environment, because that
 pattern does not reduce to a single Kurogaki-unique User-Agent; a generic behavioural base template to start
-from is in the [defense guide §4.2](../../docs/defense-en.md), kept out of this tested tree because it
+from is in the [defense guide §4.2](../../docs/security/defense-en.md), kept out of this tested tree because it
 cannot be grounded in Kurogaki source.
 
 ## Scope and honesty — read before deploying
@@ -117,5 +117,5 @@ backends), and [`sigma_lint/`](../tests/sigma_lint/) (the full SigmaHQ validator
 Detection contributions are welcome. New rules should keep every indicator grounded in an observable fact,
 state limitations in the `description`, pass the SigmaHQ validator baseline cleanly
 (`sigma check --validation-config ../tests/sigma_lint/validators.yml .`), and avoid any content that reads
-as attack guidance. See [`../../CONTRIBUTING.en.md`](../../CONTRIBUTING.en.md) and the network layer in
+as attack guidance. See [`../../CONTRIBUTING.en.md`](../../docs/project/CONTRIBUTING.en.md) and the network layer in
 [`../suricata/`](../suricata/) / [`../README.md`](../README.md).

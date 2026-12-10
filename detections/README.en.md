@@ -3,7 +3,7 @@
 [日本語](README.md) · English
 
 Deployable [Sigma](https://sigmahq.io) rules that formalize the pseudo-rules in the defense guide
-([Japanese](../docs/defense.md) · [English](../docs/defense-en.md), section 4) into a vendor-neutral
+([Japanese](../docs/security/defense.md) · [English](../docs/security/defense-en.md), section 4) into a vendor-neutral
 format you can convert to your own SIEM or EDR query language. Every indicator here is grounded in a
 string or behaviour verified in this repository's source, not inferred.
 
@@ -45,7 +45,7 @@ Static strings can be changed; behaviour is harder to hide. These Sigma **correl
 Thresholds and windows are conservative defaults — tune them to your baseline. The pure web multi-stage
 case in §4.2 (enumerate → probe → authenticate) still needs base rules specific to your environment,
 because that pattern does not reduce to a single Kurogaki-unique User-Agent. A generic behavioral Sigma base
-template to start from is provided in [defense guide §4.2](../docs/defense-en.md#42-siem-correlation-rules);
+template to start from is provided in [defense guide §4.2](../docs/security/defense-en.md#42-siem-correlation-rules);
 it is kept out of this tested rule tree because it cannot be grounded in Kurogaki source.
 
 ## Network rules (Suricata)
@@ -264,4 +264,4 @@ destination table to your environment before deploying.
 Detection and hardening contributions are welcome. New rules should keep every indicator grounded in an
 observable fact, state limitations in the `description`, pass the SigmaHQ validator baseline cleanly
 (`sigma check --validation-config tests/sigma_lint/validators.yml`), and avoid any content that reads as
-attack guidance. See [`../CONTRIBUTING.en.md`](../CONTRIBUTING.en.md).
+attack guidance. See [`../CONTRIBUTING.en.md`](../docs/project/CONTRIBUTING.en.md).

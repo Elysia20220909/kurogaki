@@ -3,7 +3,7 @@
 # 読まないファイルである（例外は paths に書いた）。Go のテストが新しくリポジトリ内のファイルを
 # 読むようにしたら、そのファイルが下の除外に入っていないか確かめる。
 # Go の統合テストはパッケージ同士が DB を共有すると干渉するため、
-# docs/local-development.md の手順どおりパッケージごとに新しい DB を作る。
+# docs/guides/local-development.md の手順どおりパッケージごとに新しい DB を作る。
 name: ci-go
 
 on:
@@ -18,7 +18,7 @@ on:
       - "!skills/**"
       - "!web/**"
       - "!.github/**"
-      # server/server_mgmt_localized_test.go が読むので、web/ の中でもこのファイルは対象に戻す。
+      # internal/core/server/server_mgmt_localized_test.go が読むので、web/ の中でもこのファイルは対象に戻す。
       - "web/src/app/(main)/system/skills/page.tsx"
       - ".github/workflows/ci-go.yml"
   push:
@@ -34,7 +34,7 @@ on:
       - "!skills/**"
       - "!web/**"
       - "!.github/**"
-      # server/server_mgmt_localized_test.go が読むので、web/ の中でもこのファイルは対象に戻す。
+      # internal/core/server/server_mgmt_localized_test.go が読むので、web/ の中でもこのファイルは対象に戻す。
       - "web/src/app/(main)/system/skills/page.tsx"
       - ".github/workflows/ci-go.yml"
   workflow_dispatch:
@@ -127,11 +127,11 @@ jobs:
         run: |
           psql -p 5432 -d postgres -c "ALTER SYSTEM SET synchronous_commit = off" -c "SELECT pg_reload_conf()"
 
-      # パッケージごとに新しい DB を作り、パッケージを並べてテストする（scripts/ci-go-test-packages.sh）。
+      # パッケージごとに新しい DB を作り、パッケージを並べてテストする（scripts/ci/ci-go-test-packages.sh）。
       - name: Test each package on its own database
-        run: ./scripts/ci-go-test-packages.sh
+        run: ./scripts/ci/ci-go-test-packages.sh
 
-      # 手元で ./... の代わりに使う scripts/go-packages.sh が、./... と同じパッケージを並べること。
+      # 手元で ./... の代わりに使う scripts/ci/go-packages.sh が、./... と同じパッケージを並べること。
       - name: Test the package list script
         env:
           KUROGAKI_GO_TESTS: "1"

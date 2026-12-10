@@ -1,0 +1,8 @@
+# RFC 0004 / #246：ランナーコンテナの実行基盤（runsc 等）を明示的に選ぶときだけ重ねるオーバーレイ。
+# 既定の deploy/compose/runner.yml には runtime: を書かず、Docker デーモンの既定をそのまま継承する。
+# scripts/dev/local-start.sh は KUROGAKI_OFFENSIVE=1 かつ KUROGAKI_RUNNER_RUNTIME が空でないときだけこのファイルを重ね、
+# 起動前の docker info と起動後の docker inspect で一致を fail-closed で検証する。
+
+services:
+  runner:
+    runtime: ${KUROGAKI_RUNNER_RUNTIME:?KUROGAKI_RUNNER_RUNTIME に実行基盤名（例：runsc）を指定してください}

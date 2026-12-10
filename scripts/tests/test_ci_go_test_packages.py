@@ -16,7 +16,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci-go-test-packages.sh"
+SCRIPT = ROOT / "scripts" / "ci" / "ci-go-test-packages.sh"
 FAILED_PREFIX = "テストが失敗したパッケージ: "
 
 # 並べる前の手順。main b9d6105 の .github/workflows/ci.yml の「Test each package on its own database」

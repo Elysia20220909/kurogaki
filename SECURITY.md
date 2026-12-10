@@ -1,8 +1,8 @@
 # セキュリティポリシー (Security Policy)
 
-日本語 · [English](SECURITY.en.md)
+日本語 · [English](docs/project/SECURITY.en.md)
 
-> このリポジトリのセキュリティポリシーの正本は日本語です。英語版は [SECURITY.en.md](SECURITY.en.md) です。原文にない追記は、**【日本語版の補足】**と明記しています。
+> このリポジトリのセキュリティポリシーの正本は日本語です。英語版は [SECURITY.en.md](docs/project/SECURITY.en.md) です。原文にない追記は、**【日本語版の補足】**と明記しています。
 
 この文書は、**Kurogaki 日本語版(`kurogaki`)のコード自体のセキュリティ脆弱性**をどのように報告するかを
 説明します。Kurogaki はペネトレーションテストを行う攻撃的なセキュリティツールですが、この文書が扱うのは

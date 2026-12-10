@@ -4,7 +4,7 @@
 
 > このリポジトリの正本は日本語です。`KUROGAKI_LOCALE=ko` と `NEXT_PUBLIC_LOCALE=ko` は廃止され、日本語になります。
 
-> このディレクトリは、[防御・検知ガイド（../docs/defense.md）](../docs/defense.md)（[日本語](../docs/defense.md)・[English](../docs/defense-en.md)）第4節「検知ルール」の
+> このディレクトリは、[防御・検知ガイド（../docs/defense.md）](../docs/security/defense.md)（[日本語](../docs/security/defense.md)・[English](../docs/security/defense-en.md)）第4節「検知ルール」の
 > 疑似ルールを、各自の SIEM・EDR のクエリ言語へ変換してすぐ配備できる、ベンダー中立の
 > [Sigma](https://sigmahq.io) 形式へ移したものです。ここに載る指標はすべて、**推定ではなく**この
 > リポジトリのソースで実際に確認した文字列または行動に根拠を置きます。すべてのルールは、自分が所有するか書面で
@@ -49,7 +49,7 @@
 閾値と時間窓は保守的な既定値です。各自のベースラインに合わせて調整してください。§4.2 の純粋な
 ウェブ多段階の事例（列挙 → プローブ → 認証）は、そのパターンが単一の Kurogaki 固有 User-Agent に還元されないため、
 環境ごとの基本ルールが別に必要です。出発点にできる一般的な行動ベースの Sigma ベース
-テンプレートは [防御ガイド §4.2](../docs/defense.md)（[日本語](../docs/defense.md#42-siem-相関ルール)・[English](../docs/defense-en.md#42-siem-correlation-rules)）に置いてあります。Kurogaki のソースで根拠を
+テンプレートは [防御ガイド §4.2](../docs/security/defense.md)（[日本語](../docs/security/defense.md#42-siem-相関ルール)・[English](../docs/security/defense-en.md#42-siem-correlation-rules)）に置いてあります。Kurogaki のソースで根拠を
 固定できないため、ここでテストするルールツリーには入れていません。
 
 ## ネットワークルール（Suricata）

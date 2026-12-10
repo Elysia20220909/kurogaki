@@ -1,5 +1,5 @@
 {
-  "note": "forward-proxy egress log. The rule matches c-useragent EXACTLY equal to 'kurogaki-selfupdate' (selfupdate/github.go), the UA Kurogaki sets when it fetches its own release from GitHub. A generic client UA must not match.",
+  "note": "forward-proxy egress log. The rule matches c-useragent EXACTLY equal to 'kurogaki-selfupdate' (internal/security/selfupdate/github.go), the UA Kurogaki sets when it fetches its own release from GitHub. A generic client UA must not match.",
   "positive": [
     {"c-useragent": "kurogaki-selfupdate", "cs-host": "github.com", "cs-uri-stem": "/Elysia20220909/kurogaki/releases/latest"}
   ],

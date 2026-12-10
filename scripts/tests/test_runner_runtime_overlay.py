@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-LOCAL_START = ROOT / "scripts" / "local-start.sh"
+LOCAL_START = ROOT / "scripts" / "dev" / "local-start.sh"
 
 
 def find_sh():
@@ -62,9 +62,10 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
         # Minimal fake repo copy containing local-start.sh and compose files.
-        (self.tmp / "scripts").mkdir(parents=True)
-        shutil.copy2(LOCAL_START, self.tmp / "scripts" / "local-start.sh")
-        for yml in ("docker-compose.local.yml", "docker-compose.runner.yml", "docker-compose.runner-runtime.yml", "docker-compose.browser-runner.yml", "docker-compose.launcher.yml"):
+        (self.tmp / "scripts" / "dev").mkdir(parents=True)
+        (self.tmp / "deploy" / "compose").mkdir(parents=True)
+        shutil.copy2(LOCAL_START, self.tmp / "scripts" / "dev" / "local-start.sh")
+        for yml in ("deploy/compose/local.yml", "deploy/compose/runner.yml", "deploy/compose/runner-runtime.yml", "deploy/compose/browser-runner.yml", "deploy/compose/launcher.yml"):
             shutil.copy2(ROOT / yml, self.tmp / yml)
 
         self.bin_dir = self.tmp / "bin"
@@ -84,7 +85,7 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
         env.pop("KUROGAKI_TASK_CONTAINERS", None)
         env.update(extra_env)
         return subprocess.run(
-            [self.sh, str(self.tmp / "scripts" / "local-start.sh")],
+            [self.sh, str(self.tmp / "scripts" / "dev" / "local-start.sh")],
             cwd=str(self.tmp),
             env=env,
             capture_output=True,
@@ -97,8 +98,8 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
         res = self.run_start({})
         self.assertEqual(res.returncode, 0, res.stderr)
         log = self.log_file.read_text(encoding="utf-8")
-        self.assertNotIn("docker-compose.runner-runtime.yml", log)
-        self.assertIn("docker-compose.runner.yml", log)
+        self.assertNotIn("deploy/compose/runner-runtime.yml", log)
+        self.assertIn("deploy/compose/runner.yml", log)
 
     def test_valid_runtime_adds_overlay_and_verifies_post_inspect(self):
         res = self.run_start({
@@ -108,7 +109,7 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
         })
         self.assertEqual(res.returncode, 0, res.stderr)
         log = self.log_file.read_text(encoding="utf-8")
-        self.assertIn("docker-compose.runner-runtime.yml", log)
+        self.assertIn("deploy/compose/runner-runtime.yml", log)
         self.assertIn("inspect -f {{.HostConfig.Runtime}} fake-runner-cid", log)
 
     def test_missing_runtime_fails_closed_before_up(self):
@@ -131,7 +132,7 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
         self.assertIn("runsc", res.stderr)
         # 弱い実行基盤のままコマンドを動かし続けない：ランナーを止める。
         log = self.log_file.read_text(encoding="utf-8")
-        self.assertRegex(log, r"(?m)^compose .*-f docker-compose\.runner-runtime\.yml.* stop runner$")
+        self.assertRegex(log, r"(?m)^compose .*-f deploy/compose/runner-runtime\.yml.* stop runner$")
 
     def test_unreachable_daemon_fails_closed_before_up(self):
         res = self.run_start({"KUROGAKI_RUNNER_RUNTIME": "runsc", "FAKE_INFO_FAILS": "1"})
@@ -169,19 +170,19 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
 
     def test_default_compose_file_has_no_runtime_key(self):
         # 未指定のときは Docker デーモンの既定を継承する（runtime: を既定の構成に直書きしない）。
-        text = (ROOT / "docker-compose.runner.yml").read_text(encoding="utf-8")
+        text = (ROOT / "deploy/compose/runner.yml").read_text(encoding="utf-8")
         self.assertNotRegex(text, r"(?m)^\s*runtime\s*:")
-        overlay = (ROOT / "docker-compose.runner-runtime.yml").read_text(encoding="utf-8")
+        overlay = (ROOT / "deploy/compose/runner-runtime.yml").read_text(encoding="utf-8")
         self.assertRegex(overlay, r"(?m)^\s+runtime: \$\{KUROGAKI_RUNNER_RUNTIME:\?")
 
     def test_browser_runner_overlay_is_opt_in(self):
         res_off = self.run_start({})
         self.assertEqual(res_off.returncode, 0, res_off.stderr)
-        self.assertNotIn("docker-compose.browser-runner.yml", self.log_file.read_text(encoding="utf-8"))
+        self.assertNotIn("deploy/compose/browser-runner.yml", self.log_file.read_text(encoding="utf-8"))
         self.log_file.unlink()
         res_on = self.run_start({"KUROGAKI_BROWSER_RUNNER": "1"})
         self.assertEqual(res_on.returncode, 0, res_on.stderr)
-        self.assertIn("docker-compose.browser-runner.yml", self.log_file.read_text(encoding="utf-8"))
+        self.assertIn("deploy/compose/browser-runner.yml", self.log_file.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

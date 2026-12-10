@@ -15,10 +15,10 @@
 
 <!-- 実際に実行したものに印を付け、実行しなかったものは理由を書いてください。 -->
 
-- [ ] Go：`go build`、`go vet`、`go test`（パッケージは `$(./scripts/go-packages.sh)` で指定）
+- [ ] Go：`go build`、`go vet`、`go test`（パッケージは `$(./scripts/ci/go-packages.sh)` で指定）
 - [ ] Go の DB 統合テスト：変更したパッケージを、`KUROGAKI_PG_DSN` を渡して、パッケージごとに新しい DB で実行した
 - [ ] web：`cd web && npm run build:static`（TypeScript の型検査を含む）
-- [ ] 文書：`python3 -I scripts/check-doc-links.py`
+- [ ] 文書：`python3 -I scripts/ci/check-doc-links.py`
 - [ ] UI を変えた場合は、変更前後のスクリーンショットを添付した
 
 ## チェック

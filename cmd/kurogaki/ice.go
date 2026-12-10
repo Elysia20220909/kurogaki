@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/config"
-	"github.com/Elysia20220909/kurogaki/ice"
-	"github.com/Elysia20220909/kurogaki/runner"
+	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
+	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
+	"github.com/Elysia20220909/kurogaki/internal/core/config"
 )
 
 // runICE implements the local `kurogaki ice` CLI (RFC 0009):

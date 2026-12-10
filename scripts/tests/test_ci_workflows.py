@@ -3,7 +3,7 @@
 - web：ビルドの中の型検査を飛ばす（KUROGAKI_SKIP_BUILD_TYPECHECK=1）なら、同じジョブで先に
   `next typegen` と `tsc --noEmit` を動かしていること。飛ばしたまま tsc の段だけを消すと落ちる。
 - web：Next.js のビルドのキャッシュ（web/.next/cache）を持ち越していること。
-- go：パッケージごとの DB のテストを、並べて動かす手順（scripts/ci-go-test-packages.sh）で動かすこと。
+- go：パッケージごとの DB のテストを、並べて動かす手順（scripts/ci/ci-go-test-packages.sh）で動かすこと。
 YAML は標準ライブラリで読めないので、行単位で読む。ワークフローのファイルが分かれても通るよう、
 .github/workflows/ のすべてのファイルから探す。
 実行: `python3 -m unittest discover -s scripts/tests -p test_ci_workflows.py -v`
@@ -84,8 +84,8 @@ class WebTypeCheckTests(unittest.TestCase):
 
 class GoTestTests(unittest.TestCase):
     def test_packages_are_tested_with_the_parallel_script(self):
-        steps = [(f, n) for f, n, b in all_jobs() if index_of(b, r"run:\s*\./scripts/ci-go-test-packages\.sh\s*$") is not None]
-        self.assertTrue(steps, "パッケージごとの DB のテストを scripts/ci-go-test-packages.sh で動かしていない")
+        steps = [(f, n) for f, n, b in all_jobs() if index_of(b, r"run:\s*\./scripts/ci/ci-go-test-packages\.sh\s*$") is not None]
+        self.assertTrue(steps, "パッケージごとの DB のテストを scripts/ci/ci-go-test-packages.sh で動かしていない")
 
 
 if __name__ == "__main__":

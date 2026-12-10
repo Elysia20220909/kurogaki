@@ -10,11 +10,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/agent"
-	"github.com/Elysia20220909/kurogaki/config"
-	"github.com/Elysia20220909/kurogaki/guard"
-	"github.com/Elysia20220909/kurogaki/locale"
-	"github.com/Elysia20220909/kurogaki/runner"
+	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
+	"github.com/Elysia20220909/kurogaki/internal/containment/guard"
+	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
+	"github.com/Elysia20220909/kurogaki/internal/core/config"
+	"github.com/Elysia20220909/kurogaki/internal/core/locale"
 )
 
 // sandboxCIDRVar names the network the runner container is on. Connections from it are held to

@@ -1,8 +1,8 @@
 # コントリビューションガイド (Contributing)
 
-日本語 · [English](CONTRIBUTING.en.md)
+日本語 · [English](docs/project/CONTRIBUTING.en.md)
 
-> このリポジトリのコントリビューションガイドの正本は日本語です。英語版は [CONTRIBUTING.en.md](CONTRIBUTING.en.md) です。原文にない追記は、**【日本語版の補足】**と明記しています。
+> このリポジトリのコントリビューションガイドの正本は日本語です。英語版は [CONTRIBUTING.en.md](docs/project/CONTRIBUTING.en.md) です。原文にない追記は、**【日本語版の補足】**と明記しています。
 
 Kurogaki 日本語版(`kurogaki`)に関心を持っていただき、ありがとうございます。この文書は、コントリビューションを
 始める前に知っておくべき範囲・方針・手順をまとめたものです。コントリビューションを送る前に、必ず
@@ -45,17 +45,17 @@ Kurogaki は、派生元（[NOTICE](NOTICE)）の推論・エージェント判�
 この方針から外れる翻訳のコントリビューションは、性能を落とすおそれがあるため受け付けません。
 
 - **エージェントの内部の推論プロンプト(行動指針の本文)は、翻訳しないでください。**原文(中国語)で
-  ベンチマークされた動作を保つ必要があります。この本文は `agent/promptcatalog.go` と DB のシード
+  ベンチマークされた動作を保つ必要があります。この本文は `internal/ai/agent/promptcatalog.go` と DB のシード
   (`agent_prompts`)にあります。翻訳は、エージェントの判断にドリフトを起こします。
 - **ユーザーに公開される成果物だけを、各言語に強制します。**探知結果(`report_finding`)、
   事実の要約(`record_fact`)、最終レポート、対話の応答が、これに当たります。この強制は、
-  `agent/prompt.go` の `langDirective()` というコードで固定した末尾として、各役割の system プロンプトの
+  `internal/ai/agent/prompt.go` の `langDirective()` というコードで固定した末尾として、各役割の system プロンプトの
   末尾に付きます。出力言語を変えるには、この関数を変更してください。
 - **コマンド・ペイロード・コード・URL・ログの原文は、翻訳しません。**分析に必要な元データなので、
   そのままにします。
 - **UI 文字列は日本語のみを保守します。** UI 文字列は `web/messages/ja.json` に置きます（中国語カタログ `zh.json`・韓国語カタログ `ko.json` は削除済みです）。派生元プロジェクトの帰属は [`NOTICE`](NOTICE) に記録しています。
 - UI 文字列を新しく翻訳するときは、ハードコードせず、メッセージファイルのキーとして追加してください。
-  キーを追加または削除したときは、`python3 -I scripts/check-i18n-parity.py` で
+  キーを追加または削除したときは、`python3 -I scripts/ci/check-i18n-parity.py` で
   `ja.json` にハングルが残っていないかを確認します。
 - **バックエンドが返す文言**は、`locale` パッケージの `locale.T` に日本語の文字列を渡します。
   `KUROGAKI_LOCALE` が未設定でも、`ko` でも、未知の値でも日本語です。
@@ -69,7 +69,7 @@ Kurogaki は、派生元（[NOTICE](NOTICE)）の推論・エージェント判�
   まとめています。
 - **上流(upstream)の変更に追いつく手順は、メンテナー向けの案内文書にあります。**派生元の原作 ARTEX（Autumn-27/ARTEX）が
   更新されたときに、保存する資産と翻訳する対象を選り分けて反映し、翻訳の対称性とドリフトを検査する
-  ランブックは、[MAINTAINING.md](MAINTAINING.md) にまとめています。英語版は [MAINTAINING.en.md](MAINTAINING.en.md) です。
+  ランブックは、[MAINTAINING.md](docs/project/MAINTAINING.md) にまとめています。英語版は [MAINTAINING.en.md](docs/project/MAINTAINING.en.md) です。
 
 ---
 
@@ -80,7 +80,7 @@ Kurogaki は、派生元（[NOTICE](NOTICE)）の推論・エージェント判�
 
 主な機能の設計意図は、`docs/` の設計文書にまとめています。脆弱性とトラフィックの証跡を関連付ける機能
 (レポートエージェントの自動バインディング、`report_finding` の `traffic_refs` など)を扱うときは、
-[脆弱性の複数トラフィック証跡の設計文書](docs/finding-traffic-evidence-ja.md)(日本語)を先に読んでください。
+[脆弱性の複数トラフィック証跡の設計文書](docs/security/finding-traffic-evidence-ja.md)(日本語)を先に読んでください。
 原文(中国語)は、同じフォルダーの `finding-traffic-evidence-zh.md` に保存しています。
 
 ### 必要なバージョン
@@ -94,15 +94,15 @@ Kurogaki は、派生元（[NOTICE](NOTICE)）の推論・エージェント判�
 ローカルに Go がインストールされていれば、リポジトリーのルートで次を実行します。
 
 ```bash
-go build $(./scripts/go-packages.sh)
-go vet ./agent/
-go test ./agent/
+go build $(./scripts/ci/go-packages.sh)
+go vet ./internal/ai/agent/
+go test ./internal/ai/agent/
 ```
 
-すべてのパッケージを指すときは、`./...` ではなく `$(./scripts/go-packages.sh)` を使います。`web/` には
+すべてのパッケージを指すときは、`./...` ではなく `$(./scripts/ci/go-packages.sh)` を使います。`web/` には
 `go.mod` がないので、Go は `./...` を展開するとき `web/node_modules`(`npm ci` のあとは数万のファイル)まで歩き、
 手元ではそれだけで数十秒から数分かかります。このスクリプトは、`./...` と同じパッケージを `node_modules` などを
-歩かずに並べます(一致は CI の `go` ジョブが確かめます)。ビルドタグは `./scripts/go-packages.sh -tags offensive` のように渡します。
+歩かずに並べます(一致は CI の `go` ジョブが確かめます)。ビルドタグは `./scripts/ci/go-packages.sh -tags offensive` のように渡します。
 
 ローカルに Go がなければ、Docker で同じ検証ができます。モジュール・ビルドキャッシュを named volume に
 置くと、再実行が速くなります。
@@ -110,13 +110,13 @@ go test ./agent/
 ```bash
 docker run --rm -v "$PWD":/src -w /src \
   -v kurogaki-gomod:/go/pkg/mod -v kurogaki-gocache:/root/.cache/go-build \
-  golang:1.26 sh -c 'go build $(./scripts/go-packages.sh) && go vet ./agent/ && go test ./agent/'
+  golang:1.26 sh -c 'go build $(./scripts/ci/go-packages.sh) && go vet ./internal/ai/agent/ && go test ./internal/ai/agent/'
 ```
 
 #### DB 統合テスト (postgres が必要)
 
-上の `go test ./agent/` は、PostgreSQL につながらないと動かない **DB 統合テストを、静かにスキップします。**
-`agent`・`config`・`db`・`evidence`・`llmrec`・`server` の6つのパッケージには、実際のデータベースがないと
+上の `go test ./internal/ai/agent/` は、PostgreSQL につながらないと動かない **DB 統合テストを、静かにスキップします。**
+`internal/ai/agent`・`internal/core/config`・`internal/core/db`・`internal/defense/evidence`・`internal/ai/llmrec`・`internal/core/server` の6つのパッケージには、実際のデータベースがないと
 動かないテストが入っています。環境変数 `KUROGAKI_PG_DSN` もなく、設定ファイルにも `database` の項目がなければ、
 それらのテストは `--- SKIP` で飛ばされ、パッケージは `ok` で終わります。そのため、この6つのパッケージを
 直したあとで DSN なしで検証すると、**ローカルでは通る(ok)のに、PR の CI(`go` ジョブ)は失敗する**ことが
@@ -135,11 +135,11 @@ docker run -d --name kurogaki-pg --network kurogaki-db \
 until docker exec kurogaki-pg pg_isready -U kurogaki -d kurogaki >/dev/null 2>&1; do sleep 1; done
 
 # 2) DSN を渡して、DB 統合パッケージを動かします (DSN の host はコンテナー名です)。
-#    直したパッケージだけ動かすには、./agent/ の部分を config・db・evidence・llmrec・server に変えます。
+#    直したパッケージだけ動かすには、./internal/ai/agent/ の部分を該当パッケージに変えます。
 docker run --rm --network kurogaki-db -v "$PWD":/src -w /src \
   -v kurogaki-gomod:/go/pkg/mod -v kurogaki-gocache:/root/.cache/go-build \
   -e KUROGAKI_PG_DSN='postgres://kurogaki:kurogaki@kurogaki-pg:5432/kurogaki?sslmode=disable' \
-  golang:1.26 sh -c 'go test ./agent/ -count=1'
+  golang:1.26 sh -c 'go test ./internal/ai/agent/ -count=1'
 
 # 3) 片付けます。
 docker rm -f kurogaki-pg && docker network rm kurogaki-db
@@ -163,7 +163,7 @@ npm run check:fix    # 自動修正
 
 コミット前のフォーマット・lint は、Biome で管理します。`lint-staged` が、ステージされたファイルに
 `biome check --write` を自動で実行します。
-このコミット前のフックは、`npm ci` では入りません。利用者が `install.sh`・`build.sh`・`update.sh` や README の手順で
+このコミット前のフックは、`npm ci` では入りません。利用者が `install.sh`・`scripts/release/build.sh`・`update.sh` や README の手順で
 `npm ci` を実行しても、Git の設定を変えないためです。開発に参加するときは、`web/` で一度だけ次を実行します。
 
 ```bash
@@ -180,7 +180,7 @@ npm run hooks:install   # husky が core.hooksPath を web/.husky/_ にする
 
 UI の言語は日本語（`ja`）だけです。`NEXT_PUBLIC_LOCALE` に、廃止した `zh`・`ko` を指定しても、日本語にフォールバックします。
 未設定の `npm run build:static` は日本語です。
-既定のビルドにハングルが残っていないかは `python3 -I ../scripts/check-web-cjk.py out` で確認できます。
+既定のビルドにハングルが残っていないかは `python3 -I ../scripts/ci/check-web-cjk.py out` で確認できます。
 
 ### 全体の実行 (Docker Compose)
 
@@ -192,11 +192,11 @@ docker compose up -d     # kurogaki + postgres を起動 → http://localhost:87
 ### CI が動かす検査
 
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：PR と `main` への push のたびに、`docs-and-scripts` ジョブを動かします。
-  - `python3 -I scripts/check-doc-links.py`（文書のリンクの検査）。
-  - `scripts/` と `lab/` の道具のテストです（`scripts/tests`、`scripts/practice-audit-proxy.test.mjs`、`lab/attack-range/tests`、`lab/purple/tests`、`lab/purple/collector`）。Python と Node の標準ライブラリーだけを使い、ネットワークにも Docker にも接続しません。
+  - `python3 -I scripts/ci/check-doc-links.py`（文書のリンクの検査）。
+  - `scripts/` と `lab/` の道具のテストです（`scripts/tests`、`scripts/lab/practice-audit-proxy.test.mjs`、`lab/attack-range/tests`、`lab/purple/tests`、`lab/purple/collector`）。Python と Node の標準ライブラリーだけを使い、ネットワークにも Docker にも接続しません。
 - [`.github/workflows/ci-go.yml`](.github/workflows/ci-go.yml)：`go` ジョブで、フォーマット、`go vet`、`go build`、パッケージごとに新しいデータベースでのテストを行います。PR と `main` への push で動きますが、文書（`*.md` と `docs/`）、`lab/`、`detections/`、`skills/`、`web/` だけを変えたときは動きません。
 - [`.github/workflows/ci-web.yml`](.github/workflows/ci-web.yml)：`web` ジョブで、型検査、`biome lint`、単体テスト、静的エクスポートのビルドを行います。PR では `web/` を変えたときだけ、`main` への push では毎回動きます。
-- [`.github/workflows/runner-isolation.yml`](.github/workflows/runner-isolation.yml)：攻撃シミュレーションのビルドを Docker で実際に起動し、コマンドのランナーが記録プロキシのほかへ出られないことを確かめます（[RFC 0004](docs/rfcs/0004-command-runner.md)）。イメージのビルドに時間がかかるので、関係するファイル（`docker-compose.local.yml`、`docker-compose.runner.yml`、`docker-compose.runner-runtime.yml`、`Dockerfile.local`、`scripts/local-start.sh`、`scripts/test-runner-isolation.sh`、`scripts/proxychains-task.sh`、`traffic/socks.go`、`traffic/connect_gate.go`、`runner/`、`cmd/kurogaki/`、このワークフロー自身）を変えた PR で、PR ごとに 1 回だけ動きます。ドラフトでない PR を開いたときか、ドラフトを Ready for review にしたときです。そのあとの更新を確かめ直すときは、PR にラベル `run-isolation` を付けるか、手動で実行します。手元では `./scripts/test-runner-isolation.sh` で同じ検査を動かせます（Docker が要ります）。
+- [`.github/workflows/runner-isolation.yml`](.github/workflows/runner-isolation.yml)：攻撃シミュレーションのビルドを Docker で実際に起動し、コマンドのランナーが記録プロキシのほかへ出られないことを確かめます（[RFC 0004](docs/rfcs/0004-command-runner.md)）。イメージのビルドに時間がかかるので、関係するファイル（`deploy/compose/local.yml`、`deploy/compose/runner.yml`、`deploy/compose/runner-runtime.yml`、`deploy/docker/Dockerfile.local`、`scripts/dev/local-start.sh`、`scripts/lab/test-runner-isolation.sh`、`scripts/ops/proxychains-task.sh`、`internal/containment/traffic/socks.go`、`internal/containment/traffic/connect_gate.go`、`internal/containment/runner/`、`cmd/kurogaki/`、このワークフロー自身）を変えた PR で、PR ごとに 1 回だけ動きます。ドラフトでない PR を開いたときか、ドラフトを Ready for review にしたときです。そのあとの更新を確かめ直すときは、PR にラベル `run-isolation` を付けるか、手動で実行します。手元では `./scripts/lab/test-runner-isolation.sh` で同じ検査を動かせます（Docker が要ります）。
 - [`.github/workflows/detections.yml`](.github/workflows/detections.yml)：検知ルールか、ルールが固定したソースが変わる push と PR で、検知ルールのテストを動かします（[下の節](#検知ルール検知テストへのコントリビューション)を見てください）。
 
 ---
@@ -213,7 +213,7 @@ docker compose up -d     # kurogaki + postgres を起動 → http://localhost:87
    `biome lint` のエラーだけをマージゲートにしているため、全体を通す必要はありません。代わりに、
    **自分の変更が新しいエラーを増やしていないか**だけを確認すれば十分です(コミット時に `lint-staged` が、
    ステージしたファイルにだけ `biome check --write` を自動で適用します)。
-   文書(`.md`)を変えたなら、`python3 -I scripts/check-doc-links.py` で、リポジトリー内のリンク・画像の参照と
+   文書(`.md`)を変えたなら、`python3 -I scripts/ci/check-doc-links.py` で、リポジトリー内のリンク・画像の参照と
    文書のアンカー(`#見出し`)のリンクが壊れていないかを確認します。アンカーは、GitHub と同じ規則で見出しから
    slug を作って照合するため、見出しの文字を変えながら、その見出しを指していたアンカーのリンクを一緒に直さないと、
    ここで引っかかります(CI の `docs` ジョブも、同じ検査をプッシュと PR のたびに動かします)。この検査は、
@@ -254,7 +254,7 @@ i18n(web): ダッシュボードのナビゲーションラベルを日本語に
 
 - **すべての指標を、観測可能な事実に根拠づけます。**ルールが使う文字列・User-Agent・行動のしきい値は、
   このリポジトリーのソースで実際に確認できるものでなければならず、推定では作りません。根拠となるソースファイルを
-  ルールの中に明記してください(例: `kurogaki-enrich/1.0` という指標は `enrich/enrich.go` で確認できます)。
+  ルールの中に明記してください(例: `kurogaki-enrich/1.0` という指標は `internal/ai/enrich/enrich.go` で確認できます)。
   指標一致テスト([`detections/tests/indicators/`](detections/tests/indicators/))が、各指標が上流のソースとルールの
   両方に今もあるかを検査するため、上流の再同期でソースの文字列が変わると、ルールを一緒に直さない限りテストが
   失敗します。機械可読な指標の一覧([`detections/indicators/kurogaki_indicators.csv`](detections/indicators/kurogaki_indicators.csv))を
@@ -308,7 +308,7 @@ pre-commit install` でインストールすると、検知ルールや、その
 
 この8つのテストは、リポジトリーの CI([`.github/workflows/detections.yml`](.github/workflows/detections.yml))が、
 `detections/` の下が変わったプッシュ・PR のたびに動かします。指標一致テストは、その指標が指す上流のソースファイル
-(`enrich/`・`selfupdate/`・`guard/`・`db/`・`cmd/kurogaki/main.go`)が変わるときも動き、上流の再同期が User-Agent・
+(`internal/ai/enrich/`・`internal/security/selfupdate/`・`internal/containment/guard/`・`internal/core/db/`・`cmd/kurogaki/main.go`)が変わるときも動き、上流の再同期が User-Agent・
 マーカー・既定のポートを変えて、ルールが静かに古くなる場合もあわせて捉えます。したがって、ルールだけを変えてテスト・レイヤーを更新しない変更、
 SigmaHQ の慣例を壊したルール、またはソースとずれたルールは、マージの前に CI で赤く表れます。
 

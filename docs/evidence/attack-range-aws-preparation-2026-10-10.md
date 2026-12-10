@@ -1,7 +1,7 @@
 
 # Attack Range の AWS 構築前の設定検証
 
-2026-10-10 23:32 KST に、[AWS 演習の準備案](../attack-range-aws-plan.md) の非公開 Terraform 設定を、実際のローカル Docker で検証しました。AWS アカウントの認証、実際の計画の照会、サーバ作成の結果ではありません。
+2026-10-10 23:32 KST に、[AWS 演習の準備案](../lab/attack-range-aws-plan.md) の非公開 Terraform 設定を、実際のローカル Docker で検証しました。AWS アカウントの認証、実際の計画の照会、サーバ作成の結果ではありません。
 
 | 項目 | 確認結果 |
 | --- | --- |

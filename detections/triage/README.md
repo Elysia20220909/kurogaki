@@ -25,26 +25,26 @@ Kurogaki が動いたか」に、速く根拠を持って答えなければな�
   ホストでは `ss`・`netstat`・`lsof` の出力をパースし、`--ports-from` で渡したファイルから読むこともできます。
 - **記録プロキシのアーティファクト**: 記録器が最初の実行で作る中間者（MITM）CA ファイル
   `<データディレクトリ>/traffic/_ca/mitmproxy-ca-cert.pem` と、その隣の `_index/index.sqlite`・`_blobs/` を
-  確認します（[`traffic/traffic.go`](../../traffic/traffic.go)。データディレクトリの既定値は実行ファイルの隣の
+  確認します（[`traffic/traffic.go`](../../internal/containment/traffic/traffic.go)。データディレクトリの既定値は実行ファイルの隣の
   `data/` です）。この CA は、行き来する HTTP(S) を復号して記録する中間者トラフィック記録器の信頼アンカーです
   （MITRE ATT&CK T1557）。
 - **ログマーカー**: ログファイルから、エンリッチメントプローブの User-Agent `kurogaki-enrich/1.0`
-  （[`enrich/enrich.go`](../../enrich/enrich.go)）、自己更新の送信の User-Agent `kurogaki-selfupdate`
-  （[`selfupdate/github.go`](../../selfupdate/github.go)）、プラットフォームガードの監査マーカー
-  （[`guard/guard.go`](../../guard/guard.go)）を探します。ガードマーカーは非 ASCII のフレーミングまで原文のまま
+  （[`enrich/enrich.go`](../../internal/ai/enrich/enrich.go)）、自己更新の送信の User-Agent `kurogaki-selfupdate`
+  （[`selfupdate/github.go`](../../internal/security/selfupdate/github.go)）、プラットフォームガードの監査マーカー
+  （[`guard/guard.go`](../../internal/containment/guard/guard.go)）を探します。ガードマーカーは非 ASCII のフレーミングまで原文のまま
   残し、grep が実際に一致するようにしました。ログローテーションで `.gz`・`.bz2`・`.xz` に圧縮された過去のログも解いて
   一緒に検査するので、ホストのログ履歴まで含みます。ただし Python 標準ライブラリにコーデックがない形式
   （`.zst`・`.lz4`）は検査せず、**飛ばしたファイルとして報告**します。静かにきれいだったことにはしないので、そういう
   ファイルは先に解凍するか、手で `grep` して別に確認してください。
 - **PostgreSQL の探索スキーマ**: Kurogaki リポジトリの二重グラフのテーブル（`exploration_nodes`・`_edges`・`_anchors` と
   `assets`・`companies`・`activity`、そして `agent_prompts` のシード）を確認します
-  （[`db/schema.sql`](../../db/schema.sql)）。DSN を渡すと `psql` で問い合わせ、`psql` がなければ手で回せる
+  （[`db/schema.sql`](../../internal/core/db/schema.sql)）。DSN を渡すと `psql` で問い合わせ、`psql` がなければ手で回せる
   読み取り専用クエリをそのまま出力します。
 - **実行中プロセスの環境変数注入**: プロキシ変数（`HTTP_PROXY`・`HTTPS_PROXY`・`ALL_PROXY`）と、mitmproxy
   CA（`mitmproxy-ca-cert.pem`）を指すツールチェインの CA 信頼変数（`SSL_CERT_FILE`・`CURL_CA_BUNDLE`・
   `REQUESTS_CA_BUNDLE`・`GIT_SSL_CAINFO`・`NODE_EXTRA_CA_CERTS`）を**一緒に**持つプロセスを探します。Kurogaki は
-  生成するすべての worker ツールへ、まさにこれらの変数を注入します（[`agent/worker.go`](../../agent/worker.go) の
-  `proxyEnv`。[`agent/proxyenv_test.go`](../../agent/proxyenv_test.go) がアサート）。**変数名がソースにハードコード**
+  生成するすべての worker ツールへ、まさにこれらの変数を注入します（[`agent/worker.go`](../../internal/ai/agent/worker.go) の
+  `proxyEnv`。[`agent/proxyenv_test.go`](../../internal/ai/agent/proxyenv_test.go) がアサート）。**変数名がソースにハードコード**
   されているため（値だけは変えられる）、この指紋は運用者がバイナリ名を変えたりポートを変えたりしても残り、リッスンポート一つより
   特異です。実行中の Linux ホストでは `/proc` を読み、オフライン・フォレンジックイメージでは `--proc-from` で
   キャプチャした環境変数ダンプを読みます。プロキシと CA が一緒なら高い重大度、mitmproxy CA 一つまたは Kurogaki 既定のプロキシ

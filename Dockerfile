@@ -7,17 +7,17 @@
 #
 # ローカルでイメージを手でビルドするときは、先にバイナリを自分で用意する:
 #   cd web && npm run build:static && cd ..
-#   mkdir -p server/webui && cp -r web/out server/webui/dist
+#   mkdir -p internal/core/server/webui && cp -r web/out internal/core/server/webui/dist
 #   CGO_ENABLED=0 GOARCH=amd64 go build -tags embedui -o dist/amd64/kurogaki ./cmd/kurogaki
 #   docker build -t kurogaki:local .
 #
 # このリポジトリのワークフローは、このイメージをビルドしない（上流の経路を残した参考用）。
-# 普段使うのは Dockerfile.local で、そちらは root で動かさない。ここは root のままである:
+# 普段使うのは deploy/docker/Dockerfile.local で、そちらは root で動かさない。ここは root のままである:
 # JWT キーを /app に作るので、/app に書けないユーザーへ切り替えると起動できない。
 FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370
 ARG TARGETARCH
 # 常用ツール: ripgrep / curl / vim に加え、recon でよく使うツール一式（必要に応じて追加・削除）。
-# Node は土台のイメージのものを使う（Dockerfile.local と同じ）。ダウンロードしたスクリプトを
+# Node は土台のイメージのものを使う（deploy/docker/Dockerfile.local と同じ）。ダウンロードしたスクリプトを
 # シェルへ流し込む入れ方（NodeSource の setup スクリプト）はしない。
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates python3 python3-pip python3-venv ripgrep curl wget vim git jq unzip \
@@ -30,9 +30,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # こうすると、コンテナ内の MCP/CLI は初回起動ですぐ使え、ブラウザをネットワークから取得しない。
 # playwright は、@playwright/mcp と @playwright/cli が依存する版に固定する。Playwright は、自分の版で決まった
 # 場所（chromium-<リビジョン>）からブラウザーを探すので、版が違うと、ここで入れた Chromium を見つけられない（#211）。
-# 版がずれたら、ビルドを止める（Dockerfile.local と同じ）。
+# 版がずれたら、ビルドを止める（deploy/docker/Dockerfile.local と同じ）。
 # ブラウザー MCP は、引数で決めなければ Chrome（/opt/google/chrome）を探すが、イメージには入れない。
-# 登録の行（db/db.go の browser）の引数を変えずに、イメージの Chromium を使わせる。引数の --browser が優先される。
+# 登録の行（internal/core/db/db.go の browser）の引数を変えずに、イメージの Chromium を使わせる。引数の --browser が優先される。
 ENV PLAYWRIGHT_MCP_BROWSER=chromium
 RUN npm install -g @playwright/mcp@0.0.83 @playwright/cli@0.1.22 playwright@1.64.0-alpha-1790635538000 \
     && node -e 'const root = process.argv[1], ver = (p) => require(root + "/" + p + "/package.json").version, want = ver("playwright"); for (const p of ["@playwright/mcp", "@playwright/cli"]) { const got = ver(p + "/node_modules/playwright-core"); if (got !== want) throw new Error(p + " の playwright-core（" + got + "）と playwright（" + want + "）の版が違う"); }' "$(npm root -g)" \

@@ -32,4 +32,4 @@
 
 実際のモデルプロバイダーの呼び出し、企業 Splunk、運用検知ルールの配布、自動対応は、今回の画面検証では実行していません。Splunk と AI の経路の自動検証は、模擬サーバ／モデルを使いました。既存の実際の演習記録の範囲は、[公開演習の証跡](README.md) で別に説明します。
 
-インストールと使い方は [AegisLoop の案内](../aegisloop.md)、今回の実装と後続の要件は [ソース分析](../aegisloop-source-analysis.md) を参照してください。
+インストールと使い方は [AegisLoop の案内](../security/aegisloop.md)、今回の実装と後続の要件は [ソース分析](../security/aegisloop-source-analysis.md) を参照してください。

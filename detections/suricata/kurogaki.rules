@@ -1,13 +1,13 @@
 # Kurogaki network detection - Suricata rules
 # Repo:  https://github.com/Elysia20220909/kurogaki
-# Guide: ../../docs/defense-en.md (English) / ../../docs/defense.md (Japanese)
+# Guide: ../../docs/security/defense-en.md (English) / ../../docs/security/defense.md (Japanese)
 # Index & how-to-test: detections/suricata/README.md
 #
 # SCOPE AND HONESTY - read before deploying:
 #  - These rules target two Kurogaki artifacts observable on the wire:
-#    (1) the enrichment prober's HTTP User-Agent "kurogaki-enrich/1.0" (enrich/enrich.go:233),
+#    (1) the enrichment prober's HTTP User-Agent "kurogaki-enrich/1.0" (internal/ai/enrich/enrich.go:233),
 #    (2) the norma SDK's WebFetch User-Agent "norma/0.4" (github.com/Autumn-27/norma/tool/webfetch.go).
-#    The recording proxy (traffic/traffic.go) does not modify request headers, so both
+#    The recording proxy (internal/containment/traffic/traffic.go) does not modify request headers, so both
 #    UAs reach the target on the wire. Other worker tools (curl, nmap, etc.) use their own
 #    default User-Agents — detect those with generic scanner signatures and ../sigma/.
 #  - The enrich User-Agent is only visible where traffic is plaintext HTTP or inspected

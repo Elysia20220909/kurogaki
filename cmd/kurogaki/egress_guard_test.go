@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/egresstest"
+	"github.com/Elysia20220909/kurogaki/internal/containment/egresstest"
 )
 
 // TestMain runs the package under egresstest, so tests can only reach loopback

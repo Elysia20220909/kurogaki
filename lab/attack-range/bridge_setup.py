@@ -152,7 +152,7 @@ def main():
                     '/src/lab/attack-range/bridge_setup.py', '--inside', '--session', '/session'], check=True)
     private_write(output / 'compose.env', 'KUROGAKI_RANGE_SESSION_DIR=' + json.dumps(str(session), ensure_ascii=False) + '\n')
     (output / 'state').mkdir(exist_ok=True, mode=0o700)
-    print('次: ./scripts/local-start.sh → /closed-loop/?tab=range')
+    print('次: ./scripts/dev/local-start.sh → /closed-loop/?tab=range')
 
 
 if __name__ == '__main__':

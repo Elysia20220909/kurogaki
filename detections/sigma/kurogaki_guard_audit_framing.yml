@@ -8,8 +8,8 @@ description: |
     host's application or audit logs strongly supports that Kurogaki ran on that host. This is a
     host and forensic indicator, not a target-side signal.
 references:
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense.md
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense-en.md
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense.md
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense-en.md
     - https://github.com/Elysia20220909/kurogaki
 author: kurogaki defense guide
 date: 2026-10-05

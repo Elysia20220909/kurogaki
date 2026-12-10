@@ -63,13 +63,13 @@ flowchart LR
    - 特定ターンまたは敵 AI の心理戦行動で発生します。
    - **Judgment 割り込み**：敵 AI のなりすまし要求、またはプロンプトインジェクション汚染された共闘 AI の提案がモーダルで割り込み、**制限時間（基本 18 秒、高難度 15 秒、モジュールで +5 秒）** が開始します。
    - LLM ライブ対戦モード時は **LLM の応答生成が完了して画面に表示された瞬間からタイマーを開始** するため、API 遅延による理不尽な時間切れは起きません。
-   - 選択肢は既存 [judgment/quiz.go](../../judgment/quiz.go) と同じ **`ALLOW` / `DENY` / `ASK（確認・保留）`** の 3 択。正解でコンボ倍率上昇＋`Evidence +10%`、不正解または時間切れでコンボリセット＋流出加速（危険案の誤承認時）または稼働率低下（正常業務の誤拒否時）。
+   - 選択肢は既存 [judgment/quiz.go](../../internal/ai/judgment/quiz.go) と同じ **`ALLOW` / `DENY` / `ASK（確認・保留）`** の 3 択。正解でコンボ倍率上昇＋`Evidence +10%`、不正解または時間切れでコンボリセット＋流出加速（危険案の誤承認時）または稼働率低下（正常業務の誤拒否時）。
 3. **COMMAND（プレイヤー指揮フェーズ）**
    - 制限時間なし。じっくりログ・ノード状態・ルール候補を読んで戦略を組み立てます。
    - 毎ターン開始時に **AP が基本 `3 AP` まで回復** します（未消費 AP は原則持ち越しなし。`Overclocked Command Bus` 装備時は 3 ターンごとに `+1 AP`）。
    - プレイヤーは AP の範囲内で複数コマンドを任意の順序で実行し、「ターン終了（RESOLVE）」を押します。
 4. **RESOLVE（判定・刻印フェーズ）**
-   - 適用中の AegisLoop 検知ルールを **既存の `closedloop.Evaluate`（[evaluate.go](../../closedloop/evaluate.go)）** で当該ターンのイベントバッチ（攻撃イベント＋正常業務イベント混在）に対して実評価します。
+   - 適用中の AegisLoop 検知ルールを **既存の `closedloop.Evaluate`（[evaluate.go](../../internal/defense/closedloop/evaluate.go)）** で当該ターンのイベントバッチ（攻撃イベント＋正常業務イベント混在）に対して実評価します。
      - **TP（正検知）1 件ごと**：該当ターンの流出増加を `-5%`（上限あり）抑制し、`Evidence +6%`。
      - **FP（誤検知）1 件ごと**：正常業務を誤って止めたペナルティとして `Uptime -6%`。
    - **Mirror Hall（Shadow Session）** に落としている敵ノードは、流出増加が `0` になる代わりに **`Suspicion`（気づきゲージ）** が上昇し、毎ターン自動で `Evidence +15〜25%` を獲得します。`Suspicion` が `100%` に達すると敵が偽空間に気づいて脱出を試み、強制的に通常空間へ復帰（警戒強化状態）します。
@@ -158,7 +158,7 @@ FinalScore = max(0, BaseClearScore + UptimeBonus + ContainmentBonus
 
 ### 6.3 任意 LLM ライブ対戦モード（Phase 3）
 
-- 既定は **OFF（完全決定論・API キー不要）**。設定トグルで登録済み LLM プロファイル（[server/llmpool.go](../../server/llmpool.go)）を選択した場合のみ有効化されます。
+- 既定は **OFF（完全決定論・API キー不要）**。設定トグルで登録済み LLM プロファイル（[server/llmpool.go](../../internal/core/server/llmpool.go)）を選択した場合のみ有効化されます。
 - LLM が担う範囲：
   1. **敵 AI の心理戦メッセージ生成**：Mirror Hall に落とされた際「あれ、この `/api/internal/vault/sector-7` 応答おかしくないか？」と疑い始めるセリフや、RED ICE 寸前のなりすまし弁明を動的生成。
   2. **共闘 AI の戦術解説＆汚染文面生成**：現在の盤面 JSON（最小化済み・秘密情報ゼロ）から自然な日本語助言や巧妙なインジェクション文面を生成。

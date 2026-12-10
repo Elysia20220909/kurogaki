@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/launcher"
+	"github.com/Elysia20220909/kurogaki/internal/containment/launcher"
 )
 
 // runLauncher implements "kurogaki launcher": the dedicated, control-network-only

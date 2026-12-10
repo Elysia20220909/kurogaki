@@ -1,7 +1,7 @@
 
 # 選択式 WAF・Splunk 演習の検証記録 · 2026-10-10
 
-既定の Kurogaki・PostgreSQL のインストールとは分離したローカル演習環境で、Juice Shop の前段の WAF、実際の監査ログの収集、Splunk の検知ルール、Kurogaki のログ照会を確認しました。この検査は独立した環境確認であり、Kurogaki の AI 診断や再検証の実行を代わりに完了するものではありません。実行方法は [演習ガイド](../purple-lab.md) にあります。
+既定の Kurogaki・PostgreSQL のインストールとは分離したローカル演習環境で、Juice Shop の前段の WAF、実際の監査ログの収集、Splunk の検知ルール、Kurogaki のログ照会を確認しました。この検査は独立した環境確認であり、Kurogaki の AI 診断や再検証の実行を代わりに完了するものではありません。実行方法は [演習ガイド](../lab/purple-lab.md) にあります。
 
 ## 検証環境と範囲
 

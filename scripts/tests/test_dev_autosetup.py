@@ -15,7 +15,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import Mock, patch
 
-SOURCE = Path(__file__).resolve().parents[1] / "dev_autosetup.py"
+SOURCE = Path(__file__).resolve().parents[1] / "dev" / "dev_autosetup.py"
 spec = importlib.util.spec_from_file_location("dev_autosetup", SOURCE)
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
@@ -433,16 +433,16 @@ class DockerCompatibilityTests(unittest.TestCase):
         # Execute the unchanged entry point with a docker CLI recorder, no daemon needed.
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            (repo / "scripts").mkdir()
+            (repo / "scripts" / "dev").mkdir(parents=True)
             script = SOURCE.parent / "local-start.sh"
-            (repo / "scripts" / script.name).write_bytes(script.read_bytes())
+            (repo / "scripts" / "dev" / script.name).write_bytes(script.read_bytes())
             bindir = repo / "bin"
             bindir.mkdir()
             docker = bindir / "docker"
             docker.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$DOCKER_CALLS"\n')
             docker.chmod(0o755)
             env = os.environ | {"PATH": str(bindir) + ":" + os.environ["PATH"], "DOCKER_CALLS": str(repo / "calls")}
-            run = lambda: subprocess.run(["sh", str(repo / "scripts" / script.name)], env=env, check=True)
+            run = lambda: subprocess.run(["sh", str(repo / "scripts" / "dev" / script.name)], env=env, check=True)
             run()
             old_env = (repo / ".env.local").read_bytes()
             old_jwt = (repo / ".local-runtime" / "jwt.key").read_bytes()

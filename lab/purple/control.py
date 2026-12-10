@@ -21,7 +21,7 @@ from bootstrap_splunk import LabError
 ROOT = Path(__file__).resolve().parents[2]
 STATE = ROOT / '.local-runtime/purple-lab'
 EVIDENCE = ROOT / 'evidence-local/purple-lab'
-COMPOSE = ROOT / 'docker-compose.purple-lab.yml'
+COMPOSE = ROOT / 'deploy' / 'compose' / 'purple-lab.yml'
 TARGET = 'http://purple-lab-target:8080'
 
 
@@ -101,7 +101,7 @@ def start(accept=False):
     bootstrap('configure', '--trust-local-new-instance')
     compose('up', '-d', 'collector')
     print('演習対象 http://localhost:18790 / Splunk http://localhost:18000')
-    print('次: ./scripts/purple-lab.sh connect を実行し、新しい WAF 対象で Kurogaki 診断')
+    print('次: ./scripts/lab/purple-lab.sh connect を実行し、新しい WAF 対象で Kurogaki 診断')
 
 
 def status():

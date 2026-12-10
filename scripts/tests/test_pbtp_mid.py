@@ -11,7 +11,7 @@ import sys
 import tempfile
 import unittest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "check-doc-links.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "ci" / "check-doc-links.py"
 PR_TEMPLATE = ".github/PULL_REQUEST_TEMPLATE.md"
 
 

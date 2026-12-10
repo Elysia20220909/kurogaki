@@ -16,8 +16,8 @@ description: |
     Kurogaki issued the command — the guard blocks these patterns, so a hit means the destructive
     command ran outside or despite the guard near a Kurogaki run. Treat it as a high-priority lead.
 references:
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense.md
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense-en.md
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense.md
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense-en.md
     - https://github.com/Elysia20220909/kurogaki
 author: kurogaki defense guide
 date: 2026-10-05

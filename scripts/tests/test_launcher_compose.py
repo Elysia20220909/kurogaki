@@ -16,10 +16,10 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-LAUNCHER_YML = ROOT / "docker-compose.launcher.yml"
-LAUNCHER_BROWSER_YML = ROOT / "docker-compose.launcher-browser-runner.yml"
-RUNNER_YML = ROOT / "docker-compose.runner.yml"
-LOCAL_START = ROOT / "scripts" / "local-start.sh"
+LAUNCHER_YML = ROOT / "deploy" / "compose" / "launcher.yml"
+LAUNCHER_BROWSER_YML = ROOT / "deploy" / "compose" / "launcher-browser-runner.yml"
+RUNNER_YML = ROOT / "deploy" / "compose" / "runner.yml"
+LOCAL_START = ROOT / "scripts" / "dev" / "local-start.sh"
 
 
 def find_sh():
@@ -141,15 +141,16 @@ class LauncherComposeTests(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp(prefix="kurogaki-launcher-test-"))
         self.addCleanup(shutil.rmtree, tmp, True)
 
-        (tmp / "scripts").mkdir(parents=True)
-        shutil.copy2(LOCAL_START, tmp / "scripts" / "local-start.sh")
+        (tmp / "scripts" / "dev").mkdir(parents=True)
+        (tmp / "deploy" / "compose").mkdir(parents=True)
+        shutil.copy2(LOCAL_START, tmp / "scripts" / "dev" / "local-start.sh")
         for yml in (
-            "docker-compose.local.yml",
-            "docker-compose.runner.yml",
-            "docker-compose.runner-runtime.yml",
-            "docker-compose.browser-runner.yml",
-            "docker-compose.launcher.yml",
-            "docker-compose.launcher-browser-runner.yml",
+            "deploy/compose/local.yml",
+            "deploy/compose/runner.yml",
+            "deploy/compose/runner-runtime.yml",
+            "deploy/compose/browser-runner.yml",
+            "deploy/compose/launcher.yml",
+            "deploy/compose/launcher-browser-runner.yml",
         ):
             shutil.copy2(ROOT / yml, tmp / yml)
 
@@ -171,7 +172,7 @@ class LauncherComposeTests(unittest.TestCase):
                 env.pop(k, None)
             env.update(extra_env)
             return subprocess.run(
-                [sh, str(tmp / "scripts" / "local-start.sh")],
+                [sh, str(tmp / "scripts" / "dev" / "local-start.sh")],
                 cwd=str(tmp),
                 env=env,
                 capture_output=True,
@@ -183,22 +184,22 @@ class LauncherComposeTests(unittest.TestCase):
         # Default (unset) must not attach docker-compose.launcher.yml or browser-runner token overlay.
         res_off = run_with({})
         self.assertEqual(res_off.returncode, 0, res_off.stderr)
-        self.assertNotIn("docker-compose.launcher.yml", log_file.read_text(encoding="utf-8"))
-        self.assertNotIn("docker-compose.launcher-browser-runner.yml", log_file.read_text(encoding="utf-8"))
+        self.assertNotIn("deploy/compose/launcher.yml", log_file.read_text(encoding="utf-8"))
+        self.assertNotIn("deploy/compose/launcher-browser-runner.yml", log_file.read_text(encoding="utf-8"))
 
         # Dedicated browser-runner alone (without KUROGAKI_TASK_CONTAINERS=1) must NOT attach the
         # launcher-browser-runner overlay or create browser-runner-auth/token.
         res_browser_only = run_with({"KUROGAKI_BROWSER_RUNNER": "1"})
         self.assertEqual(res_browser_only.returncode, 0, res_browser_only.stderr)
         browser_only_log = log_file.read_text(encoding="utf-8")
-        self.assertIn("docker-compose.browser-runner.yml", browser_only_log)
-        self.assertNotIn("docker-compose.launcher-browser-runner.yml", browser_only_log)
+        self.assertIn("deploy/compose/browser-runner.yml", browser_only_log)
+        self.assertNotIn("deploy/compose/launcher-browser-runner.yml", browser_only_log)
         self.assertFalse((tmp / ".local-runtime" / "browser-runner-auth" / "token").exists())
 
         # Opt-in KUROGAKI_TASK_CONTAINERS=1 attaches overlay and creates non-empty auth token + cmd-output dirs.
         res_on = run_with({"KUROGAKI_TASK_CONTAINERS": "1"})
         self.assertEqual(res_on.returncode, 0, res_on.stderr)
-        self.assertIn("docker-compose.launcher.yml", log_file.read_text(encoding="utf-8"))
+        self.assertIn("deploy/compose/launcher.yml", log_file.read_text(encoding="utf-8"))
         tok = tmp / ".local-runtime" / "launcher-auth" / "token"
         self.assertTrue(tok.is_file() and len(tok.read_text(encoding="utf-8").strip()) >= 32)
         rtok = tmp / ".local-runtime" / "runner-auth" / "token"
@@ -207,16 +208,16 @@ class LauncherComposeTests(unittest.TestCase):
         self.assertTrue((tmp / "data" / "cmd-output" / "tasks").is_dir())
         self.assertTrue((tmp / "data" / "cmd-output" / "sessions").is_dir())
         # Task containers alone must not attach the browser-runner token overlay or create its token ...
-        self.assertNotIn("docker-compose.launcher-browser-runner.yml", log_file.read_text(encoding="utf-8"))
+        self.assertNotIn("deploy/compose/launcher-browser-runner.yml", log_file.read_text(encoding="utf-8"))
         self.assertFalse((tmp / ".local-runtime" / "browser-runner-auth" / "token").exists())
         # ... but with the dedicated browser-runner on too, it must attach the overlay and create
         # a dedicated browser-runner token distinct from both launcher-auth and runner-auth.
         res_both = run_with({"KUROGAKI_TASK_CONTAINERS": "1", "KUROGAKI_BROWSER_RUNNER": "1"})
         self.assertEqual(res_both.returncode, 0, res_both.stderr)
         both_log = log_file.read_text(encoding="utf-8")
-        self.assertIn("docker-compose.launcher-browser-runner.yml", both_log)
-        self.assertLess(both_log.index("docker-compose.browser-runner.yml"), both_log.index("docker-compose.launcher-browser-runner.yml"))
-        self.assertLess(both_log.index("docker-compose.launcher.yml"), both_log.index("docker-compose.launcher-browser-runner.yml"))
+        self.assertIn("deploy/compose/launcher-browser-runner.yml", both_log)
+        self.assertLess(both_log.index("deploy/compose/browser-runner.yml"), both_log.index("deploy/compose/launcher-browser-runner.yml"))
+        self.assertLess(both_log.index("deploy/compose/launcher.yml"), both_log.index("deploy/compose/launcher-browser-runner.yml"))
         btok = tmp / ".local-runtime" / "browser-runner-auth" / "token"
         self.assertTrue(btok.is_file() and len(btok.read_text(encoding="utf-8").strip()) >= 32)
         self.assertNotEqual(btok.read_text(encoding="utf-8").strip(), rtok.read_text(encoding="utf-8").strip())

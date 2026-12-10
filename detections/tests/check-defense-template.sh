@@ -39,7 +39,7 @@ SIGMA_CLI_VERSION="${SIGMA_CLI_VERSION:-3.1.0}"
 docker run --rm \
   -e KUROGAKI_DOCS_DIR=/docs \
   -e SIGMA_CLI_VERSION="$SIGMA_CLI_VERSION" \
-  -v "$REPO/docs:/docs:ro" \
+  -v "$REPO/docs/security:/docs:ro" \
   -v "$HERE:/src:ro" \
   "$PYTHON_IMAGE" sh -ec '
     # Quiet on success; a failed install names the command and prints its output.

@@ -5,7 +5,7 @@
 > このリポジトリの正本は日本語です。`KUROGAKI_LOCALE=ko` と `NEXT_PUBLIC_LOCALE=ko` は廃止され、日本語になります。
 
 このディレクトリは、Kurogaki 検知の束でホスト・ログ・SIEM の層を担います。ここに載る
-[Sigma](https://sigmahq.io) ルールは、防御ガイド（[defense.md](../../docs/defense.md)（日本語）・[defense-en.md](../../docs/defense-en.md)（英語））第4節の疑似ルールをベンダー中立の形式へ正式化したもので、各自の
+[Sigma](https://sigmahq.io) ルールは、防御ガイド（[defense.md](../../docs/security/defense.md)（日本語）・[defense-en.md](../../docs/security/defense-en.md)（英語））第4節の疑似ルールをベンダー中立の形式へ正式化したもので、各自の
 SIEM・EDR のクエリ言語へ変換して使います。すべての指標は推定ではなく、このリポジトリのソースで実際に確認した
 文字列または行動に根拠を置きます。ネットワーク層は [`../suricata/`](../suricata/) にあり、ATT&CK レイヤーと
 指標 CSV・MISP エクスポート、ホストのトリアージスクリプトを含む検知の束全体は
@@ -60,7 +60,7 @@ SIEM・EDR のクエリ言語へ変換して使います。すべての指標は
 
 閾値と窓は保守的な既定値なので、自分のベースラインに合わせて調整してください。純粋なウェブ多段階の場合（列挙 →
 プロービング → 認証）は、今も環境ごとの基本ルールが必要です。そのパターンは Kurogaki 固有の User-Agent 一つに
-還元されないからです。出発点に使う一般的な行動ベースの基本テンプレートは [防御ガイド第4.2節](../../docs/defense.md)（[日本語](../../docs/defense.md)・[English](../../docs/defense-en.md)）に
+還元されないからです。出発点に使う一般的な行動ベースの基本テンプレートは [防御ガイド第4.2節](../../docs/security/defense.md)（[日本語](../../docs/security/defense.md)・[English](../../docs/security/defense-en.md)）に
 あり、Kurogaki のソースに根拠を置けないため、この検証済みツリーからは意図的に外しました。
 
 ## 範囲と正直さ: 配備する前に読んでください

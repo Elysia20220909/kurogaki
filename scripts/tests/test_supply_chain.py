@@ -58,10 +58,10 @@ class SupplyChainPolicyTests(unittest.TestCase):
         self.assertIn("actions/attest-build-provenance@", text)
         self.assertIn("id-token: write", text)
         self.assertIn("attestations: write", text)
-        self.assertIn("./scripts/verify-release-tag.sh", text)
+        self.assertIn("./scripts/release/verify-release-tag.sh", text)
 
     def test_npm_ci_uses_ignore_scripts_in_build_and_update_scripts(self):
-        for name in ("build.sh", "update.sh"):
+        for name in ("scripts/release/build.sh", "update.sh"):
             text = (ROOT / name).read_text(encoding="utf-8")
             ci_lines = [ln for ln in text.splitlines() if "npm ci" in ln and not ln.lstrip().startswith("#")]
             self.assertTrue(ci_lines, f"no npm ci line in {name}")
@@ -82,7 +82,7 @@ class SupplyChainPolicyTests(unittest.TestCase):
         subprocess.run(["git", "-c", "commit.gpgSign=false", "commit", "-q", "--no-gpg-sign", "-m", "init"], cwd=tmp, check=True)
         subprocess.run(["git", "-c", "tag.gpgSign=false", "-c", "tag.forceSignAnnotated=false", "tag", "v0.0.1"], cwd=tmp, check=True)
 
-        script = ROOT / "scripts" / "verify-release-tag.sh"
+        script = ROOT / "scripts" / "release" / "verify-release-tag.sh"
         empty_signers = tmp / "empty-signers"
         empty_signers.write_text("# comment only\n", encoding="utf-8")
         res_empty = subprocess.run([sh, str(script), "v0.0.1", str(empty_signers)], cwd=tmp, capture_output=True, text=True)
@@ -104,12 +104,12 @@ class SupplyChainPolicyTests(unittest.TestCase):
 
     def test_security_and_release_docs_state_manual_update_policy(self):
         sec_ja = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
-        sec_en = (ROOT / "SECURITY.en.md").read_text(encoding="utf-8")
+        sec_en = (ROOT / "docs" / "project" / "SECURITY.en.md").read_text(encoding="utf-8")
         self.assertIn("自動インストールは行いません", sec_ja)
         self.assertIn("/api/update/check", sec_ja)
         self.assertIn("does not automatically install", sec_en)
         self.assertIn("/api/update/check", sec_en)
-        rel_doc = (ROOT / "docs" / "release.md").read_text(encoding="utf-8")
+        rel_doc = (ROOT / "docs" / "guides" / "release.md").read_text(encoding="utf-8")
         self.assertNotIn("自動更新", rel_doc, "docs/release.md must describe manual one-click update, not auto-update")
 
 

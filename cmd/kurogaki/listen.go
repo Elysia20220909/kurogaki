@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/locale"
-	"github.com/Elysia20220909/kurogaki/server"
+	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/kurogaki/internal/core/server"
 )
 
 // listenTLS returns the TLS settings for the API listener, or nil to serve plain HTTP.

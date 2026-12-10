@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/agent"
-	"github.com/Elysia20220909/kurogaki/locale"
-	"github.com/Elysia20220909/kurogaki/locale/localetest"
+	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
+	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/kurogaki/internal/core/locale/localetest"
 )
 
 // Before the admin password is set, init needs only the setup token printed in the log; the

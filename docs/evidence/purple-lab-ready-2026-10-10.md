@@ -65,4 +65,4 @@ CRS の SQLi ルールの一致と遮断も確認しました。パターン検�
 ./scripts/purple-lab.sh status
 ```
 
-原文の監査ログ、実際の実行識別子、検査記録の全体、案件の原本は、Git から除外した `evidence-local/purple-lab/` に保存します。認証情報は `.local-runtime/purple-lab/` に残し、GitHub には含めません。この文書は、実際の準備状態の公開要約であり、[既存の演習ガイド](../purple-lab.md) とあわせて使います。
+原文の監査ログ、実際の実行識別子、検査記録の全体、案件の原本は、Git から除外した `evidence-local/purple-lab/` に保存します。認証情報は `.local-runtime/purple-lab/` に残し、GitHub には含めません。この文書は、実際の準備状態の公開要約であり、[既存の演習ガイド](../lab/purple-lab.md) とあわせて使います。

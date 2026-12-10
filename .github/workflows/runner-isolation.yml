@@ -14,18 +14,18 @@ on:
       - ready_for_review
       - labeled
     paths:
-      - docker-compose.local.yml
-      - docker-compose.runner.yml
-      - docker-compose.runner-runtime.yml
-      - Dockerfile.local
-      - scripts/local-start.sh
-      - scripts/test-runner-isolation.sh
-      - scripts/proxychains-task.sh
-      - traffic/socks.go
-      - traffic/connect_gate.go
-      - ice/**
-      - runner/**
-      - server/ice*.go
+      - deploy/compose/local.yml
+      - deploy/compose/runner.yml
+      - deploy/compose/runner-runtime.yml
+      - deploy/docker/Dockerfile.local
+      - scripts/dev/local-start.sh
+      - scripts/lab/test-runner-isolation.sh
+      - scripts/dev/proxychains-task.sh
+      - internal/containment/traffic/socks.go
+      - internal/containment/traffic/connect_gate.go
+      - internal/containment/ice/**
+      - internal/containment/runner/**
+      - internal/core/server/ice*.go
       - cmd/kurogaki/**
       - .github/workflows/runner-isolation.yml
   workflow_dispatch:
@@ -53,4 +53,4 @@ jobs:
           persist-credentials: false
 
       - name: Start the attack-simulation build and check the runner's network
-        run: ./scripts/test-runner-isolation.sh
+        run: ./scripts/lab/test-runner-isolation.sh

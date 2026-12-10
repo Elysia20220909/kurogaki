@@ -1,6 +1,6 @@
 # 変更履歴
 
-日本語 · [English](CHANGELOG.en.md)
+日本語 · [English](docs/project/CHANGELOG.en.md)
 
 この文書は **Kurogaki** の変更履歴を記録します。形式は [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) を参考にしています。派生元プロジェクト（`Autumn-27/artex`・`jiwoochris/artex-ko`）の帰属と改変告知は [`NOTICE`](NOTICE) と [`LICENSE`](LICENSE) を参照してください。
 
@@ -8,13 +8,14 @@
 
 ### Kurogaki 独立プロジェクトとしての初回構成（2026-12-10）
 
-- **防御中心の独立プロジェクト `Kurogaki`（黒垣）として全面再構成しました。** Go モジュール（`github.com/Elysia20220909/kurogaki`）、CLI バイナリ（`cmd/kurogaki`）、環境変数（`KUROGAKI_*`）、認証 Cookie（`kurogaki_token`）、コンテナ構成・イメージ・ラベル、検知ルール・指標（`detections/`）、暗号ヘッダー（`KUROPQ01` / `KUROGAKI ML-DSA-87`）、Web UI ブランドおよびロゴ一式を `Kurogaki` に統一しました。
-- **オフライン耐量子署名鍵の後方互換性と暗号ドメイン分離の明記**：`selfupdate/signature.go` は新しい `KUROGAKI ML-DSA-87` PEM ヘッダーに加え、既存のオフライン署名鍵ファイル（`ARTEX ML-DSA-87` PEM ヘッダー）も読み取れるようにしています。一方、`secretbox`（HKDF ドメイン `kurogaki/secretbox/v1/`・`v2/`）および `pqarchive`（マジック `KUROPQ01`・HPKE info `kurogaki/pqarchive/v1`・PEM ヘッダー `KUROGAKI PQ ARCHIVE ...`）は独立プロジェクトとしてドメインを分離しているため、旧 ARTEX 環境で暗号化された保存データ・アーカイブ・アーカイブ鍵のインプレース移行は対象外です（復号時はフェイルクローズで拒否されます。新規データベースで運用を開始してください）。
-- **AGPL-3.0 準拠の帰属表示**：ルートに [`NOTICE`](NOTICE) を新設し、[`LICENSE`](LICENSE)（GNU AGPL-3.0）、`webfetch/LICENSE-APACHE-2.0`・`filetools/LICENSE-APACHE-2.0`（Apache-2.0）、および `web/LICENSE`（MIT）とあわせて上流プロジェクトと改変日を明記しました。
+- **防御中心の独立プロジェクト `Kurogaki — 黒柿（黒垣）` として全面再構成しました。** Go モジュール（`github.com/Elysia20220909/kurogaki`）、CLI バイナリ（`cmd/kurogaki`）、環境変数（`KUROGAKI_*`）、認証 Cookie（`kurogaki_token`）、コンテナ構成・イメージ・ラベル、検知ルール・指標（`detections/`）、暗号ヘッダー（`KUROPQ01` / `KUROGAKI ML-DSA-87`）、Web UI ブランドおよびロゴ一式を `Kurogaki` に統一しました。
+- **役割・種類別のリポジトリ構成へ整理**：ルート直下に並んでいた Go パッケージ・Compose/Docker 定義・スクリプト・文書を `internal/{core,defense,containment,ai,security}/`、`deploy/{compose,docker,nftables,seccomp}/`、`scripts/{ci,dev,release,lab,ops,tests}/`、`docs/{guides,security,lab,project,rfcs,examples,evidence}/` へ分類し、ルートの標準入口（`README.md`、`docker-compose.yml`、`Dockerfile`、`go.mod` など）を保ったまま見通しを整えました。
+- **Kurogaki 専用のオフラインリリース署名鍵を固定**：`internal/security/selfupdate/signature.go` に Kurogaki 専用の Ed25519 + NIST FIPS 204 ML-DSA-87 公開鍵（主鍵・予備鍵）をピン留めし、旧 ARTEX 鍵との分離を回帰テストで検証するようにしました。一方、`secretbox`（HKDF ドメイン `kurogaki/secretbox/v1/`・`v2/`）および `pqarchive`（マジック `KUROPQ01`・HPKE info `kurogaki/pqarchive/v1`・PEM ヘッダー `KUROGAKI PQ ARCHIVE ...`）は独立プロジェクトとしてドメインを分離しているため、旧 ARTEX 環境で暗号化された保存データ・アーカイブ・アーカイブ鍵のインプレース移行は対象外です（復号時はフェイルクローズで拒否されます。新規データベースで運用を開始してください）。
+- **AGPL-3.0 準拠の帰属表示**：ルートに [`NOTICE`](NOTICE) を新設し、[`LICENSE`](LICENSE)（GNU AGPL-3.0）、`internal/ai/webfetch/LICENSE-APACHE-2.0`・`internal/ai/filetools/LICENSE-APACHE-2.0`（Apache-2.0）、および `web/LICENSE`（MIT）とあわせて上流プロジェクトと改変日を明記しました。
 
 ### 主要なセキュリティ・防御機能ベースライン（RFC 0001〜0011）
 
-- **防御中心の構成と既定の防御専用ビルド（RFC 0001 / 0003）**：引数なしの `./scripts/local-start.sh` は防御専用ビルドとして起動し、攻撃シミュレーション API は `404` を返します。侵害調査（Defensive）とオフライン検知ルール評価（Closed-loop）を既定で利用できます。
+- **防御中心の構成と既定の防御専用ビルド（RFC 0001 / 0003）**：引数なしの `./scripts/dev/local-start.sh` は防御専用ビルドとして起動し、攻撃シミュレーション API は `404` を返します。侵害調査（Defensive）とオフライン検知ルール評価（Closed-loop）を既定で利用できます。
 - **許可された対象への閉じ込めと所有確認（RFC 0002）**：全機能ビルド（`KUROGAKI_OFFENSIVE=1`）では、所有確認済みの対象および許可ルール外への接続を記録プロキシと接続ゲートで遮断し、Tor / `.onion` を固定床で拒否します。
 - **コマンドランナー隔離・タスク別コンテナ・専用ブラウザーランナー認証（RFC 0004）**：エージェントのコマンドを独立した読み取り専用ルート（`read_only: true` + `tmpfs`）の `runner` コンテナで実行し、外部通信を記録プロキシのみに限定します。任意で `KUROGAKI_RUNNER_RUNTIME`（`runsc` など）やタスク別コンテナ（`KUROGAKI_TASK_CONTAINERS=1`）、専用トークン必須のブラウザーランナー（`KUROGAKI_BROWSER_RUNNER=1`）を併用できます。ファイル操作ツールは `os.Root` により作業範囲外へのシンボリックリンク脱出を防ぎ、プロセスグループを抜けた子孫プロセスも subreaper + `SIGSTOP` で停止します。
 - **段階的タスク隔離と封じ込め（RFC 0005）**：禁止操作を試みたタスクの即時隔離と、拒否が続くタスクの段階的冷却・隔離を実装しています。
@@ -23,4 +24,4 @@
 - **Kurogaki ICE — 5 段階能動封じ込め（RFC 0009）**：ハニーポット・カナリア検知からプロセス停止・ネットワーク遮断・全面ロックダウン（BLACK / ABSOLUTE ICE）まで 5 段階の封じ込めを統合しています。
 - **供給網の備え（RFC 0010）**：全 GitHub Actions の 40 桁 SHA 固定、リリースワークフローでのビルドキャッシュ無効化、Go/Web SBOM 生成、ビルド来歴証明、署名付きタグ検証を整備しています。
 - **KUROGAKI // CONTAINMENT OPS（RFC 0011）**：本番環境・ICE 状態から完全に隔離された、ターン制の戦術防衛シミュレーション訓練モードを内蔵しています。
-- **法令告知（日本法・米国連邦法）とホワイトハット方針**：README に日本の関連法令と米国連邦法（CFAA 18 U.S.C. § 1030、§ 2511、§ 2701、Van Buren 判決）の要旨および [`docs/whitehat-policy.md`](docs/whitehat-policy.md) を整備しています。
+- **法令告知（日本法・米国連邦法）とホワイトハット方針**：README に日本の関連法令と米国連邦法（CFAA 18 U.S.C. § 1030、§ 2511、§ 2701、Van Buren 判決）の要旨および [`docs/security/whitehat-policy.md`](docs/security/whitehat-policy.md) を整備しています。

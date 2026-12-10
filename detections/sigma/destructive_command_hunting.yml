@@ -3,7 +3,7 @@ id: f510564f-2958-4dc8-a188-3300a2f6f5a7
 status: experimental
 description: |
     Hunts for destructive shell and database commands on a host. The pattern set mirrors the
-    built-in deny rules the Kurogaki guard ships with (db/db.go seed): because the guard blocks
+    built-in deny rules the Kurogaki guard ships with (internal/core/db/db.go seed): because the guard blocks
     these, they are the inverse image of the destructive actions an autonomous agent could
     attempt if the guard were disabled or bypassed. This is GENERIC destructive-command hunting
     informed by that list, not a Kurogaki-specific signature, and matches are expected from
@@ -14,8 +14,8 @@ description: |
     guard's wider DROP set (INDEX/VIEW/USER/ROLE/TABLESPACE), which alter structure or access
     rather than destroy data and are noisy in routine migrations.
 references:
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense.md
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense-en.md
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense.md
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense-en.md
     - https://github.com/Elysia20220909/kurogaki
 author: kurogaki defense guide
 date: 2026-10-05

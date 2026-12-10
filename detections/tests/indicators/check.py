@@ -29,7 +29,7 @@
 # The destructive-command tokens are handled separately and honestly: they are
 # generic hunting leads, not unique Kurogaki fingerprints, so the test only asserts
 # the correspondence the rule actually claims — each token appears both in Kurogaki's
-# guard deny-list (db/db.go) and in the hunting rule that mirrors it.
+# guard deny-list (internal/core/db/db.go) and in the hunting rule that mirrors it.
 #
 # It then validates the published, machine-readable indicator list
 # (detections/indicators/kurogaki_indicators.csv): every row's value must still be
@@ -66,7 +66,7 @@ INDICATORS = [
     {
         "label": "enrichment prober User-Agent",
         "value": "kurogaki-enrich/1.0",
-        "sources": ["enrich/enrich.go"],
+        "sources": ["internal/ai/enrich/enrich.go"],
         "rules": ["detections/sigma/kurogaki_enrich_user_agent.yml"],
         # Suricata matches the UA by `startswith`, so it pins a prefix of the
         # full value rather than the whole string. (file, prefix)
@@ -75,24 +75,24 @@ INDICATORS = [
     {
         "label": "self-update egress User-Agent",
         "value": "kurogaki-selfupdate",
-        "sources": ["selfupdate/github.go", "selfupdate/stage.go"],
+        "sources": ["internal/security/selfupdate/github.go", "internal/security/selfupdate/stage.go"],
         "rules": ["detections/sigma/kurogaki_selfupdate_egress.yml"],
     },
     {
         "label": "platform-guard audit framing marker",
         "value": "【KUROGAKI 平台管控·非目标防御】",
-        "sources": ["guard/guard.go"],
+        "sources": ["internal/containment/guard/guard.go"],
         "rules": ["detections/sigma/kurogaki_guard_audit_framing.yml"],
     },
 ]
 
 # --- generic destructive-command hunting leads -------------------------------
 # NOT unique Kurogaki fingerprints. These tokens are shared with Kurogaki's own guard
-# deny-list (db/db.go); the hunting rule mirrors that list. The test asserts only
+# deny-list (internal/core/db/db.go); the hunting rule mirrors that list. The test asserts only
 # the correspondence the rule claims, so it catches an upstream re-sync that drops
 # or renames a deny-list entry the rule says it mirrors.
 DENYLIST = {
-    "source": "db/db.go",
+    "source": "internal/core/db/db.go",
     "rule": "detections/sigma/destructive_command_hunting.yml",
     "tokens": ["rm -rf", "mkfs", "DROP DATABASE", "FLUSHALL"],
 }

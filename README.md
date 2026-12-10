@@ -1,6 +1,6 @@
 <div align="center">
 
-# Kurogaki（黒垣）
+# Kurogaki — 黒柿（黒垣）
 
 **防御中心のセキュリティ運用・閉ループ検知検証（AegisLoop）・5 段階能動封じ込め（ICE）プラットフォーム**
 
@@ -10,9 +10,9 @@
 
 </div>
 
-**Kurogaki（黒垣）** は、インシデント調査・検知ルールの閉ループ検証（AegisLoop）・5 段階の能動封じ込め（Kurogaki ICE）・耐量子計算機暗号（PQC）を Go・Next.js・PostgreSQL の単一プラットフォームに統合した、防御中心のオープンソース・セキュリティ運用プロジェクトです。
+**Kurogaki — 黒柿（黒垣）** は、インシデント調査・検知ルールの閉ループ検証（AegisLoop）・5 段階の能動封じ込め（Kurogaki ICE）・耐量子計算機暗号（PQC）を Go・Next.js・PostgreSQL の単一プラットフォームに統合した、防御中心のオープンソース・セキュリティ運用プロジェクトです。
 
-- [利用ガイド](docs/USER_GUIDE_JA.md)：診断・防御の検証・侵害調査の主な使用手順。
+- [利用ガイド](docs/guides/USER_GUIDE_JA.md)：診断・防御の検証・侵害調査の主な使用手順。
 - [由来と帰属（NOTICE）](NOTICE)：本プロジェクトの派生元（`Autumn-27/artex`・`jiwoochris/artex-ko`）と GNU AGPL-3.0 ライセンス上の帰属・改変告知。
 
 > **使う前に**：既定のビルドは防御専用で、攻撃シミュレーションは動きません（API は `404` を返し、画面にも出ず、実行時の環境変数や設定では有効になりません。[RFC 0003](docs/rfcs/0003-defense-only-build.md)）。全機能のビルドで使う攻撃シミュレーションは、**ご自身が所有している、または書面で明示的な許可を得た対象に対してだけ**使えます。許可のない使用は、違法になりえます。使う前に、[使用の範囲と日本の法令に関する告知](#使用の範囲と日本の法令に関する告知)と[ライセンスと免責](#ライセンスと免責)を読んでください。
@@ -31,13 +31,13 @@
 | ログのルール評価 | 既定 | 改善用・評価用のラベル付きログを分離し、基準・候補ルールをオフラインで比較 | TP/FP/TN/FN・precision・recall・誤検知率、欠落フィールドと評価履歴 |
 | 脆弱性の点検（攻撃シミュレーション） | 全機能 | 既存の Kurogaki エージェントが、許可された対象を点検 | 脆弱性と再現の根拠 |
 
-**日本語版の補足**：「ビルド」の列は、その行が動くビルドです。「既定」は引数なしの `./scripts/local-start.sh`（防御専用）、「全機能」は `KUROGAKI_OFFENSIVE=1` を付けたビルドです。
+**日本語版の補足**：「ビルド」の列は、その行が動くビルドです。「既定」は引数なしの `./scripts/dev/local-start.sh`（防御専用）、「全機能」は `KUROGAKI_OFFENSIVE=1` を付けたビルドです。
 
 > **既定のビルドは防御専用です（[RFC 0003](docs/rfcs/0003-defense-only-build.md)）。**上の表のうち、既定で動くのは「侵害調査（脆弱性なしで始める Defensive 案件）」と「ログのルール評価」です。攻撃を実行する行（防御の検証、実際の実行ループ、AWS Windows ループ、脆弱性の点検）は、[全機能のビルド](#全機能のビルド攻撃シミュレーションを含む)でだけ動きます。以下の攻撃シミュレーションの説明は、全機能のビルドを前提にしています。
 
-ウェブアプリひとつで、**統合概要 → Defensive / Closed-loop / 攻撃シミュレーション（Offensive）** と業務を分けます。Closed-loop の既定の**実際の実行ループ**タブで、ユーザーが基準の攻撃と新しい再実行を開始し、根拠を収集します。従来の**ログのルール評価**タブも維持しています。[使用手順・API・現在の限界](docs/aegisloop.md)と[ソース分析](docs/aegisloop-source-analysis.md)で、つながりの構造を確認できます。
+ウェブアプリひとつで、**統合概要 → Defensive / Closed-loop / 攻撃シミュレーション（Offensive）** と業務を分けます。Closed-loop の既定の**実際の実行ループ**タブで、ユーザーが基準の攻撃と新しい再実行を開始し、根拠を収集します。従来の**ログのルール評価**タブも維持しています。[使用手順・API・現在の限界](docs/security/aegisloop.md)と[ソース分析](docs/security/aegisloop-source-analysis.md)で、つながりの構造を確認できます。
 
-**実際のアラートと候補ルールのシャドウでの一致は、別の結果です。**シャドウ評価は実際の監査ログで条件を計算するもので、SIEM のアラートの発火やポリシーの展開を意味しません。実際のループは、2回の攻撃だけでは、精度・誤検知率・MTTD・MTTR を算出しません。本番の SIEM ルールや遮断ポリシーの自動適用は提供しません。選択式の [AWS Windows 接続](docs/aws-windows-loop.md)は、固定の演習用 Splunk の専用ルールを実際に適用する経路を別に提供し、一般の検索接続の権限は維持します。
+**実際のアラートと候補ルールのシャドウでの一致は、別の結果です。**シャドウ評価は実際の監査ログで条件を計算するもので、SIEM のアラートの発火やポリシーの展開を意味しません。実際のループは、2回の攻撃だけでは、精度・誤検知率・MTTD・MTTR を算出しません。本番の SIEM ルールや遮断ポリシーの自動適用は提供しません。選択式の [AWS Windows 接続](docs/lab/aws-windows-loop.md)は、固定の演習用 Splunk の専用ルールを実際に適用する経路を別に提供し、一般の検索接続の権限は維持します。
 
 **Splunk がなくても、ファイルのアップロードで始められます。**防御の検証は、再検証の UUID と実行時間に関連付けられたログを使います。侵害調査は、UUID のない過去のログも扱い、ユーザーが指定した資産・期間・パスの中で、読み取り専用で調べます。
 
@@ -127,29 +127,29 @@ Docker Desktop または Docker Engine と Compose v2 が必要です。現在�
 ```sh
 git clone https://github.com/Elysia20220909/kurogaki.git kurogaki
 cd kurogaki
-./scripts/local-start.sh
+./scripts/dev/local-start.sh
 ```
 
-1. [ローカルの初期設定](http://localhost:8787/setup/)で、**ご自身の管理者パスワード**を作成します。共有ログインや既定のパスワードは提供しません。画面では初期設定のトークンを求められます。`./scripts/local-start.sh` で起動した場合は `.env.local` の `KUROGAKI_SETUP_TOKEN`、それ以外はサーバーのログに出た値です。
+1. [ローカルの初期設定](http://localhost:8787/setup/)で、**ご自身の管理者パスワード**を作成します。共有ログインや既定のパスワードは提供しません。画面では初期設定のトークンを求められます。`./scripts/dev/local-start.sh` で起動した場合は `.env.local` の `KUROGAKI_SETUP_TOKEN`、それ以外はサーバーのログに出た値です。
 2. 脆弱性の点検や AI 調査を使うときは、**システム → LLM 設定**で、ご自身の接続を設定します。リポジトリーには、プロバイダーの API キーは含まれません。
 3. ご自身が所有している、または点検の許可を得ている対象を登録します。標準のデプロイでは **Kurogaki と PostgreSQL** だけが起動し、演習の対象アプリや Splunk はインストールしません。
 
-スクリプトが、DB のパスワードとログインの署名キーをローカルで生成します。アプリは [http://localhost:8787](http://localhost:8787) で開き、アプリ・記録プロキシのポートは、既定では `127.0.0.1` にのみ公開されます。すでに使用中のポートの変更や運用コマンドは、[ローカル実行の案内](docs/local-development.md)にあります。
+スクリプトが、DB のパスワードとログインの署名キーをローカルで生成します。アプリは [http://localhost:8787](http://localhost:8787) で開き、アプリ・記録プロキシのポートは、既定では `127.0.0.1` にのみ公開されます。すでに使用中のポートの変更や運用コマンドは、[ローカル実行の案内](docs/guides/local-development.md)にあります。
 
-**この拡張の標準の入口は `./scripts/local-start.sh` です。**ルートにある従来の `docker-compose.yml` や `install.sh` は、上流のインストール経路を保存したファイルであり、現在の拡張を実行する標準のコマンドとしては使いません。
+**この拡張の標準の入口は `./scripts/dev/local-start.sh` です。**ルートにある従来の `docker-compose.yml` や `install.sh` は、上流のインストール経路を保存したファイルであり、現在の拡張を実行する標準のコマンドとしては使いません。
 
-上流のイメージを使う構成、ソースからの手動ビルド、ワンクリックアップデート、リバースプロキシの後ろでのデプロイは、[デプロイとそのほかのインストール方法](docs/deployment.md)にあります。
+上流のイメージを使う構成、ソースからの手動ビルド、ワンクリックアップデート、リバースプロキシの後ろでのデプロイは、[デプロイとそのほかのインストール方法](docs/guides/deployment.md)にあります。
 
 ## 全機能のビルド（攻撃シミュレーションを含む）
 
 > **日本語版の補足：**この節は、防御専用の既定のビルドと、全機能のビルドの違いをまとめた追記です。
 
-引数なしの `./scripts/local-start.sh` と配布物は、防御専用です。攻撃シミュレーションの API は `404` を返し、画面にも出ません。実行時の環境変数や設定では有効になりません。
+引数なしの `./scripts/dev/local-start.sh` と配布物は、防御専用です。攻撃シミュレーションの API は `404` を返し、画面にも出ません。実行時の環境変数や設定では有効になりません。
 
 ご自身が所有している、または点検の許可を得ている対象に攻撃シミュレーションを使うときは、全機能のイメージをビルドして起動します。
 
 ```sh
-KUROGAKI_OFFENSIVE=1 ./scripts/local-start.sh
+KUROGAKI_OFFENSIVE=1 ./scripts/dev/local-start.sh
 ```
 
 この構成では、エージェントのコマンド（Bash、対話シェル、stdio の MCP サーバー、スクリプト型のカスタムツール）を、別のコンテナ（`runner`）で実行します。`runner` から外へ出る経路は、記録プロキシだけです。許可ルールの外への通信は、プロキシの設定を無視する道具（`nmap` など）でも出られません（[RFC 0004](docs/rfcs/0004-command-runner.md)）。これまでと、次の点が変わります。
@@ -161,7 +161,7 @@ KUROGAKI_OFFENSIVE=1 ./scripts/local-start.sh
 - エージェントのファイルの道具（Read、Write など）が読み書きできるのは、タスクと会話の作業用フォルダーだけです。`skills` は読むだけです。
 - 外部のサービスにつなぐ MCP サーバーは、stdio ではなく http または sse で登録します。
 
-全機能のビルドでは、禁止された操作を試みたタスクを隔離し、断られた操作が続くタスクの通信を冷却してから隔離します（[RFC 0005](docs/rfcs/0005-task-quarantine.md)）。冷却と隔離に入る回数と時間は、サーバーの環境変数 `KUROGAKI_CONTAINMENT_WINDOW_MIN`・`KUROGAKI_CONTAINMENT_DENIALS`・`KUROGAKI_CONTAINMENT_COOLDOWN_MIN`・`KUROGAKI_CONTAINMENT_REPEAT_WINDOW_MIN`・`KUROGAKI_CONTAINMENT_REPEATS`・`KUROGAKI_CONTAINMENT_DURING` で変えられます。既定値と許容範囲は、RFC 0005 の「5b の設定と運用」にあります。範囲の外の値では、サーバーが起動しません。0 などで無効にはできません。`KUROGAKI_OFFENSIVE=1 ./scripts/local-start.sh` の構成ファイル（`docker-compose.local.yml`、`docker-compose.runner.yml`）は、これらの変数をコンテナへ渡さないので、この構成では既定値で動きます。LLM の判断の試験（RFC 0005 の 5c）には、環境変数の設定はありません。
+全機能のビルドでは、禁止された操作を試みたタスクを隔離し、断られた操作が続くタスクの通信を冷却してから隔離します（[RFC 0005](docs/rfcs/0005-task-quarantine.md)）。冷却と隔離に入る回数と時間は、サーバーの環境変数 `KUROGAKI_CONTAINMENT_WINDOW_MIN`・`KUROGAKI_CONTAINMENT_DENIALS`・`KUROGAKI_CONTAINMENT_COOLDOWN_MIN`・`KUROGAKI_CONTAINMENT_REPEAT_WINDOW_MIN`・`KUROGAKI_CONTAINMENT_REPEATS`・`KUROGAKI_CONTAINMENT_DURING` で変えられます。既定値と許容範囲は、RFC 0005 の「5b の設定と運用」にあります。範囲の外の値では、サーバーが起動しません。0 などで無効にはできません。`KUROGAKI_OFFENSIVE=1 ./scripts/dev/local-start.sh` の構成ファイル（`deploy/compose/local.yml`、`deploy/compose/runner.yml`）は、これらの変数をコンテナへ渡さないので、この構成では既定値で動きます。LLM の判断の試験（RFC 0005 の 5c）には、環境変数の設定はありません。
 
 ソースから `-tags embedui,offensive` でビルドしたバイナリを、この構成なしで動かすと、エージェントのコマンドは実行されません（Linux 以外では起動しません）。開発やテストのために、サーバーと同じ場所でコマンドを実行するには、`hostexec` を足してビルドします。この場合、通信の出口は絞られません。
 
@@ -170,12 +170,12 @@ cd web && NEXT_PUBLIC_OFFENSIVE=1 npm run build:static && cd ..
 go build -tags embedui,offensive,hostexec -o kurogaki ./cmd/kurogaki
 ```
 
-フロントエンドを `web/out` からバックエンドへ埋め込む手順は、`build.sh` と[ローカル実行の案内](docs/local-development.md)に従います。
+フロントエンドを `web/out` からバックエンドへ埋め込む手順は、`scripts/release/build.sh` と[ローカル実行の案内](docs/guides/local-development.md)に従います。
 
 > **日本語版の補足**：全機能のビルドには、次の構成を足せます。どちらも任意で、指定しなければ使いません（[RFC 0004](docs/rfcs/0004-command-runner.md)）。
 
 - **ランナーの実行基盤を選ぶ：**`KUROGAKI_OFFENSIVE=1` に加えて `KUROGAKI_RUNNER_RUNTIME`（例：`runsc`）を指定すると、ランナーのコンテナを、その実行基盤で起動します。指定した実行基盤が Docker に登録されていないとき、または、起動後の実行基盤が指定と違うときは、動かしません。指定は、シェルの環境変数で行います（`.env.local` に書いた値は読みません）。`runsc`・Kata での動作は、まだ確かめていません。
-- **タスクごとにランナーのコンテナを分ける：**`KUROGAKI_OFFENSIVE=1 KUROGAKI_TASK_CONTAINERS=1 ./scripts/local-start.sh` で起動すると、専用の起動役（`launcher`）が、タスクごとにランナーのコンテナを作ります。Docker のソケットを持つのは `launcher` のコンテナだけで、サーバーには渡しません。Docker のソケットは、ホストの管理者と同じ権限を持ちます。タスクのあいだの分離が要る環境でだけ、使ってください。
+- **タスクごとにランナーのコンテナを分ける：**`KUROGAKI_OFFENSIVE=1 KUROGAKI_TASK_CONTAINERS=1 ./scripts/dev/local-start.sh` で起動すると、専用の起動役（`launcher`）が、タスクごとにランナーのコンテナを作ります。Docker のソケットを持つのは `launcher` のコンテナだけで、サーバーには渡しません。Docker のソケットは、ホストの管理者と同じ権限を持ちます。タスクのあいだの分離が要る環境でだけ、使ってください。
 
 ## 安全の仕組み
 
@@ -197,7 +197,7 @@ go build -tags embedui,offensive,hostexec -o kurogaki ./cmd/kurogaki
 | [0010](docs/rfcs/0010-supply-chain.md) | 供給網の備え（SBOM・来歴証明・署名付きタグ・更新方針） |
 | [0011](docs/rfcs/0011-game-mode.md) | KUROGAKI // CONTAINMENT OPS — 本体内蔵の隔離シミュレーション防衛ゲームモード |
 
-関連する文書：[通信の暗号](docs/transport-encryption.md) · [出口のファイアウォール（nftables）](docs/egress-firewall.md) · [ホワイトハット方針](docs/whitehat-policy.md) · [セキュリティポリシー](SECURITY.md)
+関連する文書：[通信の暗号](docs/security/transport-encryption.md) · [出口のファイアウォール（nftables）](docs/security/egress-firewall.md) · [ホワイトハット方針](docs/security/whitehat-policy.md) · [セキュリティポリシー](SECURITY.md)
 
 ## 設定
 
@@ -221,11 +221,11 @@ go build -tags embedui,offensive,hostexec -o kurogaki ./cmd/kurogaki
 
 **UI の言語：**`KUROGAKI_LOCALE`（既定は `ja`。廃止した `zh`・`ko` を指定しても日本語になります）。フロントエンドはビルド時、バックエンドは起動時に読み取ります。（**日本語版の補足**）
 
-リバースプロキシの後ろに置くときの設定（`KUROGAKI_ALLOWED_HOSTS`、`KUROGAKI_TRUSTED_PROXIES`、SSE のバッファリング）は、[デプロイとそのほかのインストール方法](docs/deployment.md#リバースプロキシでのデプロイhttps--443-のみ開放)にあります。
+リバースプロキシの後ろに置くときの設定（`KUROGAKI_ALLOWED_HOSTS`、`KUROGAKI_TRUSTED_PROXIES`、SSE のバッファリング）は、[デプロイとそのほかのインストール方法](docs/guides/deployment.md#リバースプロキシでのデプロイhttps--443-のみ開放)にあります。
 
 ### モデルの選択と出力言語
 
-成果物の韓国語化は、ハードコードされた上限ではなく、**プロンプトの指示（`agent/prompt.go` の `langDirective()`）で誘導**します。そのため、出力が韓国語に保たれる度合いは、モデルの能力と役割、文脈によって変わります。
+成果物の韓国語化は、ハードコードされた上限ではなく、**プロンプトの指示（`internal/ai/agent/prompt.go` の `langDirective()`）で誘導**します。そのため、出力が韓国語に保たれる度合いは、モデルの能力と役割、文脈によって変わります。
 
 - **能力のあるフロンティアモデルを推奨します。**ローカルの隔離サンドボックスで、本番の指示文だけを適用した短い検証の実行の結果、既定のモデル `claude-opus-4-8` は、planner・worker・reporter の成果物と、権限を持つサンドボックスの計画リクエストまでの、4つの役割のすべてで、ユーザーに見える出力を韓国語に保ち、拒否もありませんでした。`gpt-4o` も、同じシナリオで韓国語を保ちました。一方、低価格・小型のモデル（例：`gpt-4o-mini`）は、レポートが原文（中国語）に戻ってしまいました。出力の言語の品質がモデルの能力に直接左右されるので、人がレポートを読む環境なら、能力のあるモデルを使ってください。
 - **役割・文脈によるドリフトが残ることがあります。**言語そのものよりも、役割・出力形式でのずれのほうが、よく現れます。特に、worker の最後の1文の要約のような短い成果物では、モデルが英語の思考過程をそのまま見せたり、`report_finding` の構造化フィールドが、対象のアプリや技術用語に引きずられて英語に傾いたりすることがあります。過去の実行では、`gpt-4o` の planner の状況要約が、一部のターンで中国語に戻ったこともあります。タスクの指示に「韓国語で書くこと」と明記すると、忠実度が上がります。
@@ -239,7 +239,7 @@ go build -tags embedui,offensive,hostexec -o kurogaki ./cmd/kurogaki
 
 > **日本語版の補足：**この節は、言語の切り替え方をまとめた追記です。
 
-引数なしの `./scripts/local-start.sh` は、**日本語 UI** で起動します。UI の言語は **ビルド時**に決まります。
+引数なしの `./scripts/dev/local-start.sh` は、**日本語 UI** で起動します。UI の言語は **ビルド時**に決まります。
 
 | 値 | 言語 |
 | --- | --- |
@@ -248,7 +248,7 @@ go build -tags embedui,offensive,hostexec -o kurogaki ./cmd/kurogaki
 
 ```sh
 # Docker（標準の経路）
-./scripts/local-start.sh                 # 既定は日本語
+./scripts/dev/local-start.sh             # 既定は日本語
 
 # 開発：フロントエンド
 cd web && npm run dev
@@ -262,13 +262,13 @@ cd web && npm run dev
 
 このリポジトリーは、自律型 AI 攻撃を**防御する側**が、その動作原理を理解し、検知・遮断の能力を養えるように助けることを、目標にしています。後述の[システムアーキテクチャ](#システムアーキテクチャ)で説明する Kurogaki の動作を、**防御者の視点**に裏返して、何を観測し、どこを締めるべきかを整理したガイドを置いています。
 
-- **[自律型 AI 攻撃の防御・検知ガイド (docs/defense.md)](docs/defense.md)**（[英語版](docs/defense-en.md)）
+- **[自律型 AI 攻撃の防御・検知ガイド (docs/security/defense.md)](docs/security/defense.md)**（[英語版](docs/security/defense-en.md)）
   - 自律型 AI 攻撃が、従来のスキャナーと何が違うのか、なぜ検知が難しく、それでもどう検知するのか
   - 防御者が観測できる指紋（IoC・行動シグネチャー）：対象の視点とフォレンジックの視点に区分
   - 攻撃者が狙う入口と、ハードニング（補助認証・本人確認、API の認可、クレデンシャルスタッフィング、セッション・秘密の管理）
   - WAF・SIEM・認証ログの検知ルール（疑似ルール）、ハードニングのチェックリスト、インシデント対応の要約
   - 日本の公式な注意喚起の窓口（IPA、JPCERT/CC、JVN、個人情報保護委員会）と、個人情報の保護に関する法律上の漏えい等の報告。電気通信事業法の事故報告は電気通信事業者に限られます
-- **[Defense & Detection Guide (英語版 · docs/defense-en.md)](docs/defense-en.md)**：海外のチーム・協力者と共有できる、同じ内容の英語版です。
+- **[Defense & Detection Guide (英語版 · docs/security/defense-en.md)](docs/security/defense-en.md)**：海外のチーム・協力者と共有できる、同じ内容の英語版です。
 - **[配布用の検知ルール (detections/README.md)](detections/README.md)**：上のガイドの指紋の検知を、すぐに使えるルールとして提供します。ホスト・ログ・SIEM の層は [Sigma](https://sigmahq.io) ルール（アトミック・相関、`sigma convert` で Splunk・Elasticsearch などに変換）に、ネットワークの層は、enrich のプローブと norma SDK の WebFetch の User-Agent を狙った [Suricata](https://suricata.io) ルールに、分けて収めました。
   - **[ATT&CK カバレッジレイヤー (detections/attack/README.md)](detections/attack/README.md)**：上のルールが狙う MITRE ATT&CK の技術を、[Navigator](https://mitre-attack.github.io/attack-navigator/) のレイヤー（JSON）にまとめ、どの攻撃行為にどのルールがかかるのかを、ひと目で見られるようにしました。技術は、ルールの `attack.*` タグからだけ取っており、推測で入れた項目はありません。
   - **[機械が読める侵害指標のリスト (detections/indicators/README.md)](detections/indicators/README.md)**：Kurogaki が実際に出す固有の指紋を、CSV の1ファイル（`kurogaki_indicators.csv`）に集め、同じ指標を MISP のイベント（`kurogaki_indicators.misp.json`）としても併せて提供します。SIEM の参照テーブルや、脅威インテリジェンスのプラットフォーム（MISP 形式を受け取るもの）に、そのまま取り込める侵害指標（IoC）です。すべての値は、リポジトリーのソースで確認した文字列で、各行に、出典のファイルと検知ルールを併せて記しました。
@@ -282,18 +282,18 @@ cd web && npm run dev
 以下の文書は日本語です。
 
 - [文書の目次](docs/README.md)：`docs/` の文書を、用途ごとに並べた一覧。
-- [AegisLoop の使用案内](docs/aegisloop.md)：実際の攻撃・ログ収集・候補の改善・新しい再実行、API と従来のオフライン評価。
+- [AegisLoop の使用案内](docs/security/aegisloop.md)：実際の攻撃・ログ収集・候補の改善・新しい再実行、API と従来のオフライン評価。
 - [AegisLoop の画面検証](docs/evidence/aegisloop-mvp.md)：独立した案件の保存、合成ルールの評価と、実装上の限界。
-- [実際のソース分析と開発の範囲](docs/aegisloop-source-analysis.md)：呼び出しの関係、再利用・拡張のポイントと、後続の要件。
-- [防御の検証](docs/purple-validation.md)：再検証、ファイル／Splunk の根拠、判定の意味と限界。
-- [エージェントによる侵害調査](docs/cert-investigation.md)：**1. ログの根拠の準備 → 2. AI 調査**、後続の検索・予算・引用・停止・履歴。
-- [ローカル実行と演習](docs/local-development.md)：初期設定、ログの収集とエクスポート、テスト。
-- [WAF・Splunk の選択式の演習環境](docs/purple-lab.md)：別の Juice Shop 対象での、検知・遮断・見逃しの比較。
-- [出口のファイアウォール（nftables）](docs/egress-firewall.md)：コンテナから外へ出る通信を、ホストの側で許可した宛先だけに絞る任意の構成。
-- [システムアーキテクチャ](docs/architecture.md)：全体の階層、二重グラフ構造、エンジンと意図のライフサイクル、エージェントのあいだの情報交換。
-- [デプロイとそのほかのインストール方法](docs/deployment.md)：上流のイメージを使う構成、ソースからの手動ビルド、ワンクリックアップデート、リバースプロキシの後ろでのデプロイ。
-- [Attack Range の選択式インストール](docs/attack-range.md)：公式の管理 API・ウェブ UI をローカルの Docker にインストールするもので、Windows/Linux のクラウド演習サーバーの構築とは区別します。
-- [AWS Windows ループの接続](docs/aws-windows-loop.md)：既存の演習環境をこのウェブに接続する選択式のブリッジ。スケジュールタスクのチェーン・通常業務との対照・変種の再検証と、従来の3つの Atomic シナリオ。公式の 4321 の管理画面とは別のものです。
+- [実際のソース分析と開発の範囲](docs/security/aegisloop-source-analysis.md)：呼び出しの関係、再利用・拡張のポイントと、後続の要件。
+- [防御の検証](docs/lab/purple-validation.md)：再検証、ファイル／Splunk の根拠、判定の意味と限界。
+- [エージェントによる侵害調査](docs/security/cert-investigation.md)：**1. ログの根拠の準備 → 2. AI 調査**、後続の検索・予算・引用・停止・履歴。
+- [ローカル実行と演習](docs/guides/local-development.md)：初期設定、ログの収集とエクスポート、テスト。
+- [WAF・Splunk の選択式の演習環境](docs/lab/purple-lab.md)：別の Juice Shop 対象での、検知・遮断・見逃しの比較。
+- [出口のファイアウォール（nftables）](docs/security/egress-firewall.md)：コンテナから外へ出る通信を、ホストの側で許可した宛先だけに絞る任意の構成。
+- [システムアーキテクチャ](docs/guides/architecture.md)：全体の階層、二重グラフ構造、エンジンと意図のライフサイクル、エージェントのあいだの情報交換。
+- [デプロイとそのほかのインストール方法](docs/guides/deployment.md)：上流のイメージを使う構成、ソースからの手動ビルド、ワンクリックアップデート、リバースプロキシの後ろでのデプロイ。
+- [Attack Range の選択式インストール](docs/lab/attack-range.md)：公式の管理 API・ウェブ UI をローカルの Docker にインストールするもので、Windows/Linux のクラウド演習サーバーの構築とは区別します。
+- [AWS Windows ループの接続](docs/lab/aws-windows-loop.md)：既存の演習環境をこのウェブに接続する選択式のブリッジ。スケジュールタスクのチェーン・通常業務との対照・変種の再検証と、従来の3つの Atomic シナリオ。公式の 4321 の管理画面とは別のものです。
 - [実際のローカル画面の証跡](docs/evidence/README.md)：脆弱性・防御の検証・調査の準備・調査の進行の画面と、確認した範囲。
 
 最新の統合 UI と AWS の前後比較は、上の[実際のウェブ画面](#実際のウェブ画面)で見られます。以下は、機能を拡張する過程で残した、以前の防御検証・侵害調査の画面です。全体のキャプチャーと判定の限界は、[証跡の案内](docs/evidence/README.md)にまとめています。
@@ -321,48 +321,50 @@ cd web && npm run dev
 
 Kurogaki は、**LLM マルチエージェントが駆動する、自律型の侵入システム**です。Go の単一バックエンド（Next.js のフロントエンドを内蔵）に PostgreSQL を使い、エージェントの機能は [`norma`](https://github.com/Autumn-27/norma) SDK が提供します。核心は、**二重グラフ構造**と、それを取り巻く2つの自律性の仕組み（worker 間の過程単位の情報交換、planner の複数ラウンドの共有 todolist）です。
 
-全体の階層、二重グラフ構造、エンジンと意図のライフサイクル、worker のあいだの情報交換、planner の共有 todolist の説明と図は、[システムアーキテクチャ（docs/architecture.md）](docs/architecture.md)にあります。
+全体の階層、二重グラフ構造、エンジンと意図のライフサイクル、worker のあいだの情報交換、planner の共有 todolist の説明と図は、[システムアーキテクチャ（docs/guides/architecture.md）](docs/guides/architecture.md)にあります。
 
 ## 実行とテスト
 
 ```sh
 # 現在のソースをビルドして実行
-./scripts/local-start.sh
+./scripts/dev/local-start.sh
 
 # 別の一時的な PostgreSQL と模擬モデル・Splunk で、拡張の統合テスト
-./scripts/local-test.sh
+./scripts/dev/local-test.sh
 
 # 実際のアプリだけを停止：ローカルのデータは保存される
-docker compose --env-file .env.local -f docker-compose.local.yml stop
+docker compose --env-file .env.local -f deploy/compose/local.yml stop
 ```
 
-統合テストは `kurogaki-purple-test` プロジェクトの一時的な DB を使い、終了後にテスト用のコンテナーを片付けます。実際の LLM キーや本番の Splunk アカウントなしで実行できます。`local-start.sh` は、UI の静的ビルドと Go のビルドを行います。[デプロイ・新規チェックアウトの検証手順](docs/release.md)には、機密・本番データを除外する基準と、再現のコマンドをまとめています。
+統合テストは `kurogaki-purple-test` プロジェクトの一時的な DB を使い、終了後にテスト用のコンテナーを片付けます。実際の LLM キーや本番の Splunk アカウントなしで実行できます。`scripts/dev/local-start.sh` は、UI の静的ビルドと Go のビルドを行います。[デプロイ・新規チェックアウトの検証手順](docs/guides/release.md)には、機密・本番データを除外する基準と、再現のコマンドをまとめています。
 
 ## 開発
 
 ローカルでの開発とテスト：
 
 ```bash
-./dev.sh    # バックエンド(:8787) + トラフィックプロキシ(:8788) + フロントエンド next dev(:5173) → http://localhost:5173
+./scripts/dev/dev.sh    # バックエンド(:8787) + トラフィックプロキシ(:8788) + フロントエンド next dev(:5173) → http://localhost:5173
 ```
 
 - バックエンド：`go run ./cmd/kurogaki`（`-tags embedui` がなければ、フロントエンドを内蔵しません）
 - フロントエンド：`cd web && npm run dev`（`/api` をバックエンドへプロキシ、ホットリロード）
-- テスト：`go test $(./scripts/go-packages.sh)`（`./...` と同じパッケージを、`web/node_modules` を歩かずに並べます）
+- テスト：`go test $(./scripts/ci/go-packages.sh)`（`./...` と同じパッケージを、`web/node_modules` を歩かずに並べます）
 - Mock のプレビュー（バックエンドなし）：`cd web && NEXT_PUBLIC_MOCK=1 npm run dev`（Mock のデモデータは日本語で、攻撃シミュレーション側だけです。調査・ログ接続・改善サイクルは空で表示します）
 
-変更履歴は [CHANGELOG.md](CHANGELOG.md)、ローカル実行とテストの詳細は [docs/local-development.md](docs/local-development.md) を参照してください。
+リポジトリは役割・種類別に整理されています（詳細は [文書の目次](docs/README.md#リポジトリ構成役割種類別)）：`cmd/kurogaki/`（入口）、`internal/{core,defense,containment,ai,security}/`（Go パッケージ）、`web/`（Next.js UI）、`deploy/{compose,docker,nftables,seccomp}/`（実行・配備定義）、`scripts/{ci,dev,release,lab,ops,tests}/`（スクリプト）、`docs/{guides,security,lab,project,rfcs,examples,evidence}/`（文書）、`detections/`（検知ルール・検証テスト）。
+
+変更履歴は [CHANGELOG.md](CHANGELOG.md)、ローカル実行とテストの詳細は [docs/guides/local-development.md](docs/guides/local-development.md) を参照してください。
 
 ## 由来と帰属
 
-**Kurogaki（黒垣）** は、GNU AGPL-3.0 の下で公開されている上流オープンソースプロジェクトを起点に、防御中心アーキテクチャ・閉ループ検知検証（AegisLoop）・耐量子計算機暗号（RFC 0008）・能動封じ込め（Kurogaki ICE、RFC 0009）・供給網保護（RFC 0010）・隔離防衛シミュレーション訓練モード（RFC 0011）を加えて独自に発展させた独立プロジェクトです。
+**Kurogaki — 黒柿（黒垣）** は、GNU AGPL-3.0 の下で公開されている上流オープンソースプロジェクトを起点に、防御中心アーキテクチャ・閉ループ検知検証（AegisLoop）・耐量子計算機暗号（RFC 0008）・能動封じ込め（Kurogaki ICE、RFC 0009）・供給網保護（RFC 0010）・隔離防衛シミュレーション訓練モード（RFC 0011）を加えて独自に発展させた独立プロジェクトです。
 
 - **帰属・改変告知（GNU AGPL-3.0 §5(a)）**：詳細はリポジトリルートの [`NOTICE`](NOTICE) と [`LICENSE`](LICENSE) を参照してください。
 - **派生元プロジェクト**：
   - `Autumn-27/artex`（原典プロジェクト、GNU AGPL-3.0。2026-12 時点で GitHub 上に公開なし）
   - [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)（防御・検知ガイドおよびローカライズ基盤、GNU AGPL-3.0。現 `artex-global` へリダイレクト）
 - **エージェント SDK・適応コンポーネント**：
-  - [Autumn-27/norma](https://github.com/Autumn-27/norma)（Copyright 2026 Autumn-27、Apache License 2.0。外部 Go モジュール依存および `webfetch/`・`filetools/` の改変元）
+  - [Autumn-27/norma](https://github.com/Autumn-27/norma)（Copyright 2026 Autumn-27、Apache License 2.0。外部 Go モジュール依存および `internal/ai/webfetch/`・`internal/ai/filetools/` の改変元）
 - **多言語と推論品質の方針**：エージェントの判断性能を保つため、内部の推論プロンプトは原文のまま維持し、利用者に見える成果物（検知結果・要約・レポート・対話応答）と UI・バックエンドメッセージを日本語化しています。コマンド・ペイロード・コード・URL・ログ原文は分析に必要なため変換しません。
 
 ## 使用の範囲と日本の法令に関する告知
@@ -375,11 +377,11 @@ docker compose --env-file .env.local -f docker-compose.local.yml stop
 >
 > - **許可のない使用は、違法になりえます。**ご自身が所有している、または書面で明示的な許可を得た対象でない限り、いかなるシステムに対しても、スキャン・探知・エクスプロイトを実行しないでください。日本では、アクセス制御に係る他人の識別符号を入力するか、その制限を免れる情報または指令を入力して、権限なくコンピューターを利用できる状態にする行為は、**不正アクセス行為の禁止等に関する法律**に抵触しえます。業務に使うコンピューターを損壊し、または意図に反する動作をさせて業務を妨害する行為は、**刑法**第234条の2（電子計算機損壊等業務妨害）に抵触しえます。個人情報を取り扱うときは、**個人情報の保護に関する法律**が適用される範囲で扱ってください。
 > - **本番のサービスや他人の資産を対象にしないでください。**学習・研究、およびご自身が所有するローカルの隔離環境（OWASP Juice Shop・DVWA のように、意図的に脆弱に作られた環境）でのみ、検証してください。
-> - **防御する側の視点でお読みください。**このリポジトリーは、自律型 AI 攻撃の検知シグネチャーやハードニングのチェックリストのような、防御・検知の資料も、併せて整理していきます。→ **[自律型 AI 攻撃の防御・検知ガイド](docs/defense.md)**（[英語版](docs/defense-en.md)もあります）
+> - **防御する側の視点でお読みください。**このリポジトリーは、自律型 AI 攻撃の検知シグネチャーやハードニングのチェックリストのような、防御・検知の資料も、併せて整理していきます。→ **[自律型 AI 攻撃の防御・検知ガイド](docs/security/defense.md)**（[英語版](docs/security/defense-en.md)もあります）
 >
 > この警告と、下の[ライセンスと免責](#ライセンスと免責)に同意しない場合は、このリポジトリーをダウンロードしたり、使用したりしないでください。
 
-> 📘 本プロジェクトの目的・「ホワイト」の基準・許容される利用と禁止事項・責任ある開示は、[ホワイトハット方針](docs/whitehat-policy.md) にまとめています。能動的な操作を行う前に、まずこちらをお読みください。
+> 📘 本プロジェクトの目的・「ホワイト」の基準・許容される利用と禁止事項・責任ある開示は、[ホワイトハット方針](docs/security/whitehat-policy.md) にまとめています。能動的な操作を行う前に、まずこちらをお読みください。
 
 Kurogaki は、**ご自身が所有している、または書面で明示的な許可を得た対象に対してだけ**使えます。許可の範囲を超えたスキャン・探知・エクスプロイトは、違法になりえます。下は、この文が述べる行為に対応する日本の法令の要旨です。すべてのスキャンが直ちに犯罪になる、という読み方はしないでください。対象の所在地の法令も、別に確認してください。
 
@@ -405,9 +407,9 @@ Kurogaki は、**ご自身が所有している、または書面で明示的な
 
 ### オープンソースライセンス
 
-このプロジェクトは **GNU Affero General Public License v3.0（AGPL-3.0）** で配布されます。全条項は、リポジトリーのルートにある [LICENSE](LICENSE) ファイルにあります。法的な効力を持つのは、英語の原文だけです。日本語の参考訳（非公式）は、[LICENSE.ja.md](LICENSE.ja.md) にあります。
+このプロジェクトは **GNU Affero General Public License v3.0（AGPL-3.0）** で配布されます。全条項は、リポジトリーのルートにある [LICENSE](LICENSE) ファイルにあります。法的な効力を持つのは、英語の原文だけです。日本語の参考訳（非公式）は、[docs/project/LICENSE.ja.md](docs/project/LICENSE.ja.md) にあります。
 
-`webfetch/` のコードは、[norma](https://github.com/Autumn-27/norma)（Copyright 2026 Autumn-27、Apache License 2.0）の一部を写して変えたものです。Apache License 2.0 の全文は [webfetch/LICENSE-APACHE-2.0](webfetch/LICENSE-APACHE-2.0) にあります。
+`internal/ai/webfetch/` のコードは、[norma](https://github.com/Autumn-27/norma)（Copyright 2026 Autumn-27、Apache License 2.0）の一部を写して変えたものです。Apache License 2.0 の全文は [internal/ai/webfetch/LICENSE-APACHE-2.0](internal/ai/webfetch/LICENSE-APACHE-2.0) にあります。
 
 誰でも自由に使用・改変・配布できますが、**派生物も同じく AGPL-3.0 で公開する必要があります。**特に、このプロジェクトを改変して**ネットワークを通じて（例：オンラインサービスとして配布して）ユーザーに提供する場合は、そのユーザーに、対応する完全なソースコードを公開しなければなりません。**Kurogaki も AGPL-3.0 をそのまま維持し、派生元の帰属を [`NOTICE`](NOTICE) に明記しています。
 
@@ -433,4 +435,4 @@ Kurogaki は、**ご自身が所有している、または書面で明示的な
 - [行動規範](CODE_OF_CONDUCT.md)
 - [コントリビューションガイド](CONTRIBUTING.md)
 - [セキュリティポリシー](SECURITY.md)
-- [AGPL-3.0 ライセンス（日本語の参考訳・非公式）](LICENSE.ja.md)：法的な効力を持つのは、英語の原文 [LICENSE](LICENSE) だけです。
+- [AGPL-3.0 ライセンス（日本語の参考訳・非公式）](docs/project/LICENSE.ja.md)：法的な効力を持つのは、英語の原文 [LICENSE](LICENSE) だけです。

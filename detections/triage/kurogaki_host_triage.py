@@ -29,15 +29,15 @@
 #                               on the live host, or from --ports-from FILE.
 #   2. Recording-proxy MITM    <data-dir>/traffic/_ca/mitmproxy-ca-cert.pem and the
 #      CA + stores             sibling _index/index.sqlite and _blobs/ the recorder
-#                             writes on first start (traffic/traffic.go; the data
+#                             writes on first start (internal/containment/traffic/traffic.go; the data
 #                               dir default is data/ next to the binary — see
 #                               cmd/kurogaki/main.go). The CA is the trust anchor of an
 #                               adversary-in-the-middle traffic recorder (ATT&CK
 #                               T1557).
 #   3. Log markers            the enrichment prober UA `kurogaki-enrich/1.0`
-#                               (enrich/enrich.go), the self-update egress UA
-#                               `kurogaki-selfupdate` (selfupdate/github.go), and the
-#                               platform-guard audit marker (guard/guard.go) in the
+#                               (internal/ai/enrich/enrich.go), the self-update egress UA
+#                               `kurogaki-selfupdate` (internal/security/selfupdate/github.go), and the
+#                               platform-guard audit marker (internal/containment/guard/guard.go) in the
 #                               log file(s) you point it at. Rotated logs that
 #                               logrotate compressed as .gz/.bz2/.xz are read
 #                               through their standard-library codec so their
@@ -47,7 +47,7 @@
 #   4. PostgreSQL schema      the dual-graph exploration tables (exploration_nodes /
 #                               _edges / _anchors with assets / companies / activity
 #                               and the agent_prompts seed) in the Kurogaki store
-#                               (db/schema.sql). Run against a DSN with `psql` if
+#                               (internal/core/db/schema.sql). Run against a DSN with `psql` if
 #                               available; otherwise the script prints the exact
 #                               read-only query for you to run by hand.
 #   5. Process env injection  a running process whose environment carries the
@@ -99,7 +99,7 @@ SERVER_PORT = 8787
 PROXY_HOST = "127.0.0.1"
 PROXY_PORT = 8788
 
-# Recording-proxy artifacts under <data-dir>/traffic/ (traffic/traffic.go;
+# Recording-proxy artifacts under <data-dir>/traffic/ (internal/containment/traffic/traffic.go;
 # server/manager.go opens traffic.Open(filepath.Join(dir, "traffic"), ...)).
 TRAFFIC_SUBDIR = "traffic"
 CA_RELPATH = os.path.join("_ca", "mitmproxy-ca-cert.pem")
@@ -107,34 +107,34 @@ INDEX_RELPATH = os.path.join("_index", "index.sqlite")
 BLOBS_RELDIR = "_blobs"
 
 # Log markers. The guard marker is the original (untranslated) framing string the
-# platform guard writes to the audit log on a blocked tool call (guard/guard.go);
+# platform guard writes to the audit log on a blocked tool call (internal/containment/guard/guard.go);
 # it is kept verbatim here because that is the exact byte sequence a responder
 # greps for, and translating it would stop the match.
 LOG_MARKERS = [
     {
         "value": "kurogaki-enrich/1.0",
         "title": "enrichment prober User-Agent",
-        "source": "enrich/enrich.go",
+        "source": "internal/ai/enrich/enrich.go",
         "severity": "high",
         "caveat": "An operator can change the User-Agent; absence is not safety.",
     },
     {
         "value": "kurogaki-selfupdate",
         "title": "self-update egress User-Agent",
-        "source": "selfupdate/github.go",
+        "source": "internal/security/selfupdate/github.go",
         "severity": "medium",
         "caveat": "Seen in outbound logs from a host running Kurogaki; the string is configurable.",
     },
     {
         "value": "【KUROGAKI 平台管控·非目标防御】",
         "title": "platform-guard audit-log framing marker",
-        "source": "guard/guard.go",
+        "source": "internal/containment/guard/guard.go",
         "severity": "high",
         "caveat": "Also appears in logs that merely quote this defense guide or the Kurogaki source.",
     },
 ]
 
-# Dual-graph exploration schema fingerprint (db/schema.sql). Their presence
+# Dual-graph exploration schema fingerprint (internal/core/db/schema.sql). Their presence
 # together is the host-forensic tell; any one table name is generic.
 SCHEMA_TABLES = [
     "exploration_nodes",
@@ -280,7 +280,7 @@ def check_recording_proxy_artifacts(data_dir):
                 "medium",
                 "Kurogaki recording-proxy MITM CA certificate present",
                 f"found {ca}",
-                "traffic/traffic.go",
+                "internal/containment/traffic/traffic.go",
                 "A bare mitmproxy-ca-cert.pem is shared with standalone mitmproxy; "
                 "the traffic/_ca/ layout narrows it to Kurogaki.",
             )
@@ -293,7 +293,7 @@ def check_recording_proxy_artifacts(data_dir):
                 "medium",
                 "Kurogaki recording-proxy traffic index store present",
                 f"found {index}",
-                "traffic/traffic.go",
+                "internal/containment/traffic/traffic.go",
                 "The recorder's SQLite index of captured HTTP(S) exchanges; a forensic artifact of a run.",
             )
         )
@@ -305,7 +305,7 @@ def check_recording_proxy_artifacts(data_dir):
                 "low",
                 "Kurogaki recording-proxy body blob store present",
                 f"found {blobs}/",
-                "traffic/traffic.go",
+                "internal/containment/traffic/traffic.go",
                 "Spilled response bodies from the traffic recorder; corroborates the index/CA.",
             )
         )
@@ -426,7 +426,7 @@ def check_pg_schema(dsn):
             "PostgreSQL schema check skipped (no --pg-dsn / KUROGAKI_PG_DSN). "
             "To check by hand, run this read-only query against the suspected store:\n"
             f"    psql <DSN> -c \"{SCHEMA_QUERY}\"\n"
-            f"    (a count at or near {len(SCHEMA_TABLES)} of these tables together is the dual-graph tell; db/schema.sql)"
+            f"    (a count at or near {len(SCHEMA_TABLES)} of these tables together is the dual-graph tell; internal/core/db/schema.sql)"
         )
     if shutil.which("psql") is None:
         return findings, (
@@ -460,7 +460,7 @@ def check_pg_schema(dsn):
                 "high" if n >= 6 else "medium",
                 "Kurogaki dual-graph exploration schema present",
                 f"{n} of {len(SCHEMA_TABLES)} Kurogaki exploration-graph tables found in the public schema",
-                "db/schema.sql",
+                "internal/core/db/schema.sql",
                 "Inspect the database to confirm; a few table names overlap generic apps, the set does not.",
             )
         )

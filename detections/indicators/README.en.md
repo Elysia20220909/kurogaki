@@ -7,7 +7,7 @@ atomic indicators rather than the detection logic: drop [`kurogaki_indicators.cs
 into a threat-intelligence platform, a SIEM lookup table, or a host-triage checklist. Every value is a
 string verified in this repository's source — the same grounding the
 [detection rules](../README.md) and the defense guide
-([Japanese](../../docs/defense.md) · [English](../../docs/defense-en.md), section 2) rely on — and each
+([Japanese](../../docs/security/defense.md) · [English](../../docs/security/defense-en.md), section 2) rely on — and each
 row records where it comes from and which rule (if any) is built on it.
 
 ## Columns

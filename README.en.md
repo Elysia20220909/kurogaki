@@ -1,6 +1,6 @@
 <div align="center">
 
-# Kurogaki (黒垣)
+# Kurogaki — 黒柿（黒垣）
 
 **Defense-first security operations, closed-loop detection verification (AegisLoop), and 5-level active containment (ICE)**
 
@@ -10,9 +10,9 @@ English · [日本語](README.md)
 
 </div>
 
-**Kurogaki (黒垣)** is an independent, defense-first open-source security operations platform built on Go, Next.js, and PostgreSQL. It brings together incident investigation, closed-loop detection-rule validation (AegisLoop), 5-level active intrusion containment (Kurogaki ICE), and post-quantum cryptography (PQC) in a single self-hosted application.
+**Kurogaki — 黒柿（黒垣）** is an independent, defense-first open-source security operations platform built on Go, Next.js, and PostgreSQL. It brings together incident investigation, closed-loop detection-rule validation (AegisLoop), 5-level active intrusion containment (Kurogaki ICE), and post-quantum cryptography (PQC) in a single self-hosted application.
 
-- [User guide](docs/USER_GUIDE_JA.md) (Japanese): main procedures for assessment, defense validation, and incident investigation.
+- [User guide](docs/guides/USER_GUIDE_JA.md) (Japanese): main procedures for assessment, defense validation, and incident investigation.
 - [Attribution & Modification Notice (`NOTICE`)](NOTICE): upstream lineage (`Autumn-27/artex`, `jiwoochris/artex-ko`) and GNU AGPL-3.0 attribution.
 
 > **Before you use it:** the default build is defense-only: attack simulation is disabled (its API returns `404`, it does not appear in the UI, and it cannot be enabled by runtime environment variables or settings; [RFC 0003](docs/rfcs/0003-defense-only-build.md), Japanese). The attack simulation in the full build may be used **only against targets that you own or for which you have explicit written authorization.** Unauthorized use can be illegal. Read the [authorized use and legal notice](#authorized-use-and-legal-notice) and the [license and disclaimer](#license-and-disclaimer) first.
@@ -31,13 +31,13 @@ English · [日本語](README.md)
 | Log rule evaluation | Default | Separate labeled tuning and evaluation logs and compare baseline and candidate rules offline | TP/FP/TN/FN, precision, recall, false-positive rate, missing fields, and evaluation history |
 | Vulnerability assessment (attack simulation) | Full | The existing Kurogaki agents assess authorized targets | Vulnerabilities and reproduction evidence |
 
-**Japanese-edition note:** the Build column is the build in which the row runs. "Default" is `./scripts/local-start.sh` with no arguments (defense-only); "Full" is the build started with `KUROGAKI_OFFENSIVE=1`.
+**Japanese-edition note:** the Build column is the build in which the row runs. "Default" is `./scripts/dev/local-start.sh` with no arguments (defense-only); "Full" is the build started with `KUROGAKI_OFFENSIVE=1`.
 
 > **The default build is defense-only ([RFC 0003](docs/rfcs/0003-defense-only-build.md), Japanese).** Of the rows above, only incident investigation (Defensive cases that start without a vulnerability) and log rule evaluation run by default. The rows that execute attacks (defense validation, the real execution loop, the AWS Windows loop, and vulnerability assessment) run only in the [full build](#full-build-including-attack-simulation). The attack-simulation descriptions below assume the full build.
 
-One web app splits the work into **Overview → Defensive / Closed-loop / attack simulation (Offensive)**. In Closed-loop's default **Real execution loop** tab, the user starts the baseline attack and a new rerun and collects the evidence. The existing **Log rule evaluation** tab remains. The [procedures, APIs, and current limitations](docs/aegisloop.md) and the [source analysis](docs/aegisloop-source-analysis.md) (both in Japanese) show how the pieces connect.
+One web app splits the work into **Overview → Defensive / Closed-loop / attack simulation (Offensive)**. In Closed-loop's default **Real execution loop** tab, the user starts the baseline attack and a new rerun and collects the evidence. The existing **Log rule evaluation** tab remains. The [procedures, APIs, and current limitations](docs/security/aegisloop.md) and the [source analysis](docs/security/aegisloop-source-analysis.md) (both in Japanese) show how the pieces connect.
 
-**Actual emitted alerts and candidate-rule shadow matches are separate results.** Shadow evaluation computes the rule conditions over the real audit logs; it does not mean a SIEM alert fired or a policy was deployed. Native alert results are compared across the two executions, and baseline and candidate rules are also tested against the same audit events from the new execution. The real loop does not derive precision, false-positive rate, MTTD, or MTTR from just two attacks. Collection errors, incomplete scope, missing fields, and stale source/evidence snapshots remain explicit limitations. Automatic application of production SIEM rules or blocking policies is not provided. The optional [AWS Windows connection](docs/aws-windows-loop.md) separately provides a path that actually applies dedicated rules in its fixed practice Splunk, and it keeps the permissions of general search connections unchanged.
+**Actual emitted alerts and candidate-rule shadow matches are separate results.** Shadow evaluation computes the rule conditions over the real audit logs; it does not mean a SIEM alert fired or a policy was deployed. Native alert results are compared across the two executions, and baseline and candidate rules are also tested against the same audit events from the new execution. The real loop does not derive precision, false-positive rate, MTTD, or MTTR from just two attacks. Collection errors, incomplete scope, missing fields, and stale source/evidence snapshots remain explicit limitations. Automatic application of production SIEM rules or blocking policies is not provided. The optional [AWS Windows connection](docs/lab/aws-windows-loop.md) separately provides a path that actually applies dedicated rules in its fixed practice Splunk, and it keeps the permissions of general search connections unchanged.
 
 The candidate's native-alert attribution is shown separately and requires an alert collected directly from Splunk with an explicit rule ID plus a rule SHA-256 matching the saved candidate. Uploaded rule references alone are not independent attribution, and `not_attributed` does not mean a confirmed miss or deployment failure. The 60-second post-run wait is a minimum; scheduled alerts or ingestion may arrive later. Recollect the same execution, or export and upload fresh evidence for the same scope, when needed.
 
@@ -129,29 +129,29 @@ You need Docker Desktop or Docker Engine with Compose v2. The current source is 
 ```sh
 git clone https://github.com/Elysia20220909/kurogaki.git kurogaki
 cd kurogaki
-./scripts/local-start.sh
+./scripts/dev/local-start.sh
 ```
 
-1. On the [local first-run setup page](http://localhost:8787/setup/), create **your own administrator password**. No shared login or default password is provided. The page asks for the setup token: when you started with `./scripts/local-start.sh` it is `KUROGAKI_SETUP_TOKEN` in `.env.local`; otherwise it is the value printed in the server log.
+1. On the [local first-run setup page](http://localhost:8787/setup/), create **your own administrator password**. No shared login or default password is provided. The page asks for the setup token: when you started with `./scripts/dev/local-start.sh` it is `KUROGAKI_SETUP_TOKEN` in `.env.local`; otherwise it is the value printed in the server log.
 2. To use vulnerability assessment or the AI investigation, configure your own connection under **System → LLM settings**. The repository contains no provider API keys.
 3. Register targets that you own or are authorized to assess. The standard deployment starts only **Kurogaki and PostgreSQL**; it does not install a practice target app or Splunk.
 
-The script generates the database password and the login signing key locally. The app opens at [http://localhost:8787](http://localhost:8787), and by default the app and recording-proxy ports are published on `127.0.0.1` only. Changing ports that are already in use, and the operating commands, are covered in the [local run guide](docs/local-development.md) (Japanese).
+The script generates the database password and the login signing key locally. The app opens at [http://localhost:8787](http://localhost:8787), and by default the app and recording-proxy ports are published on `127.0.0.1` only. Changing ports that are already in use, and the operating commands, are covered in the [local run guide](docs/guides/local-development.md) (Japanese).
 
-**The standard entry point for this extension is `./scripts/local-start.sh`.** The legacy `docker-compose.yml` and `install.sh` at the repository root preserve the upstream installation path; they are not the standard commands for running the current extension.
+**The standard entry point for this extension is `./scripts/dev/local-start.sh`.** The legacy `docker-compose.yml` and `install.sh` at the repository root preserve the upstream installation path; they are not the standard commands for running the current extension.
 
-The configuration that uses the upstream image, the manual build from source, the one-click update, and deployment behind a reverse proxy are described in [Deployment and other installation methods](docs/deployment-en.md).
+The configuration that uses the upstream image, the manual build from source, the one-click update, and deployment behind a reverse proxy are described in [Deployment and other installation methods](docs/guides/deployment-en.md).
 
 ## Full build (including attack simulation)
 
 > **Japanese-edition note:** this section is an addition that summarizes how the defense-only default build differs from the full build.
 
-`./scripts/local-start.sh` with no arguments, and the distributed artifacts, are defense-only. The attack-simulation APIs return `404` and do not appear in the UI. No runtime environment variable or setting enables them.
+`./scripts/dev/local-start.sh` with no arguments, and the distributed artifacts, are defense-only. The attack-simulation APIs return `404` and do not appear in the UI. No runtime environment variable or setting enables them.
 
 To use attack simulation against targets you own or are authorized to assess, build and start the full image:
 
 ```sh
-KUROGAKI_OFFENSIVE=1 ./scripts/local-start.sh
+KUROGAKI_OFFENSIVE=1 ./scripts/dev/local-start.sh
 ```
 
 In this configuration, agent commands (Bash, interactive shells, stdio MCP servers, and script-type custom tools) run in a separate container (`runner`). The only way out of `runner` is the recording proxy. Traffic outside the allow rules cannot leave, even from tools that ignore proxy settings (such as `nmap`) ([RFC 0004](docs/rfcs/0004-command-runner.md), Japanese). Compared with before, the following changes:
@@ -163,7 +163,7 @@ In this configuration, agent commands (Bash, interactive shells, stdio MCP serve
 - The agents' file tools (Read, Write, and so on) can read and write only the work folders of tasks and chats. `skills` is read-only.
 - Register MCP servers that connect to external services as http or sse, not stdio.
 
-In the full build, a task that attempts a forbidden operation is quarantined, and a task that keeps hitting refused operations has its traffic cooled down and is then quarantined ([RFC 0005](docs/rfcs/0005-task-quarantine.md), Japanese). The counts and durations for entering cool-down and quarantine can be changed with the server environment variables `KUROGAKI_CONTAINMENT_WINDOW_MIN`, `KUROGAKI_CONTAINMENT_DENIALS`, `KUROGAKI_CONTAINMENT_COOLDOWN_MIN`, `KUROGAKI_CONTAINMENT_REPEAT_WINDOW_MIN`, `KUROGAKI_CONTAINMENT_REPEATS`, and `KUROGAKI_CONTAINMENT_DURING`. The defaults and allowed ranges are in RFC 0005's "5b の設定と運用" (5b settings and operation) section. The server refuses to start with a value outside the range, and the mechanism cannot be disabled with 0 or similar. The compose files used by `KUROGAKI_OFFENSIVE=1 ./scripts/local-start.sh` (`docker-compose.local.yml`, `docker-compose.runner.yml`) do not pass these variables to the containers, so this configuration runs with the defaults. The LLM-judgment trial (RFC 0005's 5c) has no environment-variable settings.
+In the full build, a task that attempts a forbidden operation is quarantined, and a task that keeps hitting refused operations has its traffic cooled down and is then quarantined ([RFC 0005](docs/rfcs/0005-task-quarantine.md), Japanese). The counts and durations for entering cool-down and quarantine can be changed with the server environment variables `KUROGAKI_CONTAINMENT_WINDOW_MIN`, `KUROGAKI_CONTAINMENT_DENIALS`, `KUROGAKI_CONTAINMENT_COOLDOWN_MIN`, `KUROGAKI_CONTAINMENT_REPEAT_WINDOW_MIN`, `KUROGAKI_CONTAINMENT_REPEATS`, and `KUROGAKI_CONTAINMENT_DURING`. The defaults and allowed ranges are in RFC 0005's "5b の設定と運用" (5b settings and operation) section. The server refuses to start with a value outside the range, and the mechanism cannot be disabled with 0 or similar. The compose files used by `KUROGAKI_OFFENSIVE=1 ./scripts/dev/local-start.sh` (`deploy/compose/local.yml`, `deploy/compose/runner.yml`) do not pass these variables to the containers, so this configuration runs with the defaults. The LLM-judgment trial (RFC 0005's 5c) has no environment-variable settings.
 
 A binary built from source with `-tags embedui,offensive` and run without this configuration does not execute agent commands (and does not start on anything other than Linux). To run commands in the same place as the server for development or testing, add `hostexec` to the build. In that case the egress is not restricted.
 
@@ -172,12 +172,12 @@ cd web && NEXT_PUBLIC_OFFENSIVE=1 npm run build:static && cd ..
 go build -tags embedui,offensive,hostexec -o kurogaki ./cmd/kurogaki
 ```
 
-To embed the frontend from `web/out` into the backend, follow `build.sh` and the [local run guide](docs/local-development.md) (Japanese).
+To embed the frontend from `web/out` into the backend, follow `scripts/release/build.sh` and the [local run guide](docs/guides/local-development.md) (Japanese).
 
 > **Japanese-edition note:** the full build accepts the following additions. Both are optional and are not used unless you ask for them ([RFC 0004](docs/rfcs/0004-command-runner.md), Japanese).
 
 - **Choose the runner's container runtime:** set `KUROGAKI_RUNNER_RUNTIME` (for example `runsc`) together with `KUROGAKI_OFFENSIVE=1`, and the runner container starts under that runtime. If the runtime is not registered with Docker, or the runtime after start-up differs from the one you named, the runner is not left running. Set it as a shell environment variable (a value written in `.env.local` is not read). Operation under `runsc` and Kata has not been verified yet.
-- **Give each task its own runner container:** start with `KUROGAKI_OFFENSIVE=1 KUROGAKI_TASK_CONTAINERS=1 ./scripts/local-start.sh`, and a dedicated `launcher` creates a runner container per task. Only the `launcher` container holds the Docker socket; the server does not get it. The Docker socket carries the same power as the host administrator, so use this only where the separation between tasks is needed.
+- **Give each task its own runner container:** start with `KUROGAKI_OFFENSIVE=1 KUROGAKI_TASK_CONTAINERS=1 ./scripts/dev/local-start.sh`, and a dedicated `launcher` creates a runner container per task. Only the `launcher` container holds the Docker socket; the server does not get it. The Docker socket carries the same power as the host administrator, so use this only where the separation between tasks is needed.
 
 ## Safety mechanisms
 
@@ -199,7 +199,7 @@ The design decisions, the alternatives that were not taken, and the remaining li
 | [0010](docs/rfcs/0010-supply-chain.md) | Supply-chain readiness (SBOM, provenance, signed tags, update policy) |
 | [0011](docs/rfcs/0011-game-mode.md) | KUROGAKI // CONTAINMENT OPS — built-in isolated tactical defense simulation game mode |
 
-Related documents: [transport encryption](docs/transport-encryption.md) (Japanese) · [egress firewall (nftables)](docs/egress-firewall.md) (Japanese) · [white-hat policy](docs/whitehat-policy.md) (Japanese) · [security policy](SECURITY.en.md)
+Related documents: [transport encryption](docs/security/transport-encryption.md) (Japanese) · [egress firewall (nftables)](docs/security/egress-firewall.md) (Japanese) · [white-hat policy](docs/security/whitehat-policy.md) (Japanese) · [security policy](docs/project/SECURITY.en.md)
 
 ## Configuration
 
@@ -223,11 +223,11 @@ Related documents: [transport encryption](docs/transport-encryption.md) (Japanes
 
 **UI language:** `KUROGAKI_LOCALE` (default `ja`; the retired `zh` and `ko` also give Japanese). The frontend reads it at build time and the backend at startup. (**Japanese-edition note**)
 
-The settings for running behind a reverse proxy (`KUROGAKI_ALLOWED_HOSTS`, `KUROGAKI_TRUSTED_PROXIES`, SSE buffering) are in [Deployment and other installation methods](docs/deployment-en.md#reverse-proxy-deployment-https--expose-only-443).
+The settings for running behind a reverse proxy (`KUROGAKI_ALLOWED_HOSTS`, `KUROGAKI_TRUSTED_PROXIES`, SSE buffering) are in [Deployment and other installation methods](docs/guides/deployment-en.md#reverse-proxy-deployment-https--expose-only-443).
 
 ### Model selection and output language
 
-Localization of the output is **steered by a prompt directive (`langDirective()` in `agent/prompt.go`), not enforced by a hard-coded cap.** So how consistently the output stays in the instructed language depends on the model's capability, the role, and the context. If you need a different output language, adapt that directive.
+Localization of the output is **steered by a prompt directive (`langDirective()` in `internal/ai/agent/prompt.go`), not enforced by a hard-coded cap.** So how consistently the output stays in the instructed language depends on the model's capability, the role, and the context. If you need a different output language, adapt that directive.
 
 - **Use a capable frontier model.** In a short validation run that applied only the production directive against a local isolated sandbox, the default model `claude-opus-4-8` kept user-facing output in the instructed language (Korean, in the Korean edition) across all four roles — planner, worker, reporter, and an authorized-sandbox planning request — with no refusals. `gpt-4o` also stayed in the instructed language on the same scenarios. A cheaper, smaller model (for example `gpt-4o-mini`), by contrast, let the report fall back to the original language (Chinese). Output-language quality tracks model capability directly, so use a capable model wherever a human reads the report.
 - **Some role- and context-dependent drift remains.** Divergence shows up in role and output format more than in language itself. In particular, short outputs such as the worker's final one-sentence summary can expose the model's English chain-of-thought verbatim, and the structured fields of `report_finding` can lean toward English, pulled along by the target app and its technical terms. In an earlier run, `gpt-4o`'s planner situation summary also reverted to Chinese on some turns. Stating the output language explicitly in the task instruction raises the fidelity.
@@ -241,7 +241,7 @@ Localization of the output is **steered by a prompt directive (`langDirective()`
 
 > **Japanese-edition note:** this section is an addition that explains how the language is chosen.
 
-`./scripts/local-start.sh` with no arguments starts with the **Japanese UI**. The UI language is fixed **at build time**.
+`./scripts/dev/local-start.sh` with no arguments starts with the **Japanese UI**. The UI language is fixed **at build time**.
 
 | Value | Language |
 | --- | --- |
@@ -250,7 +250,7 @@ Localization of the output is **steered by a prompt directive (`langDirective()`
 
 ```sh
 # Docker (the standard path)
-./scripts/local-start.sh                 # Japanese by default
+./scripts/dev/local-start.sh             # Japanese by default
 
 # Development: frontend
 cd web && npm run dev
@@ -264,7 +264,7 @@ cd web && npm run dev
 
 This repository aims to help the **defending side** understand how autonomous AI attacks work and build the capability to detect and block them. It takes the Kurogaki behavior described in [System architecture](#system-architecture) below and turns it around into a **defender's view**, laying out what to observe and where to tighten.
 
-- **[Defense & Detection Guide (docs/defense-en.md)](docs/defense-en.md)** (also in [Japanese](docs/defense.md))
+- **[Defense & Detection Guide (docs/security/defense-en.md)](docs/security/defense-en.md)** (also in [Japanese](docs/security/defense.md))
   - How autonomous AI attacks differ from traditional scanners, why they are hard to detect, and how to detect them anyway
   - The fingerprints a defender can observe (IoCs and behavioral signatures) — separated into the target view and the forensic view
   - The entry points attackers target and the corresponding hardening (auxiliary authentication and identity verification, API authorization, credential stuffing, session and secret management)
@@ -276,25 +276,25 @@ This repository aims to help the **defending side** understand how autonomous AI
   - **[Host triage script (detections/triage/)](detections/triage/)**: a read-only script, [`kurogaki_host_triage.py`](detections/triage/kurogaki_host_triage.py), for the responder standing at a single suspected host's shell with no SIEM or network sensor. It checks the same fingerprints the rules above do, plus — on the box itself — the three host/DB indicators the indicator CSV deliberately carries without a Sigma rule because they are not log- or network-observable (the server listen port, the recording-proxy endpoint, the PostgreSQL exploration schema). It runs on the standard library alone with nothing to install, and every finding is a triage lead carrying the same caveat as its indicator row, never an attribution on its own.
   - The rules, the layer, the indicators above, and the host-triage script's self-test are all re-run and verified by the repository tests ([detections/tests/](detections/tests/)): a detection rule you cannot run is only a claim.
 
-> This material is continually expanded. Suggest additional detection rules or hardening items as issues, and when you send a rule directly, please follow the contract in [the "Contributing detection rules and detection tests" section of the contributing guide](CONTRIBUTING.en.md#contributing-detection-rules-and-detection-tests) (ground every indicator in observable fact, state the limits, pass static validation, and include a reproducible test).
+> This material is continually expanded. Suggest additional detection rules or hardening items as issues, and when you send a rule directly, please follow the contract in [the "Contributing detection rules and detection tests" section of the contributing guide](docs/project/CONTRIBUTING.en.md#contributing-detection-rules-and-detection-tests) (ground every indicator in observable fact, state the limits, pass static validation, and include a reproducible test).
 
 ## Usage guides and exercise evidence
 
 The following documents are in Japanese.
 
 - [Documentation index](docs/README.md): the documents under `docs/`, listed by purpose.
-- [AegisLoop usage guide](docs/aegisloop.md): real attacks, log collection, candidate improvements, new reruns, the APIs, and the existing offline evaluation.
+- [AegisLoop usage guide](docs/security/aegisloop.md): real attacks, log collection, candidate improvements, new reruns, the APIs, and the existing offline evaluation.
 - [AegisLoop UI verification](docs/evidence/aegisloop-mvp.md): saving independent cases, evaluating synthetic rules, and the implementation limits.
-- [Source analysis and development scope](docs/aegisloop-source-analysis.md): call relationships, reuse and extension points, and follow-up requirements.
-- [Defense validation](docs/purple-validation.md): retests, file/Splunk evidence, and what the judgments mean and where they stop.
-- [Agent-driven incident investigation](docs/cert-investigation.md): **1. prepare the log evidence → 2. AI investigation**, follow-up searches, budget, citations, stopping, and history.
-- [Local runs and exercises](docs/local-development.md): first-run setup, log collection and export, and tests.
-- [Optional WAF/Splunk exercise environment](docs/purple-lab.md): comparing detection, blocking, and misses against a separate Juice Shop target.
-- [Egress firewall (nftables)](docs/egress-firewall.md): an optional setup that restricts traffic leaving the containers to destinations allowed on the host side.
-- [System architecture](docs/architecture-en.md) (English): the overall layers, the dual graph, the engine and the intent lifecycle, and the information exchange between agents.
-- [Deployment and other installation methods](docs/deployment-en.md) (English): the configuration that uses the upstream image, the manual build from source, the one-click update, and deployment behind a reverse proxy.
-- [Optional Attack Range installation](docs/attack-range.md): installs the official management API and web UI into local Docker; distinct from building Windows/Linux cloud exercise servers.
-- [AWS Windows loop connection](docs/aws-windows-loop.md): an optional bridge that connects an existing exercise environment to this web app. It covers the scheduled-task chain, the contrast with normal business activity, the variant re-check, and the three earlier Atomic scenarios. It is separate from the official management UI on port 4321.
+- [Source analysis and development scope](docs/security/aegisloop-source-analysis.md): call relationships, reuse and extension points, and follow-up requirements.
+- [Defense validation](docs/lab/purple-validation.md): retests, file/Splunk evidence, and what the judgments mean and where they stop.
+- [Agent-driven incident investigation](docs/security/cert-investigation.md): **1. prepare the log evidence → 2. AI investigation**, follow-up searches, budget, citations, stopping, and history.
+- [Local runs and exercises](docs/guides/local-development.md): first-run setup, log collection and export, and tests.
+- [Optional WAF/Splunk exercise environment](docs/lab/purple-lab.md): comparing detection, blocking, and misses against a separate Juice Shop target.
+- [Egress firewall (nftables)](docs/security/egress-firewall.md): an optional setup that restricts traffic leaving the containers to destinations allowed on the host side.
+- [System architecture](docs/guides/architecture-en.md) (English): the overall layers, the dual graph, the engine and the intent lifecycle, and the information exchange between agents.
+- [Deployment and other installation methods](docs/guides/deployment-en.md) (English): the configuration that uses the upstream image, the manual build from source, the one-click update, and deployment behind a reverse proxy.
+- [Optional Attack Range installation](docs/lab/attack-range.md): installs the official management API and web UI into local Docker; distinct from building Windows/Linux cloud exercise servers.
+- [AWS Windows loop connection](docs/lab/aws-windows-loop.md): an optional bridge that connects an existing exercise environment to this web app. It covers the scheduled-task chain, the contrast with normal business activity, the variant re-check, and the three earlier Atomic scenarios. It is separate from the official management UI on port 4321.
 - [Evidence from real local screens](docs/evidence/README.md): screens for vulnerabilities, defense validation, investigation preparation, and investigation progress, and the scope that was checked.
 
 The latest integrated UI and the AWS before/after comparison are shown in [The web UI in operation](#the-web-ui-in-operation) above. Below are earlier defense-validation and incident-investigation screens left from the course of extending the features. The full captures and the limits of the judgments are collected in the [evidence guide](docs/evidence/README.md).
@@ -322,48 +322,50 @@ The Juice Shop in the published evidence is a **separately launched practice tar
 
 Kurogaki is an **autonomous penetration system driven by LLM multi-agents.** It uses a single Go backend (with the Next.js frontend embedded) over PostgreSQL, and the agent capabilities are provided by the [`norma`](https://github.com/Autumn-27/norma) SDK. At its core is a **dual-graph structure** and the two autonomy mechanisms around it: process-level information exchange between workers, and the planner's multi-round shared todolist.
 
-The overall layers, the dual graph, the engine and the intent lifecycle, the information exchange between workers, and the planner's shared todolist are described, with diagrams, in [System architecture (docs/architecture-en.md)](docs/architecture-en.md).
+The overall layers, the dual graph, the engine and the intent lifecycle, the information exchange between workers, and the planner's shared todolist are described, with diagrams, in [System architecture (docs/guides/architecture-en.md)](docs/guides/architecture-en.md).
 
 ## Running and testing
 
 ```sh
 # Build and run the current source
-./scripts/local-start.sh
+./scripts/dev/local-start.sh
 
 # Extension integration tests against a separate temporary PostgreSQL and mock model/Splunk services
-./scripts/local-test.sh
+./scripts/dev/local-test.sh
 
 # Stop only the real app; local data is kept
-docker compose --env-file .env.local -f docker-compose.local.yml stop
+docker compose --env-file .env.local -f deploy/compose/local.yml stop
 ```
 
-The integration tests use a temporary database in the `kurogaki-purple-test` project and clean up the test containers when they finish. They run without a real LLM key or a production Splunk account. `local-start.sh` performs the static UI build and the Go build. The [deployment and fresh-checkout verification procedure](docs/release.md) (Japanese) collects the criteria for excluding confidential and production data and the commands to reproduce the check.
+The integration tests use a temporary database in the `kurogaki-purple-test` project and clean up the test containers when they finish. They run without a real LLM key or a production Splunk account. `scripts/dev/local-start.sh` performs the static UI build and the Go build. The [deployment and fresh-checkout verification procedure](docs/guides/release.md) (Japanese) collects the criteria for excluding confidential and production data and the commands to reproduce the check.
 
 ## Development
 
 Local development and testing:
 
 ```bash
-./dev.sh    # backend (:8787) + traffic proxy (:8788) + frontend next dev (:5173) → http://localhost:5173
+./scripts/dev/dev.sh    # backend (:8787) + traffic proxy (:8788) + frontend next dev (:5173) → http://localhost:5173
 ```
 
 - Backend: `go run ./cmd/kurogaki` (without `-tags embedui` the frontend is not embedded)
 - Frontend: `cd web && npm run dev` (proxies `/api` to the backend, with hot reload)
-- Tests: `go test $(./scripts/go-packages.sh)` (lists the same packages as `./...` without walking `web/node_modules`)
+- Tests: `go test $(./scripts/ci/go-packages.sh)` (lists the same packages as `./...` without walking `web/node_modules`)
 - Mock preview (no backend): `cd web && NEXT_PUBLIC_MOCK=1 npm run dev` (the mock demo data is in Japanese and covers only the attack-simulation side; investigations, log connections, and the improvement cycle are shown empty)
 
-See the [changelog (CHANGELOG.en.md)](CHANGELOG.en.md) for release history and the [local run guide (docs/local-development.md)](docs/local-development.md) (Japanese) for test and build details.
+The repository is organized by role and category (see [Documentation index](docs/README.md#リポジトリ構成役割種類別)): `cmd/kurogaki/` (entrypoint), `internal/{core,defense,containment,ai,security}/` (Go packages), `web/` (Next.js UI), `deploy/{compose,docker,nftables,seccomp}/` (deployment & runtime definitions), `scripts/{ci,dev,release,lab,ops,tests}/` (scripts), `docs/{guides,security,lab,project,rfcs,examples,evidence}/` (documentation), and `detections/` (detection rules & verification suites).
+
+See the [changelog (docs/project/CHANGELOG.en.md)](docs/project/CHANGELOG.en.md) for release history and the [local run guide (docs/guides/local-development.md)](docs/guides/local-development.md) (Japanese) for test and build details.
 
 ## Origin and Attribution
 
-**Kurogaki (黒垣)** is an independent defense-first continuation evolved from GNU AGPL-3.0 upstream projects, adding a defense-only default build (RFC 0003), closed-loop detection verification (AegisLoop), isolated command/browser/per-task runners (RFC 0004), staged task quarantine (RFC 0005), encryption at rest and Argon2id auth (RFC 0006–0007), post-quantum cryptography (RFC 0008), 5-level active intrusion containment (Kurogaki ICE, RFC 0009), supply-chain hardening (RFC 0010), and an isolated tactical defense simulation mode (RFC 0011).
+**Kurogaki — 黒柿（黒垣）** is an independent defense-first continuation evolved from GNU AGPL-3.0 upstream projects, adding a defense-only default build (RFC 0003), closed-loop detection verification (AegisLoop), isolated command/browser/per-task runners (RFC 0004), staged task quarantine (RFC 0005), encryption at rest and Argon2id auth (RFC 0006–0007), post-quantum cryptography (RFC 0008), 5-level active intrusion containment (Kurogaki ICE, RFC 0009), supply-chain hardening (RFC 0010), and an isolated tactical defense simulation mode (RFC 0011).
 
 - **Attribution & Modification Notice (GNU AGPL-3.0 §5(a)):** see [`NOTICE`](NOTICE) and [`LICENSE`](LICENSE) at the repository root.
 - **Upstream lineage:**
   - `Autumn-27/artex` (original upstream project, GNU AGPL-3.0; no longer publicly accessible on GitHub as of 2026-12)
   - [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko) (initial defense/detection guide and localization foundation, GNU AGPL-3.0; redirects to `artex-global`)
 - **Agent SDK & adapted tooling:**
-  - [Autumn-27/norma](https://github.com/Autumn-27/norma) (Copyright 2026 Autumn-27, Apache License 2.0; external Go module dependency and basis for adapted `webfetch/` and `filetools/`)
+  - [Autumn-27/norma](https://github.com/Autumn-27/norma) (Copyright 2026 Autumn-27, Apache License 2.0; external Go module dependency and basis for adapted `internal/ai/webfetch/` and `internal/ai/filetools/`)
 - **Localization & reasoning boundary:** To preserve agent decision-making quality, internal reasoning prompts remain in their original benchmarked language while user-facing outputs (findings, summaries, reports, chat replies), UI, and backend messages are localized in Japanese. Commands, payloads, code, URLs, and raw logs are preserved verbatim for analysis.
 
 ## Authorized use and legal notice
@@ -376,11 +378,11 @@ See the [changelog (CHANGELOG.en.md)](CHANGELOG.en.md) for release history and t
 >
 > - **Unauthorized use can be illegal.** Do not run any scanning, probing, or exploitation against systems you do not own or for which you lack explicit written authorization. In Japan, rendering a computer available for restricted use by entering someone else's identification code, or by entering information or a command that evades an access-control function, can violate the **Act on Prohibition of Unauthorized Computer Access** (不正アクセス行為の禁止等に関する法律). Damaging a computer used in someone's business, or causing it to operate contrary to its intended purpose and thereby obstructing that business, can violate the **Penal Code**, Article 234-2 (電子計算機損壊等業務妨害). Handle personal information within the scope where the **Act on the Protection of Personal Information** (個人情報の保護に関する法律) applies.
 > - **Do not target live services or other parties' assets.** Verify only in learning, research, and locally isolated environments you own (deliberately vulnerable targets such as OWASP Juice Shop or DVWA).
-> - **Read it from a defender's point of view.** This repository also compiles defensive and detection material, such as detection signatures and hardening checklists, for autonomous AI attacks. → **[Defense & Detection Guide](docs/defense-en.md)** (also in [Japanese](docs/defense.md))
+> - **Read it from a defender's point of view.** This repository also compiles defensive and detection material, such as detection signatures and hardening checklists, for autonomous AI attacks. → **[Defense & Detection Guide](docs/security/defense-en.md)** (also in [Japanese](docs/security/defense.md))
 >
 > If you do not agree to this warning and to the [license and disclaimer](#license-and-disclaimer) below, do not download or use this repository.
 
-> 📘 The project's purpose, what counts as "white hat," permitted and prohibited uses, and responsible disclosure are set out in the [white-hat policy](docs/whitehat-policy.md) (Japanese). Read it before performing any active operation.
+> 📘 The project's purpose, what counts as "white hat," permitted and prohibited uses, and responsible disclosure are set out in the [white-hat policy](docs/security/whitehat-policy.md) (Japanese). Read it before performing any active operation.
 
 Kurogaki may be used **only against targets you own or for which you have explicit written authorization.** Any scanning, probing, or exploitation beyond the authorized scope can be illegal. Below is a summary of the Japanese laws that correspond to the conduct this sentence describes. Do not read it as saying that every scan is immediately a crime. Check the laws of the place where the target is located separately as well.
 
@@ -406,9 +408,9 @@ Full license terms, usage restrictions, and the disclaimer are in the [License a
 
 ### Open-source license
 
-This project is distributed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. The full terms are in the [LICENSE](LICENSE) file at the repository root. Only the English original has legal effect. An unofficial Japanese reference translation is in [LICENSE.ja.md](LICENSE.ja.md).
+This project is distributed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. The full terms are in the [LICENSE](LICENSE) file at the repository root. Only the English original has legal effect. An unofficial Japanese reference translation is in [docs/project/LICENSE.ja.md](docs/project/LICENSE.ja.md).
 
-The code in `webfetch/` is copied, with changes, from part of [norma](https://github.com/Autumn-27/norma) (Copyright 2026 Autumn-27, Apache License 2.0). The full Apache License 2.0 text is in [webfetch/LICENSE-APACHE-2.0](webfetch/LICENSE-APACHE-2.0).
+The code in `internal/ai/webfetch/` is copied, with changes, from part of [norma](https://github.com/Autumn-27/norma) (Copyright 2026 Autumn-27, Apache License 2.0). The full Apache License 2.0 text is in [internal/ai/webfetch/LICENSE-APACHE-2.0](internal/ai/webfetch/LICENSE-APACHE-2.0).
 
 Anyone is free to use, modify, and distribute it, but **derivative works must also be released under AGPL-3.0.** In particular, if you modify this project and **provide it to users over a network (e.g., as an online service), you must make the corresponding complete source code available to those users.** Kurogaki likewise keeps AGPL-3.0 and records upstream attribution in [`NOTICE`](NOTICE).
 
@@ -431,7 +433,7 @@ This project is provided "AS IS" without any warranty, express or implied. The o
 
 > **Japanese-edition note:** this section is an addition that collects links to the edition's community documents.
 
-- [Code of Conduct](CODE_OF_CONDUCT.en.md)
-- [Contributing guide](CONTRIBUTING.en.md)
-- [Security policy](SECURITY.en.md)
-- [AGPL-3.0 license (unofficial Japanese reference translation)](LICENSE.ja.md): only the English original, [LICENSE](LICENSE), has legal effect.
+- [Code of Conduct](docs/project/CODE_OF_CONDUCT.en.md)
+- [Contributing guide](docs/project/CONTRIBUTING.en.md)
+- [Security policy](docs/project/SECURITY.en.md)
+- [AGPL-3.0 license (unofficial Japanese reference translation)](docs/project/LICENSE.ja.md): only the English original, [LICENSE](LICENSE), has legal effect.

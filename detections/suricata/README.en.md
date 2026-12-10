@@ -5,8 +5,8 @@
 The network-layer companion to the [Sigma rules](../sigma/). These [Suricata](https://suricata.io)
 signatures cover the two Kurogaki artifacts that are observable on the wire, and every indicator is grounded in a
 string or behaviour verified in this repository's source, not inferred. The host, log, and SIEM layers live
-under [`../sigma/`](../sigma/); the defense guide ([Japanese](../../docs/defense.md) ·
-[English](../../docs/defense-en.md)) explains the full picture.
+under [`../sigma/`](../sigma/); the defense guide ([Japanese](../../docs/security/defense.md) ·
+[English](../../docs/security/defense-en.md)) explains the full picture.
 
 ## Rules — [`kurogaki.rules`](kurogaki.rules)
 
@@ -88,5 +88,5 @@ suricata -r enrich.pcap -S kurogaki.rules -l out && \
 
 Detection contributions are welcome. New rules should keep every indicator grounded in an observable fact,
 state limitations in a comment, pass `suricata -T` cleanly, and avoid any content that reads as attack
-guidance. See [`../../CONTRIBUTING.en.md`](../../CONTRIBUTING.en.md) and the Sigma layer in
+guidance. See [`../../CONTRIBUTING.en.md`](../../docs/project/CONTRIBUTING.en.md) and the Sigma layer in
 [`../sigma/`](../sigma/) / [`../README.md`](../README.md).

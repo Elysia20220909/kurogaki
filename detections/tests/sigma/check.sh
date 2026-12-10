@@ -56,7 +56,7 @@ echo "== 3/4  each atomic indicator survives into the compiled query =="
 # Grep the indicator VALUES, not backend field names or quoting, so the test is
 # robust across splunk-backend releases. These strings come straight from the
 # rule bodies, which are grounded in this repository's source. The last one is
-# the recording-proxy CA filename, grounded in traffic/traffic.go.
+# the recording-proxy CA filename, grounded in internal/containment/traffic/traffic.go.
 for ind in 'kurogaki-enrich/1.0' 'kurogaki-selfupdate' '【KUROGAKI 平台管控·非目标防御】' 'mitmproxy-ca-cert.pem'; do
   if printf '%s' "$tree_out" | grep -qF "$ind"; then
     pass "indicator present: $ind"

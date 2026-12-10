@@ -7,7 +7,7 @@
 [Sigma ルール](../sigma/) のネットワーク層の対です。この [Suricata](https://suricata.io) シグネチャは
 ネットワーク上で観測される二種類の Kurogaki の成果物を扱い、すべての指標は推定ではなく、このリポジトリの
 ソースで確認した文字列または行動に根拠を置きます。ホスト・ログ・SIEM の層は [`../sigma/`](../sigma/) に
-あり、全体像は防御ガイド（[defense.md](../../docs/defense.md)（日本語）・[defense-en.md](../../docs/defense-en.md)（英語））が
+あり、全体像は防御ガイド（[defense.md](../../docs/security/defense.md)（日本語）・[defense-en.md](../../docs/security/defense-en.md)（英語））が
 説明します。
 
 ## ルール: [`kurogaki.rules`](kurogaki.rules)

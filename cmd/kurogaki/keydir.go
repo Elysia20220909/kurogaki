@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/locale"
+	"github.com/Elysia20220909/kurogaki/internal/core/locale"
 )
 
 // keyDirEnv は、jwt.key を置くフォルダーを決める環境変数である（RFC 0006）。

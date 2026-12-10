@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/ice"
+	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
 )
 
 func TestICECLILockdownStatusAndRecover(t *testing.T) {

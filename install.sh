@@ -59,7 +59,7 @@ require_pinned_kurogaki_image(){
   local image
   image="$(resolve_kurogaki_image)"
   if [ -z "$image" ]; then
-    die "上流の Docker イメージは既定では取得しません。日本語版は ./scripts/local-start.sh で起動してください。上流のイメージを使う場合は、KUROGAKI_IMAGE に名前とダイジェスト（name@sha256:…）を指定してください"
+    die "上流の Docker イメージは既定では取得しません。日本語版は ./scripts/dev/local-start.sh で起動してください。上流のイメージを使う場合は、KUROGAKI_IMAGE に名前とダイジェスト（name@sha256:…）を指定してください"
   fi
   if [[ ! "$image" =~ ^[^[:space:]@]+@sha256:[0123456789abcdef]{64}$ ]]; then
     die "KUROGAKI_IMAGE はダイジェスト付き（name@sha256:<64桁の16進数>）で指定してください（現在: ${image}）"
@@ -84,7 +84,7 @@ install_docker(){
   fi
   info "イメージを取得して起動します…"
   if ! docker compose pull || ! docker compose up -d; then
-    die "指定したイメージを取得できないか、起動に失敗しました。日本語版は ./scripts/local-start.sh で起動してください"
+    die "指定したイメージを取得できないか、起動に失敗しました。日本語版は ./scripts/dev/local-start.sh で起動してください"
   fi
   ok "起動が完了しました → http://localhost:8787"
   info "ログの確認: docker compose logs -f kurogaki"
@@ -137,7 +137,7 @@ JSON
   if command -v npm >/dev/null 2>&1; then
     info "フロントエンドの静的成果物をビルドします…"
     ( cd web && npm ci && npm run build:static )
-    rm -rf server/webui/dist && mkdir -p server/webui && cp -r web/out server/webui/dist
+    rm -rf internal/core/server/webui/dist && mkdir -p internal/core/server/webui && cp -r web/out internal/core/server/webui/dist
     info "フロントエンドを埋め込んだ単一バイナリをコンパイルします…"
     CGO_ENABLED=0 go build -tags embedui -trimpath -o kurogaki ./cmd/kurogaki
   else

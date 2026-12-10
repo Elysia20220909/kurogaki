@@ -8,8 +8,8 @@ description: |
     service suggests a Kurogaki binary is installed on that host. This is primarily an operator and
     forensic indicator on a (possibly compromised relay) host, not a target-side signal.
 references:
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense.md
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/defense-en.md
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense.md
+    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense-en.md
     - https://github.com/Elysia20220909/kurogaki
 author: kurogaki defense guide
 date: 2026-10-05

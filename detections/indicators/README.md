@@ -8,7 +8,7 @@ Kurogaki が自分で外へ出す固有の指紋を一ファイルに集めた�
 原子指標そのものが欲しい防御者のためのものです。[`kurogaki_indicators.csv`](kurogaki_indicators.csv) を
 脅威インテリジェンスのプラットフォームや SIEM のルックアップテーブル、ホストのトリアージ用チェックリストへそのまま入れてください。
 すべての値は、このリポジトリのソースで確認した文字列です。[検知ルール](../README.md) と防御ガイド
-（[defense.md](../../docs/defense.md)（日本語）・[defense-en.md](../../docs/defense-en.md)（英語）。第2節）が根拠にする、まさに
+（[defense.md](../../docs/security/defense.md)（日本語）・[defense-en.md](../../docs/security/defense-en.md)（英語）。第2節）が根拠にする、まさに
 その文字列です。各行は、その値がどこから来るかと、（あれば）その上に立てたルールを記します。
 
 ## 列の構成

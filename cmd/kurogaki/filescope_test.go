@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/agent"
+	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
 )
 
 // RFC 0004 の 3c：ランナーを使う構成で、ファイルの道具に許す場所。ランナーに見せている

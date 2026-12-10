@@ -1,4 +1,4 @@
-"""ルートの docker-compose*.yml が参照する Dockerfile が、リポジトリにあるかを確かめる。
+"""docker-compose.yml と deploy/compose/*.yml が参照する Dockerfile が、リポジトリにあるかを確かめる。
 
 標準ライブラリだけを使い、docker もネットワークも使わない。YAML は、build の下の
 context と dockerfile だけを行単位で読む。
@@ -10,7 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# 実行のときに取得するフォルダー。リポジトリには含まれない（scripts/attack-range.sh が用意する）。
+# 実行のときに取得するフォルダー。リポジトリには含まれない（scripts/lab/attack-range.sh が用意する）。
 RUNTIME_CONTEXT = ".local-runtime/"
 
 # 参照先がリポジトリに無いと分かっていて、そのことをファイルの冒頭に書いているもの。
@@ -18,7 +18,7 @@ RUNTIME_CONTEXT = ".local-runtime/"
 # 派生元の上流（Autumn-27/artex）は 37bb386 で bench 一式を足し、1029c4a で版管理から外した。
 # 語句は、冒頭の日本語の注意書き（UPSTREAM_MARKER の行より前）だけから探す。
 KNOWN_MISSING = {
-    ("docker-compose.bench.yml", "Dockerfile.bench"): (
+    ("deploy/compose/bench.yml", "Dockerfile.bench"): (
         "このままでは使えません",
         "Dockerfile.bench",
         "bench/.env.example",
@@ -61,7 +61,10 @@ def build_references(path):
             key, sep, rest = child.strip().partition(":")
             if sep and key in ("context", "dockerfile"):
                 fields[key] = scalar(rest)
-        refs.append((fields.get("context", "."), fields.get("dockerfile", "Dockerfile")))
+        if fields:
+            # args などだけを上書きするオーバーレイ（例: deploy/compose/runner.yml）は
+            # 基底の compose の context / dockerfile を引き継ぐため、単独の参照先を持たない。
+            refs.append((fields.get("context", "."), fields.get("dockerfile", "Dockerfile")))
     return refs
 
 
@@ -83,23 +86,23 @@ def header_note(path):
 
 class ComposeDockerfileTests(unittest.TestCase):
     def compose_files(self):
-        files = sorted(ROOT.glob("docker-compose*.yml"))
+        files = ([ROOT / "docker-compose.yml"] if (ROOT / "docker-compose.yml").is_file() else []) + sorted((ROOT / "deploy" / "compose").glob("*.yml"))
         self.assertTrue(files, "docker-compose*.yml が見つかりません")
         return files
 
     def test_parser_reads_build_blocks(self):
-        refs = build_references(ROOT / "docker-compose.local.yml")
-        self.assertIn((".", "Dockerfile.local"), refs)
+        refs = build_references(ROOT / "deploy" / "compose" / "local.yml")
+        self.assertIn(("../..", "deploy/docker/Dockerfile.local"), refs)
 
     def test_referenced_dockerfiles_exist(self):
         for compose in self.compose_files():
             for context, dockerfile in build_references(compose):
                 with self.subTest(compose=compose.name, dockerfile=dockerfile):
-                    if Path(context).as_posix().startswith(RUNTIME_CONTEXT):
+                    if RUNTIME_CONTEXT in Path(context).as_posix():
                         continue
-                    if (compose.name, dockerfile) in KNOWN_MISSING:
+                    if (compose.relative_to(ROOT).as_posix(), dockerfile) in KNOWN_MISSING:
                         continue
-                    target = (ROOT / context / dockerfile).resolve()
+                    target = (compose.parent / context / dockerfile).resolve()
                     self.assertTrue(target.is_file(), f"{compose.name} の {dockerfile} がありません")
 
     def test_known_missing_dockerfiles_are_stated_in_the_file(self):
@@ -108,7 +111,7 @@ class ComposeDockerfileTests(unittest.TestCase):
                 compose = ROOT / name
                 refs = build_references(compose)
                 self.assertTrue(any(d == dockerfile for _, d in refs), f"{name} は {dockerfile} を参照していません")
-                if any((ROOT / c / d).is_file() for c, d in refs if d == dockerfile):
+                if any((compose.parent / c / d).is_file() for c, d in refs if d == dockerfile):
                     self.fail(f"{dockerfile} があります。KNOWN_MISSING と {name} の注意書きを見直してください")
                 note = header_note(compose)
                 self.assertIsNotNone(note, f"{name} の冒頭に「{UPSTREAM_MARKER}」の行がありません")

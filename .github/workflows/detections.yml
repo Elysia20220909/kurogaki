@@ -9,7 +9,7 @@ name: detections
 # 8 つのテストに加えて、ルールではない 3 つのゲートも同じマージゲートで動く。
 #   1. ハーネスの登録の同期チェック（run-all.sh・この CI・ディレクトリの一致）
 #   2. ホストの切り分けツール（detections/triage/kurogaki_host_triage.py）の自己テスト
-#   3. 防御ガイド（docs/defense.md・docs/defense-en.md）の文章中にある Sigma 相関テンプレートの整合チェック
+#   3. 防御ガイド（docs/security/defense.md・docs/security/defense-en.md）の文章中にある Sigma 相関テンプレートの整合チェック
 # どれも 8 つのテストとは別で、run-all.sh も同じものを実行する。
 #
 # テストは Docker だけあれば動く（ubuntu-latest のランナーには Docker が入っている）。ランナーが
@@ -20,44 +20,44 @@ name: detections
 #
 # detections/ の変更に加え、指標のテストが固定している上流のソースが変わったときにも動く
 # （enrich・selfupdate・guard・db の User-Agent・マーカー・破壊的コマンドのトークン、
-# cmd/kurogaki/main.go の既定の待ち受け・プロキシのポート、traffic/traffic.go の MITM CA 証明書の
-# ファイル名、db/schema.sql の探索グラフのスキーマの指紋）。ソースの変更が指標を変え、ルールや
+# cmd/kurogaki/main.go の既定の待ち受け・プロキシのポート、internal/containment/traffic/traffic.go の MITM CA 証明書の
+# ファイル名、internal/core/db/schema.sql の探索グラフのスキーマの指紋）。ソースの変更が指標を変え、ルールや
 # 指標の一覧が気づかないうちに古くなるのを、マージゲートで捕まえる。この一覧は
 # detections/tests/indicators/check.py が指標から求める集合と一致している必要がある。
 #
 # このワークフローは派生元の jiwoochris/artex-ko（コミット fdfb7a1）の detections.yml を土台に、
-# このフォークのファイル名（docs/defense.md）と日本語に合わせたものである。
+# このフォークのファイル名（docs/security/defense.md）と日本語に合わせたものである。
 on:
   push:
     branches:
       - main
     paths:
       - "detections/**"
-      - "enrich/enrich.go"
-      - "selfupdate/github.go"
-      - "selfupdate/stage.go"
-      - "guard/guard.go"
-      - "db/db.go"
-      - "db/schema.sql"
+      - "internal/ai/enrich/enrich.go"
+      - "internal/security/selfupdate/github.go"
+      - "internal/security/selfupdate/stage.go"
+      - "internal/containment/guard/guard.go"
+      - "internal/core/db/db.go"
+      - "internal/core/db/schema.sql"
       - "cmd/kurogaki/main.go"
-      - "traffic/traffic.go"
+      - "internal/containment/traffic/traffic.go"
       # 3 つ目のゲート（防御テンプレートの整合チェック）が読む 2 ファイル。
-      - "docs/defense.md"
-      - "docs/defense-en.md"
+      - "docs/security/defense.md"
+      - "docs/security/defense-en.md"
       - ".github/workflows/detections.yml"
   pull_request:
     paths:
       - "detections/**"
-      - "enrich/enrich.go"
-      - "selfupdate/github.go"
-      - "selfupdate/stage.go"
-      - "guard/guard.go"
-      - "db/db.go"
-      - "db/schema.sql"
+      - "internal/ai/enrich/enrich.go"
+      - "internal/security/selfupdate/github.go"
+      - "internal/security/selfupdate/stage.go"
+      - "internal/containment/guard/guard.go"
+      - "internal/core/db/db.go"
+      - "internal/core/db/schema.sql"
       - "cmd/kurogaki/main.go"
-      - "traffic/traffic.go"
-      - "docs/defense.md"
-      - "docs/defense-en.md"
+      - "internal/containment/traffic/traffic.go"
+      - "docs/security/defense.md"
+      - "docs/security/defense-en.md"
       - ".github/workflows/detections.yml"
   workflow_dispatch:
 

@@ -24,12 +24,8 @@ PYTHON_IMAGE="${PYTHON_IMAGE:-python:3.12-slim}"
 docker run --rm \
   -e KUROGAKI_REPO_ROOT=/repo \
   -v "$REPO/detections:/repo/detections:ro" \
-  -v "$REPO/enrich:/repo/enrich:ro" \
-  -v "$REPO/selfupdate:/repo/selfupdate:ro" \
-  -v "$REPO/guard:/repo/guard:ro" \
-  -v "$REPO/db:/repo/db:ro" \
+  -v "$REPO/internal:/repo/internal:ro" \
   -v "$REPO/cmd:/repo/cmd:ro" \
-  -v "$REPO/traffic:/repo/traffic:ro" \
   -v "$REPO/.github:/repo/.github:ro" \
   -v "$REPO/.pre-commit-config.yaml:/repo/.pre-commit-config.yaml:ro" \
   -v "$HERE:/src:ro" \

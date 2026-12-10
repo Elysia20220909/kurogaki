@@ -17,8 +17,8 @@ services:
   kurogaki:
     # 上流のイメージは第三者が配るもので、下の接続情報と API キーを受け取る。既定では取得しない。
     # 使う場合は、名前をダイジェスト付きで指定する（例: KUROGAKI_IMAGE=name@sha256:…）。
-    # この拡張の標準の入口は ./scripts/local-start.sh（ソースからビルドする）。
-    image: ${KUROGAKI_IMAGE:?上流のイメージは既定では取得しません。./scripts/local-start.sh を使うか、KUROGAKI_IMAGE に name@sha256:… を指定してください}
+    # この拡張の標準の入口は ./scripts/dev/local-start.sh（ソースからビルドする）。
+    image: ${KUROGAKI_IMAGE:?上流のイメージは既定では取得しません。./scripts/dev/local-start.sh を使うか、KUROGAKI_IMAGE に name@sha256:… を指定してください}
     depends_on:
       postgres:
         condition: service_healthy

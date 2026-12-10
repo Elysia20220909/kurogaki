@@ -16,7 +16,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "go-packages.sh"
+SCRIPT = ROOT / "scripts" / "ci" / "go-packages.sh"
 MODULE = "example.com/m"
 
 SEGMENTS = ["a", "b", "server", "web", "src", "node_modules", "testdata", "vendor", "_hidden", ".dot", "sub"]
@@ -36,8 +36,8 @@ def go_env():
 
 def build_tree(base, rng):
     (base / "go.mod").write_text(f"module {MODULE}\n\ngo 1.22\n", encoding="utf-8", newline="\n")
-    (base / "scripts").mkdir()
-    shutil.copy(SCRIPT, base / "scripts" / "go-packages.sh")
+    (base / "scripts" / "ci").mkdir(parents=True)
+    shutil.copy(SCRIPT, base / "scripts" / "ci" / "go-packages.sh")
     layout = {}
     for _ in range(rng.randint(1, 8)):
         parts = [rng.choice(SEGMENTS) for _ in range(rng.randint(1, 3))]
@@ -63,8 +63,8 @@ def go_list_all(base, tags):
 
 
 def script_list(base, tags):
-    args = [shutil.which("sh"), str(base / "scripts" / "go-packages.sh")] + (["-tags", tags] if tags else [])
-    result = subprocess.run(args, cwd=base / "scripts", env=go_env(), capture_output=True, timeout=120)
+    args = [shutil.which("sh"), str(base / "scripts" / "ci" / "go-packages.sh")] + (["-tags", tags] if tags else [])
+    result = subprocess.run(args, cwd=base / "scripts" / "ci", env=go_env(), capture_output=True, timeout=120)
     return result.returncode, sorted(result.stdout.decode().split()), result.stderr.decode("utf-8", "replace")
 
 

@@ -32,7 +32,7 @@ jobs:
       # 追跡している Markdown の、リポジトリ内のリンク・画像・アンカーが実在する対象を指しているかを確かめる。
       # Python の標準ライブラリだけを使い、ネットワークには接続しない。pre-commit の docs フックと同じ検査。
       - name: Check links, images and anchors
-        run: python3 -I scripts/check-doc-links.py
+        run: python3 -I scripts/ci/check-doc-links.py
 
       # scripts/ と lab/ の道具のテスト。Python と Node の標準ライブラリだけを使い、
       # ネットワークにも Docker にも接続しない（待ち受けるのは 127.0.0.1 だけ）。
@@ -43,7 +43,7 @@ jobs:
 
       - name: Test scripts (Node)
         if: ${{ !cancelled() }}
-        run: node --test scripts/practice-audit-proxy.test.mjs
+        run: node --test scripts/lab/practice-audit-proxy.test.mjs
 
       - name: Test the Attack Range lab tools
         if: ${{ !cancelled() }}

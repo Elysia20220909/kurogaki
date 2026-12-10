@@ -1,8 +1,8 @@
 # タグ v* を push すると、画面のワンクリックアップデートが受け取れる GitHub Release の下書きを作る。
 # 参照先は selfupdate.Repo（Elysia20220909/kurogaki）のみ。
-# ここでは下書き・SBOM・ビルド来歴証明までを作る。管理者が手元で scripts/sign-release.sh を実行すると、
+# ここでは下書き・SBOM・ビルド来歴証明までを作る。管理者が手元で scripts/release/sign-release.sh を実行すると、
 # SHA256SUMS.sig（Ed25519）と SHA256SUMS.pq.sig（ML-DSA-87）が付いて公開され、/releases/latest に出る。
-# 署名のないリリースを、アプリは受け取らない（selfupdate/signature.go）。
+# 署名のないリリースを、アプリは受け取らない（internal/security/selfupdate/signature.go）。
 #
 # 資産名は build.sh と selfupdate.AssetName で揃える:
 #   kurogaki-<version>-<os>-<arch>.zip   version はタグ先頭の v を除いたもの
@@ -56,7 +56,7 @@ jobs:
       - name: Verify signed release tag
         env:
           TAG: ${{ github.ref_name }}
-        run: ./scripts/verify-release-tag.sh "$TAG" .github/release-signers
+        run: ./scripts/release/verify-release-tag.sh "$TAG" .github/release-signers
 
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -76,7 +76,7 @@ jobs:
         env:
           # タグ v1.2.3 のまま渡す。build.sh が先頭の v を外し、zip 名は kurogaki-1.2.3-<os>-<arch>.zip になる。
           KUROGAKI_BUILD_VERSION: ${{ github.ref_name }}
-        run: ./build.sh --release
+        run: ./scripts/release/build.sh --release
 
       - name: Generate SBOMs and update SHA256SUMS
         run: |
@@ -207,7 +207,7 @@ jobs:
         run: |
           set -eu
           version="${TAG#v}"
-          # 下書きで作る。署名して公開するのは scripts/sign-release.sh である。
+          # 下書きで作る。署名して公開するのは scripts/release/sign-release.sh である。
           notes=$(printf '%s\n' \
             "Kurogaki ${TAG}" \
             "" \

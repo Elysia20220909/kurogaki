@@ -54,7 +54,7 @@ def to_posix(p: Path, windows_bash: bool) -> str:
 
 
 def load_dev_autosetup():
-    src = REPO / "scripts" / "dev_autosetup.py"
+    src = REPO / "scripts" / "dev" / "dev_autosetup.py"
     if not src.is_file():
         return None
     spec = importlib.util.spec_from_file_location("dev_autosetup_pbtp", src)

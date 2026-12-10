@@ -1,4 +1,4 @@
-Kurogaki (黒垣)
+Kurogaki — 黒柿（黒垣）
 Copyright (c) 2026 Kurogaki Contributors (https://github.com/Elysia20220909/kurogaki)
 
 This product is free software distributed under the GNU Affero General Public
@@ -34,10 +34,10 @@ Upstream & Third-Party Attributions
 3. norma (Agent SDK & Adapted Tooling)
    - Repository: https://github.com/Autumn-27/norma
    - Copyright 2026 Autumn-27
-   - License: Apache License 2.0 (see webfetch/LICENSE-APACHE-2.0 and
-     filetools/LICENSE-APACHE-2.0)
+   - License: Apache License 2.0 (see internal/ai/webfetch/LICENSE-APACHE-2.0 and
+     internal/ai/filetools/LICENSE-APACHE-2.0)
    - Used as an external Go module dependency (github.com/Autumn-27/norma) and
-     adapted in webfetch/ and filetools/ with modifications for fail-closed
+     adapted in internal/ai/webfetch/ and internal/ai/filetools/ with modifications for fail-closed
      proxy/Tor enforcement and os.Root file scoping.
 
 4. Next.js Admin Dashboard UI Base (web/)
