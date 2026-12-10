@@ -421,7 +421,7 @@ func installTaskArchiveFiles(dataDir, extractedDir, taskID string, archiveID int
 }
 
 // moveAsideTaskWorkspace clears an archived task's workspace before the task is restored.
-// In the runner setup, data/tasks is shared by every task (docker-compose.runner.yml), so a
+// In the runner setup, data/tasks is shared by every task (deploy/compose/runner.yml), so a
 // command can create another task's workspace while that task sits in an archive (#99).
 // Nothing there belongs to the task, since archiving moved its files out. It is moved, not
 // deleted, out of the runner's reach so a person can look at it. A symbolic link is moved as a

@@ -11,7 +11,7 @@ import (
 )
 
 // RunnerWritableDirs are the folders of the data dir that the runner container mounts read-write
-// (docker-compose.runner.yml, RFC 0004). Its processes can plant links there.
+// (deploy/compose/runner.yml, RFC 0004). Its processes can plant links there.
 var RunnerWritableDirs = []string{"tasks", "sessions", ".tools"}
 
 // OpenRunnerDir creates dir, a folder in one of dataDir's RunnerWritableDirs, and returns a root

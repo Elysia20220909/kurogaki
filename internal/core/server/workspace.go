@@ -61,7 +61,7 @@ func (s *Server) openWorkspace(w http.ResponseWriter) *os.Root {
 }
 
 // runnerWritableDirs are the folders of the data dir that the runner container mounts read-write
-// (docker-compose.runner.yml, RFC 0004). Its processes can plant links there.
+// (deploy/compose/runner.yml, RFC 0004). Its processes can plant links there.
 var runnerWritableDirs = agent.RunnerWritableDirs
 
 // workspaceRoot opens the root that rel is resolved in, and returns rel's path inside it. A path

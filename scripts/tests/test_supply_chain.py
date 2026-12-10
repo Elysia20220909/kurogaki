@@ -2,10 +2,10 @@
 
 - 全ワークフローの `uses:` が 40 桁 SHA で固定されていること
 - `release.yml` でビルドキャッシュ（setup-go / setup-node）が無効であること
-- `build.sh` と `update.sh` の `npm ci` に `--ignore-scripts` が付いていること
+- `scripts/release/build.sh` と `update.sh` の `npm ci` に `--ignore-scripts` が付いていること
 - `release.yml` が SBOM（Go / Web）を `SHA256SUMS` に含めて検査し、来歴証明と署名タグ検証を呼ぶこと
-- `scripts/verify-release-tag.sh` が署名者登録時に未署名タグを拒否すること
-- `SECURITY.md` / `SECURITY.en.md` / `docs/release.md` の更新方針記述が整合していること
+- `scripts/release/verify-release-tag.sh` が署名者登録時に未署名タグを拒否すること
+- `SECURITY.md` / `docs/project/SECURITY.en.md` / `docs/guides/release.md` の更新方針記述が整合していること
 """
 from pathlib import Path
 import re

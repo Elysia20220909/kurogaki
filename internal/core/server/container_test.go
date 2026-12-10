@@ -239,14 +239,14 @@ func TestTaskContainersRequireTokenOnBrowserRunner(t *testing.T) {
 
 	launcherPos := strings.Index(taskBlock, "-f deploy/compose/launcher.yml")
 	if launcherPos < 0 {
-		t.Fatalf("scripts/local-start.sh task-containers block is missing -f docker-compose.launcher.yml")
+		t.Fatalf("scripts/dev/local-start.sh task-containers block is missing -f deploy/compose/launcher.yml")
 	}
 	overlayPos := strings.Index(taskBlock, "-f "+overlay)
 	if overlayPos < 0 || !strings.Contains(browserBlock, "-f "+overlay) {
-		t.Fatalf("scripts/local-start.sh does not add %s inside KUROGAKI_BROWSER_RUNNER=1 within KUROGAKI_TASK_CONTAINERS=1", overlay)
+		t.Fatalf("scripts/dev/local-start.sh does not add %s inside KUROGAKI_BROWSER_RUNNER=1 within KUROGAKI_TASK_CONTAINERS=1", overlay)
 	}
 	if overlayPos < launcherPos {
-		t.Errorf("%s must come after docker-compose.launcher.yml so its browser-runner entrypoint wins", overlay)
+		t.Errorf("%s must come after deploy/compose/launcher.yml so its browser-runner entrypoint wins", overlay)
 	}
 	for _, needle := range []string{
 		".local-runtime/browser-runner-auth/token",
@@ -254,7 +254,7 @@ func TestTaskContainersRequireTokenOnBrowserRunner(t *testing.T) {
 		`chown -R "$KUROGAKI_UID:$KUROGAKI_GID" .local-runtime/browser-runner-auth`,
 	} {
 		if !strings.Contains(browserBlock, needle) {
-			t.Errorf("scripts/local-start.sh browser-runner block is missing %q", needle)
+			t.Errorf("scripts/dev/local-start.sh browser-runner block is missing %q", needle)
 		}
 	}
 

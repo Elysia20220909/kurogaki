@@ -182,7 +182,7 @@ func TestEmbeddedReleaseKeysAreDedicatedToKurogaki(t *testing.T) {
 	}
 }
 
-// scripts/sign-release.sh は openssl で署名する。その署名を、この検証が受け入れること。
+// scripts/release/sign-release.sh は openssl で署名する。その署名を、この検証が受け入れること。
 func TestOpenSSLSignatureVerifies(t *testing.T) {
 	if _, err := exec.LookPath("openssl"); err != nil {
 		t.Skip("openssl unavailable")
@@ -236,7 +236,7 @@ func TestReleaseWorkflowDraftsAndRequiresMain(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(script), sigAsset) || !strings.Contains(string(script), pqSigAsset) || !strings.Contains(string(script), "--draft=false") {
-		t.Error("scripts/sign-release.sh がハイブリッド署名（Ed25519 + ML-DSA-87）を付けて公開する手順になっていません")
+		t.Error("scripts/release/sign-release.sh がハイブリッド署名（Ed25519 + ML-DSA-87）を付けて公開する手順になっていません")
 	}
 }
 

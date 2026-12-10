@@ -30,7 +30,7 @@
 
 画面のワンクリックアップデートは、このリポジトリ [Elysia20220909/kurogaki](https://github.com/Elysia20220909/kurogaki/releases) の正式な GitHub Release（`/releases/latest`）のみを参照します。まだ正式リリースがないときは「まだ正式なリリースがありません」とだけ表示し、グローバルプロキシの案内は出しません。リポジトリが非公開の場合も、同じ表示になります（認証なしで見るため、ワンクリックアップデートは、公開されたリポジトリでだけ動きます）。プロキシの案内は、GitHub へ実際に接続できないときだけ出ます。
 
-受け取る資産は `./build.sh --release` が作るものと一致します。タグ `v1.2.3` なら `kurogaki-1.2.3-<os>-<arch>.zip`（先頭の `v` は付けない）と、各 zip を列挙した `SHA256SUMS` です。ドラフトとプリリリースは `releases/latest` の対象外です。発行手順は [MAINTAINING.md のリリース節](../project/MAINTAINING.md#9-リリース発行パイプライン) にあります。
+受け取る資産は `./scripts/release/build.sh --release` が作るものと一致します。タグ `v1.2.3` なら `kurogaki-1.2.3-<os>-<arch>.zip`（先頭の `v` は付けない）と、各 zip を列挙した `SHA256SUMS` です。ドラフトとプリリリースは `releases/latest` の対象外です。発行手順は [MAINTAINING.md のリリース節](../project/MAINTAINING.md#9-リリース発行パイプライン) にあります。
 
 更新 API を直接使う場合、`POST /api/update/apply` の JSON に、確認画面や `/api/update/check` で取得したタグを `{"target":"v1.2.3"}` の形式で指定します。確認後にタグが変わった場合は、最新の内容を確認してから再実行してください。
 

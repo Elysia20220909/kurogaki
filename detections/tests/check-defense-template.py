@@ -3,7 +3,7 @@
 # Documentation-claim consistency check for the inline Sigma correlation template
 # in the defense guide. check-defense-template.sh launches this inside a container
 # that has a pinned sigma-cli (plus the splunk, elasticsearch, loki, and kusto
-# backends) installed, with docs/defense.md and docs/defense-en.md mounted
+# backends) installed, with docs/security/defense.md and docs/security/defense-en.md mounted
 # read-only under /docs.
 #
 # Why this is a gate and not one of the eight detection suites. The rules under
@@ -49,7 +49,7 @@
 # /docs. To run it directly on a host that already has the pinned sigma-cli and the
 # four backends, point KUROGAKI_DOCS_DIR at the docs directory:
 #
-#     KUROGAKI_DOCS_DIR="$(git rev-parse --show-toplevel)/docs" \
+#     KUROGAKI_DOCS_DIR="$(git rev-parse --show-toplevel)/docs/security" \
 #         python3 detections/tests/check-defense-template.py
 
 import os

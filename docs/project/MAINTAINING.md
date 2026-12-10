@@ -401,7 +401,7 @@ docker run --rm -v "$PWD":/app -w /app \
   -e KUROGAKI_SKIP_FRONTEND=1 -e KUROGAKI_SKIP_NPM_CI=1 \
   -e KUROGAKI_COMPRESS=0 -e KUROGAKI_PACKAGE=1 -e KUROGAKI_PACKAGE_DIR=dist \
   -e KUROGAKI_BUILD_VERSION=v0.0.0-local \
-  golang:1.26 bash -c 'apt-get update && apt-get install -y zip && ./build.sh --target linux/amd64'
+  golang:1.26 bash -c 'apt-get update && apt-get install -y zip && ./scripts/release/build.sh --target linux/amd64'
 # 4) 成果物の確認: dist/kurogaki-linux-amd64/kurogaki · dist/*.zip · dist/SHA256SUMS
 ```
 

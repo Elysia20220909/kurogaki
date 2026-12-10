@@ -6,6 +6,7 @@ docker デーモンやネットワークは使わず、以下を機械的に固�
 2. KUROGAKI_TASK_CONTAINERS=1 指定時のみ local-start.sh が docker-compose.launcher.yml を重ね、
    認証トークンファイルを 0600 で生成し、未指定時は重ねないこと。
 """
+import json
 import os
 from pathlib import Path
 import re
@@ -16,6 +17,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+BROWSER_RUNNER_YML = ROOT / "deploy" / "compose" / "browser-runner.yml"
 LAUNCHER_YML = ROOT / "deploy" / "compose" / "launcher.yml"
 LAUNCHER_BROWSER_YML = ROOT / "deploy" / "compose" / "launcher-browser-runner.yml"
 RUNNER_YML = ROOT / "deploy" / "compose" / "runner.yml"
@@ -232,6 +234,16 @@ class LauncherComposeTests(unittest.TestCase):
             'chown -R "$KUROGAKI_UID:$KUROGAKI_GID" .local-runtime/browser-runner-auth',
             script_text,
         )
+
+    def test_browser_runner_seccomp_profile_resolves_to_valid_json(self):
+        text = BROWSER_RUNNER_YML.read_text(encoding="utf-8")
+        m = re.search(r"seccomp=([^\s\"']+)", text)
+        self.assertIsNotNone(m, "deploy/compose/browser-runner.yml must declare a seccomp= profile")
+        profile = (BROWSER_RUNNER_YML.parent / m.group(1)).resolve()
+        self.assertTrue(profile.is_file(), f"seccomp profile does not exist: {profile}")
+        data = json.loads(profile.read_text(encoding="utf-8"))
+        self.assertIsInstance(data, dict)
+        self.assertIn("syscalls", data)
 
 
 if __name__ == "__main__":

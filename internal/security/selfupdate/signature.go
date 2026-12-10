@@ -14,7 +14,7 @@ import (
 )
 
 // sigAsset は、SHA256SUMS に対する Ed25519 の署名（base64）である。
-// scripts/sign-release.sh が、管理者の手元の秘密鍵で作ってリリースに置く。
+// scripts/release/sign-release.sh が、管理者の手元の秘密鍵で作ってリリースに置く。
 const sigAsset = "SHA256SUMS.sig"
 
 // pqSigAsset は、SHA256SUMS に対する NIST FIPS 204 ML-DSA-87 の署名（base64）である（RFC 0008）。

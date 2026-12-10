@@ -4,7 +4,7 @@
 web/.next
 web/out
 web/tsconfig.tsbuildinfo
-server/webui/dist
+internal/core/server/webui/dist
 dist
 kurogaki
 data

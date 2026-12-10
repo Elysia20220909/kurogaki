@@ -17,6 +17,8 @@ on:
       - deploy/compose/local.yml
       - deploy/compose/runner.yml
       - deploy/compose/runner-runtime.yml
+      - deploy/compose/browser-runner.yml
+      - deploy/seccomp/**
       - deploy/docker/Dockerfile.local
       - scripts/dev/local-start.sh
       - scripts/lab/test-runner-isolation.sh

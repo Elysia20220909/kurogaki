@@ -101,7 +101,7 @@ func mcpProcessEnvForCtx(ctx context.Context, m *db.MCPServer) map[string]string
 			env[runner.AddrVar] = addr
 			// The browser-runner shares the sandbox network with per-task runner containers
 			// (#245), so with task containers on it demands its own dedicated token
-			// (docker-compose.launcher-browser-runner.yml), kept separate from the shared
+			// (deploy/compose/launcher-browser-runner.yml), kept separate from the shared
 			// runner token because browser MCP runs without Landlock under the same UID.
 			// Always overwrite TokenVar so neither shared/task tokens nor MCP env rows leak.
 			env[runner.TokenVar] = runner.DefaultBrowserToken()

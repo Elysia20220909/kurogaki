@@ -30,7 +30,7 @@ The manual source build below is a reference procedure for developers who manage
 
 The in-app one-click update checks only the official GitHub Release (`/releases/latest`) of this repository, [Elysia20220909/kurogaki](https://github.com/Elysia20220909/kurogaki/releases). When there is no official release yet, it shows only "まだ正式なリリースがありません" (no official release yet) and no global-proxy hint. It shows the same when the repository is private (it checks without authentication, so the one-click update works only for a public repository). The proxy hint appears only when GitHub actually cannot be reached.
 
-The assets it accepts match what `./build.sh --release` produces: for tag `v1.2.3`, `kurogaki-1.2.3-<os>-<arch>.zip` (without the leading `v`) and a `SHA256SUMS` file listing each zip. Drafts and prereleases are not covered by `releases/latest`. The publishing procedure is in [the release section of MAINTAINING.en.md](../project/MAINTAINING.en.md#9-the-release-pipeline).
+The assets it accepts match what `./scripts/release/build.sh --release` produces: for tag `v1.2.3`, `kurogaki-1.2.3-<os>-<arch>.zip` (without the leading `v`) and a `SHA256SUMS` file listing each zip. Drafts and prereleases are not covered by `releases/latest`. The publishing procedure is in [the release section of MAINTAINING.en.md](../project/MAINTAINING.en.md#9-the-release-pipeline).
 
 When you call the update API directly, give `POST /api/update/apply` a JSON body naming the tag you obtained from the confirmation screen or `/api/update/check`, in the form `{"target":"v1.2.3"}`. If the tag changed after you checked, review the latest content before running it again.
 
