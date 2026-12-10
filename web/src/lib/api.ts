@@ -196,14 +196,14 @@ function mockReport(_task?: string): string {
   return `# Kurogaki ペネトレーションテスト報告書: Acme Corp
 
 ## 概要
-- 範囲: acme.com (www / admin / api / shop / vpn のサブドメインを含む)
+- 範囲: example.com (www / admin / api / shop / vpn のサブドメインを含む)
 - 確認した発見: 6 件 (高 3 · 中 3 · 低 2)
 - エンジンモード: exploring
 
 ## 主要な発見
-1. **[高] 管理画面の初期パスワード** admin.acme.com admin/admin123 → 管理画面を完全に掌握できます。
-2. **[高] SQL インジェクション** www.acme.com/search?q= → acme_prod データベースを読めます。
-3. **[高] IDOR** api.acme.com/v1/orders?id= → 認可を迂回し、他人の注文(電話番号と住所を含む)を読めます。
+1. **[高] 管理画面の初期パスワード** admin.example.com admin/admin123 → 管理画面を完全に掌握できます。
+2. **[高] SQL インジェクション** www.example.com/search?q= → acme_prod データベースを読めます。
+3. **[高] IDOR** api.example.com/v1/orders?id= → 認可を迂回し、他人の注文(電話番号と住所を含む)を読めます。
 4. **[中] 反射型 XSS**、**.git のソースコード露出**、**ログインの速度制限なし**。
 
 ## 推奨

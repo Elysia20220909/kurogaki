@@ -47,11 +47,11 @@ Preparing the log evidence and the basic analysis need no LLM. Vulnerability ass
 
 ## The web UI in operation
 
-> **Note on screenshots:** the six captures below were taken from the Japanese mock preview (`NEXT_PUBLIC_MOCK=1`, 1440 × 900) immediately prior to the Kurogaki rebrand. The legacy `ARTEX` logo, label, and username still appear in these images; the current build renders the new Kurogaki emblem, brand name, and `Kurogaki` username. They are mock captures, not results of a real assessment or investigation.
+> **Note on screenshots:** the six captures below were taken from the current Kurogaki Japanese UI in mock preview (`NEXT_PUBLIC_MOCK=1`, 1440 × 900) on 2026-12-10. They are mock captures, not results of a real assessment or investigation.
 
 ### Default build (defense-only)
 
-The three defensive screens were captured on 2026-12-09. They show the initial state, with no saved cases or evaluation records.
+The three defensive screens were captured on 2026-12-10. They show the initial state, with no saved cases or evaluation records.
 
 **Overview:** one screen shows the entry points to Defensive and Closed-loop together with the number of saved records. The numbers on the cards are counts of cases and evaluation records, not detection-performance metrics.
 
@@ -67,7 +67,7 @@ The three defensive screens were captured on 2026-12-09. They show the initial s
 
 ### Full build (attack simulation)
 
-The three screens below show the current Japanese UI (re-captured on 2026-11-29). The data is the demo data of the mock preview (`NEXT_PUBLIC_MOCK=1`): every target is the fictional `acme.com` and private address ranges. All three screens appear only in the build that includes attack simulation.
+The three screens below show the current Japanese UI (captured on 2026-12-10). The data is the demo data of the mock preview (`NEXT_PUBLIC_MOCK=1`): every target uses the RFC 2606 reserved domain `example.com` and private address ranges. All three screens appear only in the build that includes attack simulation.
 
 <p align="center">
   <img src="screenshots/ja/dashboard.png" width="900" alt="Assessment status: the attack-simulation overview"><br>

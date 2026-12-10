@@ -402,7 +402,7 @@ func (s *Service) BuildContainerSpec(taskID int64) ContainerSpec {
 			Memory:         s.cfg.MemoryBytes,
 			PidsLimit:      s.cfg.PidsLimit,
 			Tmpfs: map[string]string{
-				"/tmp":        tmpfsOpt,
+				"/tmp":           tmpfsOpt,
 				"/home/kurogaki": tmpfsOpt,
 			},
 			Binds:   binds,
