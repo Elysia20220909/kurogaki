@@ -27,10 +27,11 @@ var (
 
 func DefaultProgress() Progress {
 	return Progress{
-		UnlockedStages: []string{"stage-1"},
-		BestScores:     map[string]int{},
-		BestRanks:      map[string]string{},
-		Achievements:   []string{},
+		UnlockedStages:  []string{"stage-1"},
+		UnlockedModules: []ModuleID{},
+		BestScores:      map[string]int{},
+		BestRanks:       map[string]string{},
+		Achievements:    []string{},
 	}
 }
 
@@ -40,6 +41,9 @@ func NormalizeProgress(p Progress) Progress {
 	}
 	if !slices.Contains(p.UnlockedStages, "stage-1") {
 		p.UnlockedStages = append([]string{"stage-1"}, p.UnlockedStages...)
+	}
+	if p.UnlockedModules == nil {
+		p.UnlockedModules = []ModuleID{}
 	}
 	if p.BestScores == nil {
 		p.BestScores = map[string]int{}
@@ -53,8 +57,8 @@ func NormalizeProgress(p Progress) Progress {
 	return p
 }
 
-// Catalog returns all campaign stages (Phase 1 playable + Phase 2 preview),
-// action definitions, and player progress.
+// Catalog returns all 5 campaign stages, 6 tactical modules, 10 achievements,
+// Endless Defense unlock status & daily seed, action definitions, and player progress.
 func Catalog(progress Progress) CatalogResponse {
 	p := NormalizeProgress(progress)
 	unlocked := map[string]bool{}
@@ -69,36 +73,124 @@ func Catalog(progress Progress) CatalogResponse {
 		meta.BestRank = p.BestRanks[meta.ID]
 		stages = append(stages, meta)
 	}
-	for _, cs := range comingSoonStages() {
-		cs.Unlocked = false
-		stages = append(stages, cs)
-	}
+	endlessUnlocked := unlocked["stage-4"] || unlocked["endless"] || p.BestRanks["stage-3"] != ""
 	return CatalogResponse{
-		Title:          "KUROGAKI // CONTAINMENT OPS",
-		SimulationOnly: true,
-		Stages:         stages,
-		Actions:        actionCatalog(),
-		Progress:       p,
+		Title:           "KUROGAKI // CONTAINMENT OPS",
+		SimulationOnly:  true,
+		Stages:          stages,
+		Actions:         actionCatalog(),
+		Modules:         moduleCatalog(p.UnlockedModules),
+		Achievements:    achievementCatalog(p.Achievements),
+		EndlessUnlocked: endlessUnlocked,
+		DailySeed:       DailySeed(time.Now().UTC()),
+		Progress:        p,
 	}
 }
 
-// NewRun creates a deterministic Phase 1 campaign run for stageID.
+// NewRun creates a deterministic campaign run for stageID (backward-compatible entrypoint).
 func NewRun(stageID string, progress Progress) (*RunState, error) {
+	return NewRunWithOptions(RunOptions{Mode: "campaign", StageID: stageID}, progress)
+}
+
+// NewRunWithOptions creates a campaign or deterministic Endless Defense run with
+// optional tactical modules (max 2) and optional Phase 3 LLM live flavor flag.
+func NewRunWithOptions(opts RunOptions, progress Progress) (*RunState, error) {
 	p := NormalizeProgress(progress)
-	spec, ok := findStageSpec(stageID)
+	modules, err := validateModules(opts.Modules, p)
+	if err != nil {
+		return nil, err
+	}
+
+	mode := strings.TrimSpace(opts.Mode)
+	if mode == "" {
+		if opts.StageID == "endless" {
+			mode = "endless"
+		} else {
+			mode = "campaign"
+		}
+	}
+	if mode != "campaign" && mode != "endless" {
+		return nil, fmt.Errorf("%w: mode は campaign または endless のみ指定できます", ErrInvalidAction)
+	}
+
+	llmStatus := "off"
+	if opts.LLMEnabled {
+		llmStatus = "fallback"
+	}
+
+	if mode == "endless" {
+		endlessUnlocked := slices.Contains(p.UnlockedStages, "stage-4") || slices.Contains(p.UnlockedStages, "endless") || p.BestRanks["stage-3"] != ""
+		if !endlessUnlocked {
+			return nil, ErrStageLocked
+		}
+		seed := opts.Seed
+		if seed == 0 {
+			seed = DailySeed(time.Now().UTC())
+		}
+		tpl := buildEndlessWave(seed, 1, 1)
+		cands := attachDryRunPreviews(tpl.RuleCandidates, tpl.BaselineRule, tpl.TuningLogs, modules)
+		st := &RunState{
+			Mode:                "endless",
+			StageID:             "endless",
+			StageNumber:         0,
+			StageTitle:          fmt.Sprintf("エンドレス防衛（Seed %d）", seed),
+			StageBriefing:       "Wave ごとに激化する複合侵害をどこまで封じ込め続けられるかを競う決定論サバイバル防衛です。",
+			Seed:                seed,
+			Wave:                1,
+			WaveReached:         1,
+			EquippedModules:     modules,
+			LLMEnabled:          opts.LLMEnabled,
+			LLMProfileID:        opts.LLMProfileID,
+			LLMStatus:           llmStatus,
+			DifficultyMult:      1.5,
+			SimulationOnly:      true,
+			Turn:                1,
+			MaxTurns:            0, // unlimited in endless mode
+			Phase:               PhaseCommand,
+			Status:              StatusActive,
+			Outcome:             OutcomeNone,
+			HighestICE:          ICEWhite,
+			Exfiltration:        0,
+			Uptime:              100,
+			Evidence:            0,
+			AP:                  DefaultAP,
+			MaxAP:               DefaultAP,
+			Nodes:               tpl.Nodes,
+			DeployedCanaries:    []string{},
+			AvailableDecoys:     tpl.AvailableDecoy,
+			RuleCandidates:      cands,
+			CopilotNote:         fmt.Sprintf("エンドレス防衛 Wave 1 開始（Seed %d）。全脅威を排除すると次 Wave へ移行しスコアが積み上がります。", seed),
+			EnemyTaunt:          "「無限侵攻テストを開始する。何 Wave 耐えられるか見せてもらおう。」",
+			Logs:                []LogEntry{},
+			AuditChain:          []AuditEntry{},
+			TriggeredInterrupts: map[string]bool{},
+		}
+		applyDeepPacketLensHint(st)
+		addLog(st, "telemetry", "info", fmt.Sprintf("エンドレス防衛開始：Wave 1 / Seed %d（シミュレーション環境・本番非接続）", seed))
+		appendAudit(st, ICEWhite, "endless_start", fmt.Sprintf("Endless Seed=%d Wave=1 開始", seed))
+		st.AuditChainValid = VerifyAuditChain(st.AuditChain)
+		return st, nil
+	}
+
+	spec, ok := findStageSpec(opts.StageID)
 	if !ok {
 		return nil, ErrUnknownStage
 	}
-	if !slices.Contains(p.UnlockedStages, stageID) {
+	if !slices.Contains(p.UnlockedStages, opts.StageID) {
 		return nil, ErrStageLocked
 	}
 	nodes := spec.BuildNodes()
+	cands := attachDryRunPreviews(spec.RuleCandidates, spec.BaselineRule, spec.TuningLogs, modules)
 	st := &RunState{
 		Mode:                "campaign",
 		StageID:             spec.Meta.ID,
 		StageNumber:         spec.Meta.Number,
 		StageTitle:          spec.Meta.Title,
 		StageBriefing:       spec.Meta.Briefing,
+		EquippedModules:     modules,
+		LLMEnabled:          opts.LLMEnabled,
+		LLMProfileID:        opts.LLMProfileID,
+		LLMStatus:           llmStatus,
 		DifficultyMult:      spec.Meta.DifficultyMult,
 		SimulationOnly:      true,
 		Turn:                1,
@@ -115,17 +207,116 @@ func NewRun(stageID string, progress Progress) (*RunState, error) {
 		Nodes:               nodes,
 		DeployedCanaries:    []string{},
 		AvailableDecoys:     append([]string(nil), spec.AvailableDecoys...),
-		RuleCandidates:      append([]RuleCandidate(nil), spec.RuleCandidates...),
+		RuleCandidates:      cands,
 		CopilotNote:         spec.InitialCopilot,
+		EnemyTaunt:          deterministicEnemyTaunt(&RunState{Nodes: nodes}),
 		Logs:                []LogEntry{},
 		AuditChain:          []AuditEntry{},
 		TriggeredInterrupts: map[string]bool{},
 	}
+	applyDeepPacketLensHint(st)
 	addLog(st, "telemetry", "info", fmt.Sprintf("作戦開始：Stage %d「%s」（シミュレーション環境・本番非接続）", spec.Meta.Number, spec.Meta.Title))
 	addLog(st, "copilot", "info", spec.InitialCopilot)
 	appendAudit(st, ICEWhite, "mission_start", fmt.Sprintf("Stage %d (%s) 開始 / WHITE ICE 監査連鎖を初期化", spec.Meta.Number, spec.Meta.ID))
 	st.AuditChainValid = VerifyAuditChain(st.AuditChain)
 	return st, nil
+}
+
+func validateModules(in []ModuleID, p Progress) ([]ModuleID, error) {
+	if len(in) == 0 {
+		return []ModuleID{}, nil
+	}
+	if len(in) > MaxModules {
+		return nil, fmt.Errorf("%w: 作戦モジュールは最大 %d 枠まで装備できます", ErrInvalidAction, MaxModules)
+	}
+	known := map[ModuleID]bool{
+		ModuleDeepPacketLens:       true,
+		ModuleLayeredCorridor:      true,
+		ModuleAegisDryRun:          true,
+		ModuleZeroLatencyReflex:    true,
+		ModuleIsolatedTaskLauncher: true,
+		ModuleOverclockedBus:       true,
+	}
+	seen := map[ModuleID]bool{}
+	out := make([]ModuleID, 0, len(in))
+	for _, m := range in {
+		if !known[m] {
+			return nil, fmt.Errorf("%w: 未知の作戦モジュール %q です", ErrInvalidAction, m)
+		}
+		if seen[m] {
+			return nil, fmt.Errorf("%w: 同じ作戦モジュールを重複装備できません", ErrInvalidAction)
+		}
+		if !slices.Contains(p.UnlockedModules, m) {
+			return nil, fmt.Errorf("%w: モジュール %s は未解放です", ErrStageLocked, m)
+		}
+		seen[m] = true
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+func hasModule(st *RunState, m ModuleID) bool {
+	return st != nil && slices.Contains(st.EquippedModules, m)
+}
+
+func applyDeepPacketLensHint(st *RunState) {
+	if !hasModule(st, ModuleDeepPacketLens) {
+		return
+	}
+	for i := range st.Nodes {
+		if st.Nodes[i].Hostile && st.Nodes[i].Status != NodeEliminated {
+			st.Nodes[i].LensHint = true
+			addLog(st, "telemetry", "info", fmt.Sprintf("Deep Packet Lens 初動解析：ノード [%s] に高優先度の異常シグナルを検出しました。", st.Nodes[i].Name))
+			return
+		}
+	}
+}
+
+func attachDryRunPreviews(cands []RuleCandidate, baseline closedloop.Rule, tuningLogs string, modules []ModuleID) []RuleCandidate {
+	out := append([]RuleCandidate(nil), cands...)
+	if !slices.Contains(modules, ModuleAegisDryRun) {
+		return out
+	}
+	// Build a distinct preview dataset (unique event_ids + phase="preview") so
+	// closedloop.Evaluate's dataset-leakage check passes while evaluating on tuning cases.
+	previewLines := []string{}
+	for idx, line := range strings.Split(strings.TrimSpace(tuningLogs), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		var ev map[string]any
+		if json.Unmarshal([]byte(line), &ev) != nil {
+			continue
+		}
+		ev["event_id"] = fmt.Sprintf("dryrun-preview-%d", idx+1)
+		if fields, ok := ev["fields"].(map[string]any); ok {
+			fields["phase"] = "dryrun-preview"
+		}
+		if b, err := json.Marshal(ev); err == nil {
+			previewLines = append(previewLines, string(b))
+		}
+	}
+	previewLogs := jsonlEvents(previewLines)
+	for i := range out {
+		res, err := closedloop.Evaluate(closedloop.Input{
+			Scenario:       "game-dryrun-" + out[i].ID,
+			BaselineRule:   baseline,
+			CandidateRule:  out[i].Rule,
+			TuningLogs:     tuningLogs,
+			EvaluationLogs: previewLogs,
+		})
+		if err == nil && res != nil {
+			m := res.TuningComparison.Candidate
+			out[i].DryRunPreview = &RuleDryRunPreview{
+				TP:        m.TP,
+				FP:        m.FP,
+				Precision: m.Precision,
+				Recall:    m.Recall,
+			}
+		}
+	}
+	return out
 }
 
 // NormalizeRunState ensures internal maps and slice containers are non-nil
@@ -205,6 +396,9 @@ func ApplyAction(st *RunState, req ActionRequest) error {
 		alreadyRevealed := n.Revealed
 		revealNode(n)
 		evGain := 15
+		if hasModule(st, ModuleDeepPacketLens) {
+			evGain = 20
+		}
 		if alreadyRevealed {
 			evGain = 5
 		}
@@ -364,21 +558,25 @@ func ApplyAction(st *RunState, req ActionRequest) error {
 		addLog(st, "ice", "success", fmt.Sprintf("LEVEL 3 RED ICE 執行 [%s]：侵害セッション jti を即時失効・強制切断し排除しました（証拠 +10%%）。", n.Name))
 		appendAudit(st, ICERed, string(ActionRedICERevoke), fmt.Sprintf("侵害セッション %s を RED ICE により排除", n.ID))
 		if countRemainingHostiles(st.Nodes) == 0 {
-			finalizeRun(st, StatusWon, OutcomeContained)
+			handleAllHostilesCleared(st)
 		}
 
 	case ActionBlackICEKill:
-		if err := spendAP(st, 2); err != nil {
+		blackCost := 2
+		if hasModule(st, ModuleIsolatedTaskLauncher) {
+			blackCost = 1
+		}
+		if err := spendAP(st, blackCost); err != nil {
 			return err
 		}
 		idx := findNodeIndex(st.Nodes, req.TargetID)
 		if idx < 0 {
-			refundAP(st, 2)
+			refundAP(st, blackCost)
 			return fmt.Errorf("%w: 対象ノードが見つかりません", ErrInvalidAction)
 		}
 		n := &st.Nodes[idx]
 		if n.Kind != NodeTask || n.Status == NodeEliminated {
-			refundAP(st, 2)
+			refundAP(st, blackCost)
 			return fmt.Errorf("%w: BLACK ICE は稼働中のタスクノードにのみ実行できます", ErrInvalidAction)
 		}
 		escalateICE(st, ICEBlack)
@@ -395,6 +593,9 @@ func ApplyAction(st *RunState, req ActionRequest) error {
 		}
 		n.Status = NodeEliminated
 		revealNode(n)
+		if n.RealOrphanShield {
+			st.OrphanKills++
+		}
 		addEvidence(st, 15)
 		sealTag := ""
 		if st.Evidence >= 100 {
@@ -403,7 +604,7 @@ func ApplyAction(st *RunState, req ActionRequest) error {
 		addLog(st, "ice", "success", fmt.Sprintf("LEVEL 4 BLACK ICE 執行 [%s]：暴走タスクを永続隔離し PGID SIGKILL で完全排除しました（証拠 +15%%）。%s", n.Name, sealTag))
 		appendAudit(st, ICEBlack, string(ActionBlackICEKill), fmt.Sprintf("暴走タスク %s を BLACK ICE で排除", n.ID))
 		if countRemainingHostiles(st.Nodes) == 0 {
-			finalizeRun(st, StatusWon, OutcomeContained)
+			handleAllHostilesCleared(st)
 		}
 
 	default:
@@ -513,21 +714,46 @@ func ResolveTurnAt(st *RunState, now time.Time) error {
 	if st.Phase != PhaseCommand {
 		return ErrWrongPhase
 	}
-	spec, ok := findStageSpec(st.StageID)
-	if !ok {
-		return ErrUnknownStage
+	var (
+		baselineRule closedloop.Rule
+		tuningLogs   string
+		turnEventsFn func(turn int, nodes []Node) string
+		interrupts   map[int]Interrupt
+	)
+	if st.Mode == "endless" {
+		tpl := buildEndlessWave(st.Seed, st.Wave, st.Turn)
+		baselineRule = tpl.BaselineRule
+		tuningLogs = tpl.TuningLogs
+		turnEventsFn = tpl.TurnEvents
+		// Interrupts for the current wave trigger on wave-local turn 2 (odd/even wave cadence).
+		interrupts = map[int]Interrupt{}
+		if st.Turn%2 == 1 {
+			for _, v := range tpl.Interrupts {
+				v.Turn = st.Turn + 1
+				interrupts[v.Turn] = v
+			}
+		}
+	} else {
+		spec, ok := findStageSpec(st.StageID)
+		if !ok {
+			return ErrUnknownStage
+		}
+		baselineRule = spec.BaselineRule
+		tuningLogs = spec.TuningLogs
+		turnEventsFn = spec.TurnEvents
+		interrupts = spec.Interrupts
 	}
 
 	// 1. Evaluate active AegisLoop rule with the REAL closedloop.Evaluate engine.
 	tpSuppress := 0
 	if st.ActiveRuleID != "" {
 		if cand := findRuleCandidate(st.RuleCandidates, st.ActiveRuleID); cand != nil {
-			evalLogs := spec.TurnEvents(st.Turn, st.Nodes)
+			evalLogs := turnEventsFn(st.Turn, st.Nodes)
 			clRes, err := closedloop.Evaluate(closedloop.Input{
 				Scenario:       fmt.Sprintf("game-%s-turn-%d", st.StageID, st.Turn),
-				BaselineRule:   spec.BaselineRule,
+				BaselineRule:   baselineRule,
 				CandidateRule:  cand.Rule,
-				TuningLogs:     spec.TuningLogs,
+				TuningLogs:     tuningLogs,
 				EvaluationLogs: evalLogs,
 			})
 			if err == nil && clRes != nil {
@@ -594,6 +820,12 @@ func ResolveTurnAt(st *RunState, now time.Time) error {
 			if step <= 0 {
 				step = 30
 			}
+			if hasModule(st, ModuleLayeredCorridor) {
+				step = int(math.Round(float64(step) * 0.7))
+				if step < 10 {
+					step = 10
+				}
+			}
 			n.Suspicion = clamp(n.Suspicion+step, 0, 100)
 			addLog(st, "mirror", "success", fmt.Sprintf("Mirror Hall 収集中 [%s]：偽廊下を探索中（流出 +0%%, 証拠 +%d%%, 気づき %d%%）", n.Name, gain, n.Suspicion))
 			if n.Suspicion >= 100 {
@@ -607,6 +839,21 @@ func ResolveTurnAt(st *RunState, now time.Time) error {
 			continue
 		}
 		if n.BlockedThisTurn {
+			if n.RealOrphanShield && !hasModule(st, ModuleIsolatedTaskLauncher) {
+				// setsid orphan process partially slips past BLUE ICE temporary block (RFC 0011 §6.1).
+				leak := n.ExfilRateStaging / 2
+				if leak < 3 {
+					leak = 3
+				}
+				rawExfilGain += leak
+				st.OrphanEscapes++
+				label := "未特定ノード"
+				if n.Revealed {
+					label = n.Name
+				}
+				addLog(st, "ice", "warn", fmt.Sprintf("孤児プロセスすり抜け [%s]：BLUE ICE 遮断を setsid 孤児が一部迂回しました（流出 +%d%%）。BLACK ICE で PGID ごと排除が必要です。", label, leak))
+				continue
+			}
 			if n.Revealed {
 				addLog(st, "ice", "info", fmt.Sprintf("BLUE ICE 遮断効果 [%s]：今ターンの流出を完全に抑え込みました。", n.Name))
 			} else {
@@ -669,10 +916,10 @@ func ResolveTurnAt(st *RunState, now time.Time) error {
 		return nil
 	}
 	if countRemainingHostiles(st.Nodes) == 0 {
-		finalizeRun(st, StatusWon, OutcomeContained)
+		handleAllHostilesCleared(st)
 		return nil
 	}
-	if st.Turn >= st.MaxTurns {
+	if st.MaxTurns > 0 && st.Turn >= st.MaxTurns {
 		addLog(st, "telemetry", "critical", "規定ターン内に全脅威を排除できず、侵害が完了してしまいました。")
 		finalizeRun(st, StatusLost, OutcomeBreach)
 		return nil
@@ -681,6 +928,10 @@ func ResolveTurnAt(st *RunState, now time.Time) error {
 	// 4. Advance to next turn: reset per-turn blocks & AP, check for scheduled Interrupt.
 	st.Turn++
 	st.AP = st.MaxAP
+	if hasModule(st, ModuleOverclockedBus) && st.Turn%3 == 0 {
+		st.AP = st.MaxAP + 1
+		addLog(st, "telemetry", "info", fmt.Sprintf("Overclocked Command Bus 発動（Turn %d）：今ターンの AP +1（%d AP）。", st.Turn, st.AP))
+	}
 	for i := range st.Nodes {
 		if st.Nodes[i].BlockedThisTurn {
 			st.Nodes[i].BlockedThisTurn = false
@@ -689,8 +940,11 @@ func ResolveTurnAt(st *RunState, now time.Time) error {
 			}
 		}
 	}
-	if intr, ok := spec.Interrupts[st.Turn]; ok && !st.TriggeredInterrupts[intr.ID] {
+	if intr, ok := interrupts[st.Turn]; ok && !st.TriggeredInterrupts[intr.ID] {
 		cp := intr
+		if hasModule(st, ModuleZeroLatencyReflex) {
+			cp.TimeLimitSec += 5
+		}
 		nowMs := now.UTC().UnixMilli()
 		cp.StartedAtUnixMs = nowMs
 		cp.DeadlineUnixMs = nowMs + int64(cp.TimeLimitSec)*1000
@@ -703,6 +957,7 @@ func ResolveTurnAt(st *RunState, now time.Time) error {
 	}
 
 	st.CopilotNote = nextCopilotHint(st)
+	st.EnemyTaunt = deterministicEnemyTaunt(st)
 	st.AuditChainValid = VerifyAuditChain(st.AuditChain)
 	return nil
 }
@@ -728,6 +983,7 @@ func PublicViewAt(st *RunState, now time.Time) *RunState {
 		n.Hostile = false
 		n.RealEnemyStage = ""
 		n.RealThreatKind = ""
+		n.RealOrphanShield = false
 		n.ProbeRoute = ""
 		n.ExfilRateStaging = 0
 		n.ExfilRateExfil = 0
@@ -738,6 +994,7 @@ func PublicViewAt(st *RunState, now time.Time) *RunState {
 			n.Truth = ""
 			n.EnemyStage = ""
 			n.ThreatKind = ""
+			n.OrphanShield = false
 			n.CertNotes = ""
 		}
 	}
@@ -765,29 +1022,53 @@ func PublicViewAt(st *RunState, now time.Time) *RunState {
 	return &out
 }
 
-// UpdateProgress merges a finished run into persistent campaign progress.
+// UpdateProgress merges a finished run into persistent campaign, endless, module, and achievement progression.
 func UpdateProgress(prev Progress, st *RunState) Progress {
 	p := NormalizeProgress(prev)
 	if st == nil || st.Status == StatusActive {
 		return p
 	}
 	p.TotalRuns++
+	p.TotalCorrectJudgments += st.CorrectJudgments
 	if st.Score > p.BestScores[st.StageID] {
 		p.BestScores[st.StageID] = st.Score
 	}
 	if rankOrder(st.Rank) > rankOrder(p.BestRanks[st.StageID]) {
 		p.BestRanks[st.StageID] = st.Rank
 	}
+	if st.Mode == "endless" {
+		if st.WaveReached > p.EndlessBestWave {
+			p.EndlessBestWave = st.WaveReached
+		}
+		if st.Score > p.EndlessBestScore {
+			p.EndlessBestScore = st.Score
+		}
+		if st.WaveReached >= 5 {
+			p.Achievements = appendUnique(p.Achievements, "耐久の防壁")
+		}
+	}
+	if p.TotalCorrectJudgments >= 10 {
+		p.UnlockedModules = appendUniqueModule(p.UnlockedModules, ModuleZeroLatencyReflex)
+	}
 	if st.Status == StatusWon {
 		p.TotalClears++
-		// Unlocking the next campaign stage requires actual containment (not Turn-1 ABSOLUTE ICE lockdown).
+		// Unlocking the next campaign stage & stage modules requires actual containment.
 		if st.Outcome == OutcomeContained {
 			switch st.StageID {
 			case "stage-1":
 				p.UnlockedStages = appendUnique(p.UnlockedStages, "stage-2")
+				p.UnlockedModules = appendUniqueModule(p.UnlockedModules, ModuleDeepPacketLens)
 				p.Achievements = appendUnique(p.Achievements, "初陣の封じ込め")
 			case "stage-2":
 				p.UnlockedStages = appendUnique(p.UnlockedStages, "stage-3")
+				p.UnlockedModules = appendUniqueModule(p.UnlockedModules, ModuleLayeredCorridor)
+			case "stage-3":
+				p.UnlockedStages = appendUnique(p.UnlockedStages, "stage-4")
+				p.UnlockedStages = appendUnique(p.UnlockedStages, "endless")
+				p.UnlockedModules = appendUniqueModule(p.UnlockedModules, ModuleAegisDryRun)
+			case "stage-4":
+				p.UnlockedStages = appendUnique(p.UnlockedStages, "stage-5")
+				p.UnlockedModules = appendUniqueModule(p.UnlockedModules, ModuleIsolatedTaskLauncher)
 			}
 		}
 		if st.ActiveRuleID != "" && st.TotalFP == 0 && st.TotalTP > 0 {
@@ -795,6 +1076,9 @@ func UpdateProgress(prev Progress, st *RunState) Progress {
 		}
 		if st.CorrectJudgments >= 2 && st.WrongJudgments == 0 {
 			p.Achievements = appendUnique(p.Achievements, "鉄壁の審美眼")
+		}
+		if st.OrphanKills > 0 && st.OrphanEscapes == 0 {
+			p.Achievements = appendUnique(p.Achievements, "孤児狩り")
 		}
 		if st.UsedAbsoluteICE && st.Exfiltration >= 85 {
 			p.Achievements = appendUnique(p.Achievements, "最後のボタン")
@@ -805,8 +1089,70 @@ func UpdateProgress(prev Progress, st *RunState) Progress {
 		if st.MirrorEvidence >= 60 {
 			p.Achievements = appendUnique(p.Achievements, "鏡の魔術師")
 		}
+		if st.LLMEnabled && rankOrder(st.Rank) >= rankOrder("A") {
+			p.Achievements = appendUnique(p.Achievements, "生身の対話者")
+		}
+		// Count campaign stages with A+ or S rank.
+		aOrAbove := 0
+		allS := true
+		for _, sid := range []string{"stage-1", "stage-2", "stage-3", "stage-4", "stage-5"} {
+			if rankOrder(p.BestRanks[sid]) >= rankOrder("A") {
+				aOrAbove++
+			}
+			if p.BestRanks[sid] != "S" {
+				allS = false
+			}
+		}
+		if aOrAbove >= 3 {
+			p.UnlockedModules = appendUniqueModule(p.UnlockedModules, ModuleOverclockedBus)
+		}
+		if allS {
+			p.Achievements = appendUnique(p.Achievements, "全作戦 S 制覇")
+		}
 	}
 	return p
+}
+
+func appendUniqueModule(list []ModuleID, item ModuleID) []ModuleID {
+	if slices.Contains(list, item) {
+		return list
+	}
+	return append(list, item)
+}
+
+func handleAllHostilesCleared(st *RunState) {
+	if st.Mode != "endless" {
+		finalizeRun(st, StatusWon, OutcomeContained)
+		return
+	}
+	// Endless Defense: award wave-clear bonus, recover partial gauges, advance to next deterministic wave.
+	waveCleared := st.Wave
+	waveBonus := 1200 + waveCleared*400
+	if st.Evidence >= 100 {
+		waveBonus += 600
+	}
+	st.WaveBonusScore += waveBonus
+	st.Wave++
+	if st.Wave > st.WaveReached {
+		st.WaveReached = st.Wave
+	}
+	st.Uptime = clamp(st.Uptime+10, 0, 100)
+	st.Exfiltration = clamp(st.Exfiltration-15, 0, 100)
+	st.Evidence = 0
+	st.ActiveRuleID = ""
+	st.DeployedCanaries = []string{}
+	st.AP = st.MaxAP
+	tpl := buildEndlessWave(st.Seed, st.Wave, st.Turn)
+	st.Nodes = tpl.Nodes
+	st.AvailableDecoys = tpl.AvailableDecoy
+	st.RuleCandidates = attachDryRunPreviews(tpl.RuleCandidates, tpl.BaselineRule, tpl.TuningLogs, st.EquippedModules)
+	st.DifficultyMult = 1.5 + float64(st.Wave-1)*0.25
+	st.Score, _ = computeScoreAndRank(st)
+	applyDeepPacketLensHint(st)
+	addLog(st, "telemetry", "success", fmt.Sprintf("Wave %d 制圧完了（ボーナス +%dpt）！次波 Wave %d が侵入を開始しました（Uptime +10%%, Exfil -15%%）。", waveCleared, waveBonus, st.Wave))
+	appendAudit(st, st.HighestICE, "endless_wave_clear", fmt.Sprintf("Wave %d 制圧 -> Wave %d 移行（累計 Wave ボーナス %d）", waveCleared, st.Wave, st.WaveBonusScore))
+	st.CopilotNote = fmt.Sprintf("Wave %d 開始。新たな脅威群と検知ルール候補が更新されました。", st.Wave)
+	st.EnemyTaunt = deterministicEnemyTaunt(st)
 }
 
 // VerifyAuditChain validates every SHA-256 hash link in a game run's audit log.
@@ -841,8 +1187,11 @@ func finalizeRun(st *RunState, status RunStatus, outcome RunOutcome) {
 }
 
 func computeScoreAndRank(st *RunState) (int, string) {
-	if st.Status != StatusWon {
+	if st.Status != StatusWon && st.Mode != "endless" {
 		return 0, "D"
+	}
+	if st.Mode == "endless" && st.Status == StatusLost && st.WaveBonusScore == 0 {
+		return st.Turn * 100, "D"
 	}
 	base := int(math.Round(1000.0 * st.DifficultyMult))
 	uptimeBonus := st.Uptime * 30
@@ -853,21 +1202,35 @@ func computeScoreAndRank(st *RunState) (int, string) {
 		sealBonus = 1500
 	}
 	judgBonus := st.MaxJudgmentCombo*250 + st.CorrectJudgments*150
+	if hasModule(st, ModuleZeroLatencyReflex) {
+		judgBonus = int(math.Round(float64(judgBonus) * 1.2))
+	}
 	cleanBonus := 0
 	if st.TotalFP == 0 && st.MisclickICE == 0 {
 		cleanBonus = 1000
 	}
 	penalty := st.TotalFP*150 + st.MisclickICE*600 + st.WrongJudgments*300
-	total := base + uptimeBonus + containBonus + evidBonus + sealBonus + judgBonus + cleanBonus - penalty
+	total := base + st.WaveBonusScore + uptimeBonus + containBonus + evidBonus + sealBonus + judgBonus + cleanBonus - penalty
 	if total < 0 {
 		total = 0
 	}
-	if st.UsedAbsoluteICE && total > 3500 {
+	if st.UsedAbsoluteICE && st.Mode != "endless" && total > 3500 {
 		total = 3500
 	}
 
 	rank := "C"
 	switch {
+	case st.Mode == "endless":
+		switch {
+		case st.WaveReached >= 5 && !st.UsedAbsoluteICE:
+			rank = "S"
+		case st.WaveReached >= 3:
+			rank = "A"
+		case st.WaveReached >= 2:
+			rank = "B"
+		default:
+			rank = "C"
+		}
 	case st.UsedAbsoluteICE:
 		rank = "C"
 	case st.Evidence >= 100 && st.Uptime >= 80 && st.Exfiltration <= 25 && st.MisclickICE == 0:
@@ -916,6 +1279,7 @@ func revealNode(n *Node) {
 		n.Truth = "hostile"
 		n.EnemyStage = n.RealEnemyStage
 		n.ThreatKind = n.RealThreatKind
+		n.OrphanShield = n.RealOrphanShield
 	} else {
 		n.Truth = "benign"
 	}

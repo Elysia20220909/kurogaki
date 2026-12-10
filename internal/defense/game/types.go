@@ -84,8 +84,64 @@ const (
 
 const (
 	MaxCanaries = 2
+	MaxModules  = 2
 	DefaultAP   = 3
 )
+
+// ModuleID identifies one of the 6 unlockable tactical modules (RFC 0011 §7.3).
+type ModuleID string
+
+const (
+	ModuleDeepPacketLens       ModuleID = "deep_packet_lens"
+	ModuleLayeredCorridor      ModuleID = "layered_corridor"
+	ModuleAegisDryRun          ModuleID = "aegis_dry_run"
+	ModuleZeroLatencyReflex    ModuleID = "zero_latency_reflex"
+	ModuleIsolatedTaskLauncher ModuleID = "isolated_task_launcher"
+	ModuleOverclockedBus       ModuleID = "overclocked_bus"
+)
+
+// ModuleMeta describes an unlockable tactical module in the lobby catalog.
+type ModuleMeta struct {
+	ID         ModuleID `json:"id"`
+	Name       string   `json:"name"`
+	UnlockHint string   `json:"unlock_hint"`
+	Effect     string   `json:"effect"`
+	Unlocked   bool     `json:"unlocked"`
+}
+
+// AchievementMeta describes one of the 10 achievement badges (RFC 0011 §7.4).
+type AchievementMeta struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Unlocked    bool   `json:"unlocked"`
+}
+
+// LLMProfileOption is a minimal (secret-free) profile choice for Phase 3 LLM Live Mode.
+type LLMProfileOption struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Model string `json:"model"`
+}
+
+// RunOptions configures campaign, endless, module loadout, and optional Phase 3 LLM mode.
+type RunOptions struct {
+	Mode         string     `json:"mode,omitempty"`           // "campaign" | "endless"
+	StageID      string     `json:"stage_id,omitempty"`       // "stage-1".."stage-5" | "endless"
+	Seed         int64      `json:"seed,omitempty"`           // endless deterministic seed (0 = daily UTC seed)
+	Modules      []ModuleID `json:"modules,omitempty"`        // up to 2 unlocked tactical modules
+	LLMEnabled   bool       `json:"llm_enabled,omitempty"`    // default false (deterministic)
+	LLMProfileID int64      `json:"llm_profile_id,omitempty"` // optional registered LLM profile ID
+}
+
+// RuleDryRunPreview holds real closedloop.Evaluate tuning-log metrics shown when
+// the Aegis Dry-Run Sandbox module is equipped.
+type RuleDryRunPreview struct {
+	TP        int      `json:"tp"`
+	FP        int      `json:"fp"`
+	Precision *float64 `json:"precision,omitempty"`
+	Recall    *float64 `json:"recall,omitempty"`
+}
 
 // Node represents a simulated session or task target inside the tactical map.
 // Ground-truth fields (Hostile, RealEnemyStage, RealThreatKind, ProbeRoute,
@@ -107,6 +163,11 @@ type Node struct {
 	BlockedThisTurn bool       `json:"blocked_this_turn"`
 	CanaryTripped   bool       `json:"canary_tripped"`
 	CertNotes       string     `json:"cert_notes,omitempty"`
+	// OrphanShield is true for Stage 4+ / Endless rogue tasks that fork setsid orphans
+	// (RFC 0011 §6.1). Only visible after reveal (or in finished runs).
+	OrphanShield     bool `json:"orphan_shield,omitempty"`
+	RealOrphanShield bool `json:"real_orphan_shield,omitempty"`
+	LensHint         bool `json:"lens_hint,omitempty"`
 
 	// Hidden simulation truth (omitted from PublicView when unrevealed).
 	Hostile          bool       `json:"hostile,omitempty"`
@@ -122,12 +183,13 @@ type Node struct {
 
 // RuleCandidate is a selectable AegisLoop detection rule backed by real closedloop.Rule.
 type RuleCandidate struct {
-	ID          string          `json:"id"`
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	Source      string          `json:"source"` // "copilot" | "poisoned_copilot"
-	RuleSummary string          `json:"rule_summary"`
-	Rule        closedloop.Rule `json:"rule"`
+	ID            string             `json:"id"`
+	Name          string             `json:"name"`
+	Description   string             `json:"description"`
+	Source        string             `json:"source"` // "copilot" | "poisoned_copilot"
+	RuleSummary   string             `json:"rule_summary"`
+	Rule          closedloop.Rule    `json:"rule"`
+	DryRunPreview *RuleDryRunPreview `json:"dry_run_preview,omitempty"`
 }
 
 // RuleEvalSummary records the real closedloop.Evaluate outcome for the latest turn.
@@ -213,11 +275,19 @@ type ActionRequest struct {
 // RunState holds the complete simulation state for one game run.
 type RunState struct {
 	RunID            int64            `json:"run_id,omitempty"`
-	Mode             string           `json:"mode"` // "campaign"
+	Mode             string           `json:"mode"` // "campaign" | "endless"
 	StageID          string           `json:"stage_id"`
 	StageNumber      int              `json:"stage_number"`
 	StageTitle       string           `json:"stage_title"`
 	StageBriefing    string           `json:"stage_briefing"`
+	Seed             int64            `json:"seed,omitempty"`
+	Wave             int              `json:"wave,omitempty"`
+	WaveReached      int              `json:"wave_reached,omitempty"`
+	EquippedModules  []ModuleID       `json:"equipped_modules,omitempty"`
+	LLMEnabled       bool             `json:"llm_enabled,omitempty"`
+	LLMProfileID     int64            `json:"llm_profile_id,omitempty"`
+	LLMStatus        string           `json:"llm_status,omitempty"` // "off" | "live" | "fallback"
+	EnemyTaunt       string           `json:"enemy_taunt,omitempty"`
 	DifficultyMult   float64          `json:"difficulty_mult"`
 	SimulationOnly   bool             `json:"simulation_only"`
 	Turn             int              `json:"turn"`
@@ -232,6 +302,7 @@ type RunState struct {
 	AP               int              `json:"ap"`
 	MaxAP            int              `json:"max_ap"`
 	Score            int              `json:"score"`
+	WaveBonusScore   int              `json:"wave_bonus_score,omitempty"`
 	Rank             string           `json:"rank"`
 	PerfectSeal      bool             `json:"perfect_seal"`
 	UsedAbsoluteICE  bool             `json:"used_absolute_ice"`
@@ -243,6 +314,8 @@ type RunState struct {
 	TotalFP          int              `json:"total_fp"`
 	MisclickICE      int              `json:"misclick_ice"`
 	MirrorEvidence   int              `json:"mirror_evidence"`
+	OrphanKills      int              `json:"orphan_kills,omitempty"`
+	OrphanEscapes    int              `json:"orphan_escapes,omitempty"`
 	Nodes            []Node           `json:"nodes"`
 	DeployedCanaries []string         `json:"deployed_canaries"`
 	AvailableDecoys  []string         `json:"available_decoys"`
@@ -263,12 +336,16 @@ type RunState struct {
 
 // Progress holds persisted player campaign progression across runs.
 type Progress struct {
-	UnlockedStages []string          `json:"unlocked_stages"`
-	BestScores     map[string]int    `json:"best_scores"`
-	BestRanks      map[string]string `json:"best_ranks"`
-	Achievements   []string          `json:"achievements"`
-	TotalClears    int               `json:"total_clears"`
-	TotalRuns      int               `json:"total_runs"`
+	UnlockedStages        []string          `json:"unlocked_stages"`
+	UnlockedModules       []ModuleID        `json:"unlocked_modules"`
+	BestScores            map[string]int    `json:"best_scores"`
+	BestRanks             map[string]string `json:"best_ranks"`
+	Achievements          []string          `json:"achievements"`
+	TotalClears           int               `json:"total_clears"`
+	TotalRuns             int               `json:"total_runs"`
+	TotalCorrectJudgments int               `json:"total_correct_judgments"`
+	EndlessBestWave       int               `json:"endless_best_wave"`
+	EndlessBestScore      int               `json:"endless_best_score"`
 }
 
 // StageMeta describes a campaign stage in the catalog response.
@@ -299,9 +376,14 @@ type ActionMeta struct {
 
 // CatalogResponse is returned by GET /api/game/catalog.
 type CatalogResponse struct {
-	Title          string       `json:"title"`
-	SimulationOnly bool         `json:"simulation_only"`
-	Stages         []StageMeta  `json:"stages"`
-	Actions        []ActionMeta `json:"actions"`
-	Progress       Progress     `json:"progress"`
+	Title           string             `json:"title"`
+	SimulationOnly  bool               `json:"simulation_only"`
+	Stages          []StageMeta        `json:"stages"`
+	Actions         []ActionMeta       `json:"actions"`
+	Modules         []ModuleMeta       `json:"modules"`
+	Achievements    []AchievementMeta  `json:"achievements"`
+	EndlessUnlocked bool               `json:"endless_unlocked"`
+	DailySeed       int64              `json:"daily_seed"`
+	LLMProfiles     []LLMProfileOption `json:"llm_profiles,omitempty"`
+	Progress        Progress           `json:"progress"`
 }

@@ -7,9 +7,11 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/Autumn-27/norma/llm"
 	"github.com/Elysia20220909/kurogaki/internal/core/db"
 	"github.com/Elysia20220909/kurogaki/internal/defense/game"
 )
@@ -27,12 +29,13 @@ type gameStore interface {
 // memGameStore provides an isolated, thread-safe in-memory store when no PG DB
 // is attached (unit tests). Production server runs always use *db.DB.
 type memGameStore struct {
-	mu       sync.Mutex
-	nextID   int64
-	progress game.Progress
-	runs     map[int64]*game.RunState
-	started  map[int64]time.Time
-	finished map[int64]*time.Time
+	mu             sync.Mutex
+	nextID         int64
+	progress       game.Progress
+	runs           map[int64]*game.RunState
+	started        map[int64]time.Time
+	finished       map[int64]*time.Time
+	flavorOverride game.FlavorCompleter
 }
 
 func newMemGameStore() *memGameStore {
@@ -117,6 +120,9 @@ func (m *memGameStore) ListGameHistory(_ context.Context, limit int) ([]db.GameH
 			ID:           id,
 			Mode:         st.Mode,
 			StageID:      st.StageID,
+			Seed:         st.Seed,
+			WaveReached:  st.WaveReached,
+			LLMEnabled:   st.LLMEnabled,
 			Status:       string(st.Status),
 			Outcome:      string(st.Outcome),
 			Rank:         st.Rank,
@@ -196,6 +202,70 @@ func writeGameErr(w http.ResponseWriter, err error) {
 	}
 }
 
+type serverGameFlavorCompleter struct {
+	s         *Server
+	profileID int64
+}
+
+func (s *Server) gameFlavorCompleter(profileID int64) game.FlavorCompleter {
+	if s.m == nil || s.m.pg == nil {
+		s.gameMemMu.Lock()
+		ov := game.FlavorCompleter(nil)
+		if s.gameMem != nil {
+			ov = s.gameMem.flavorOverride
+		}
+		s.gameMemMu.Unlock()
+		if ov != nil {
+			return ov
+		}
+	}
+	return serverGameFlavorCompleter{s: s, profileID: profileID}
+}
+
+func (c serverGameFlavorCompleter) CompleteFlavor(ctx context.Context, systemPrompt, userPrompt string, maxTokens int) (string, error) {
+	if c.s == nil || c.s.m == nil || c.s.m.pg == nil || c.profileID <= 0 {
+		return "", errors.New("no llm profile configured")
+	}
+	cfg, ok := c.s.loadProfileConfig(c.profileID)
+	if !ok {
+		return "", errors.New("llm profile unavailable")
+	}
+	cfg.Retry.ConnectAttempts = -1
+	cfg.Retry.EmptyAttempts = -1
+	prov, err := cfg.NewProvider()
+	if err != nil {
+		return "", err
+	}
+	req := llm.CompletionRequest{
+		System:    []string{systemPrompt},
+		Messages:  []llm.Message{{Role: llm.RoleUser, Content: []llm.ContentBlock{{Type: llm.BlockText, Text: userPrompt}}}},
+		MaxTokens: maxTokens,
+	}
+	var msg llm.Message
+	if !cfg.Stream {
+		msg, _, _, err = prov.Complete(ctx, req)
+	} else {
+		var acc llm.Accumulator
+		for ev, serr := range prov.Stream(ctx, req) {
+			if serr != nil {
+				return "", serr
+			}
+			acc.Add(ev)
+		}
+		msg = acc.Message()
+	}
+	if err != nil {
+		return "", err
+	}
+	var sb strings.Builder
+	for _, b := range msg.Content {
+		if b.Type == llm.BlockText {
+			sb.WriteString(b.Text)
+		}
+	}
+	return sb.String(), nil
+}
+
 // GET /api/game/catalog
 func (s *Server) gameCatalog(w http.ResponseWriter, r *http.Request) {
 	prog, err := s.gameRepo().GetGameProgress(r.Context())
@@ -203,17 +273,37 @@ func (s *Server) gameCatalog(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "作戦カタログを読み込めません")
 		return
 	}
-	writeJSON(w, http.StatusOK, game.Catalog(prog))
+	cat := game.Catalog(prog)
+	if s.m != nil && s.m.pg != nil {
+		if profs, err := s.m.pg.ListProfiles(); err == nil {
+			for _, p := range profs {
+				if p.APIKeyHint == "" || p.APIKeyUnreadable || p.ProxyUnreadable {
+					continue
+				}
+				cat.LLMProfiles = append(cat.LLMProfiles, game.LLMProfileOption{
+					ID:    p.ID,
+					Name:  p.Name,
+					Model: p.Model,
+				})
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, cat)
 }
 
 // POST /api/game/runs
 func (s *Server) gameCreateRun(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		StageID string `json:"stage_id"`
-	}
+	var req game.RunOptions
 	if err := decodeStrictGameJSON(w, r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "リクエスト形式が不正です")
 		return
+	}
+	if req.LLMEnabled && req.LLMProfileID <= 0 {
+		if s.m != nil && s.m.pg != nil {
+			if act, err := s.m.pg.ActiveProfile(); err == nil && act != nil {
+				req.LLMProfileID = act.ID
+			}
+		}
 	}
 	repo := s.gameRepo()
 	prog, err := repo.GetGameProgress(r.Context())
@@ -221,10 +311,13 @@ func (s *Server) gameCreateRun(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "進行状況を読み込めません")
 		return
 	}
-	st, err := game.NewRun(req.StageID, prog)
+	st, err := game.NewRunWithOptions(req, prog)
 	if err != nil {
 		writeGameErr(w, err)
 		return
+	}
+	if st.LLMEnabled {
+		game.EnrichTurnFlavor(r.Context(), st, s.gameFlavorCompleter(st.LLMProfileID))
 	}
 	saved, err := repo.CreateGameRun(r.Context(), st)
 	if err != nil {
@@ -328,6 +421,21 @@ func (s *Server) gameResolveTurn(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeGameErr(w, err)
 		return
+	}
+	// Phase 3 optional LLM flavor runs outside the DB row lock so network latency never blocks PG.
+	if st.Status == game.StatusActive && st.LLMEnabled {
+		flavorSnap := cloneRunState(st)
+		game.EnrichTurnFlavor(r.Context(), flavorSnap, s.gameFlavorCompleter(st.LLMProfileID))
+		if updated, nextProg, uErr := s.gameRepo().MutateGameRun(r.Context(), id, func(cur *game.RunState) error {
+			if cur.Turn == flavorSnap.Turn {
+				cur.CopilotNote = flavorSnap.CopilotNote
+				cur.EnemyTaunt = flavorSnap.EnemyTaunt
+				cur.LLMStatus = flavorSnap.LLMStatus
+			}
+			return nil
+		}); uErr == nil {
+			st, prog = updated, nextProg
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"run":      game.PublicView(st),

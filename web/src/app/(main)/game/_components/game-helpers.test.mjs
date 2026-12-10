@@ -44,6 +44,15 @@ test("canRunNodeAction enforces AP, node kind, and phase guards", () => {
   assert.equal(canRunNodeAction("cert_inspect", { status: "active", phase: "INTERRUPT", ap: 3 }, sessionNode).ok, false);
   assert.equal(actionCost("absolute_ice"), 0);
   assert.equal(actionCost("black_ice_kill"), 2);
+  assert.equal(actionCost("black_ice_kill", ["isolated_task_launcher"]), 1);
+  assert.equal(
+    canRunNodeAction("black_ice_kill", { status: "active", phase: "COMMAND", ap: 1, equipped_modules: ["isolated_task_launcher"] }, taskNode).ok,
+    true,
+  );
+  assert.equal(
+    canRunNodeAction("black_ice_kill", { status: "active", phase: "COMMAND", ap: 1 }, taskNode).ok,
+    false,
+  );
 });
 
 test("formatRatioPct and rankBadgeClass handle edge values", () => {

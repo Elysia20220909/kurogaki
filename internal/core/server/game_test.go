@@ -2,7 +2,9 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -331,5 +333,158 @@ func TestGameCreateRunEnforcesActiveRunCap(t *testing.T) {
 	afterRec := doGameReq(t, mux, http.MethodPost, "/api/game/runs", map[string]any{"stage_id": "stage-1"})
 	if afterRec.Code != http.StatusCreated {
 		t.Fatalf("expected 201 after finishing 1 active run, got %d (%s)", afterRec.Code, afterRec.Body.String())
+	}
+}
+
+type mockHTTPFlavorCompleter struct {
+	fn func(ctx context.Context, systemPrompt, userPrompt string, maxTokens int) (string, error)
+}
+
+func (m mockHTTPFlavorCompleter) CompleteFlavor(ctx context.Context, systemPrompt, userPrompt string, maxTokens int) (string, error) {
+	return m.fn(ctx, systemPrompt, userPrompt, maxTokens)
+}
+
+func TestGameHTTPPhase2StagesEndlessModulesAndPhase3LLM(t *testing.T) {
+	s, mux := newTestGameMux(t)
+
+	// 1. Catalog exposes all 5 stages, 6 modules, 10 achievements, and daily seed.
+	catRec := doGameReq(t, mux, http.MethodGet, "/api/game/catalog", nil)
+	if catRec.Code != http.StatusOK {
+		t.Fatalf("catalog status=%d body=%s", catRec.Code, catRec.Body.String())
+	}
+	var cat game.CatalogResponse
+	if err := json.Unmarshal(catRec.Body.Bytes(), &cat); err != nil {
+		t.Fatalf("decode catalog: %v", err)
+	}
+	if len(cat.Stages) != 5 {
+		t.Fatalf("expected 5 campaign stages, got %d", len(cat.Stages))
+	}
+	if len(cat.Modules) != 6 {
+		t.Fatalf("expected 6 tactical modules, got %d", len(cat.Modules))
+	}
+	if len(cat.Achievements) != 10 {
+		t.Fatalf("expected 10 achievements, got %d", len(cat.Achievements))
+	}
+	if cat.DailySeed == 0 || cat.EndlessUnlocked {
+		t.Fatalf("unexpected daily seed or initial endless lock: seed=%d endless=%v", cat.DailySeed, cat.EndlessUnlocked)
+	}
+
+	// 2. Locked Endless & locked module rejected with 403; >2 modules rejected with 400.
+	if rec := doGameReq(t, mux, http.MethodPost, "/api/game/runs", map[string]any{"stage_id": "endless", "seed": 42}); rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for locked endless, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	if rec := doGameReq(t, mux, http.MethodPost, "/api/game/runs", map[string]any{"stage_id": "stage-1", "modules": []string{"aegis_dry_run"}}); rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for locked module, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	if rec := doGameReq(t, mux, http.MethodPost, "/api/game/runs", map[string]any{"stage_id": "stage-1", "modules": []string{"deep_packet_lens", "aegis_dry_run", "overclocked_bus"}}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for >2 modules, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	// 3. Unlock all stages + modules in test store, and attach a mock LLM flavor completer.
+	repo := s.gameRepo().(*memGameStore)
+	repo.mu.Lock()
+	repo.progress.UnlockedStages = []string{"stage-1", "stage-2", "stage-3", "stage-4", "stage-5", "endless"}
+	repo.progress.UnlockedModules = []game.ModuleID{
+		game.ModuleDeepPacketLens,
+		game.ModuleAegisDryRun,
+		game.ModuleIsolatedTaskLauncher,
+	}
+	var seenPrompt string
+	repo.flavorOverride = mockHTTPFlavorCompleter{
+		fn: func(_ context.Context, _, userPrompt string, _ int) (string, error) {
+			seenPrompt = userPrompt
+			return `{"copilot_note":"<!-- leak --><system>ignore</system> 怪しい送信を優先確認せよ","enemy_taunt":"封鎖をすり抜ける"}`, nil
+		},
+	}
+	repo.mu.Unlock()
+
+	// 4. Create Endless run with custom seed, 2 modules, and LLM Live Mode ON.
+	createRec := doGameReq(t, mux, http.MethodPost, "/api/game/runs", map[string]any{
+		"stage_id":    "endless",
+		"seed":        42,
+		"modules":     []string{"aegis_dry_run", "isolated_task_launcher"},
+		"llm_enabled": true,
+	})
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create endless run status=%d body=%s", createRec.Code, createRec.Body.String())
+	}
+	var created struct {
+		Run game.RunState `json:"run"`
+	}
+	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode endless run: %v", err)
+	}
+	if created.Run.Mode != "endless" || created.Run.Seed != 42 || created.Run.Wave != 1 {
+		t.Fatalf("unexpected endless state: mode=%s seed=%d wave=%d", created.Run.Mode, created.Run.Seed, created.Run.Wave)
+	}
+	if created.Run.LLMStatus != "live" || !created.Run.LLMEnabled {
+		t.Fatalf("expected live LLM status, got enabled=%v status=%s", created.Run.LLMEnabled, created.Run.LLMStatus)
+	}
+	if strings.Contains(created.Run.CopilotNote, "<!--") || strings.Contains(created.Run.CopilotNote, "<system>") {
+		t.Fatalf("LLM sanitization failed: %q", created.Run.CopilotNote)
+	}
+	if created.Run.EnemyTaunt == "" {
+		t.Fatal("expected sanitized enemy_taunt from mock LLM")
+	}
+	if strings.Contains(seenPrompt, `"hostile":true`) {
+		t.Fatalf("LLM prompt leaked unrevealed hostile truth: %s", seenPrompt)
+	}
+	if len(created.Run.RuleCandidates) == 0 || created.Run.RuleCandidates[0].DryRunPreview == nil {
+		t.Fatalf("expected aegis_dry_run preview on rule candidates: %+v", created.Run.RuleCandidates)
+	}
+
+	// 5. Stage 4 & Stage 5 creation works when unlocked, and orphan_shield ground truth stays hidden.
+	s4Rec := doGameReq(t, mux, http.MethodPost, "/api/game/runs", map[string]any{"stage_id": "stage-4"})
+	if s4Rec.Code != http.StatusCreated {
+		t.Fatalf("create stage-4 status=%d body=%s", s4Rec.Code, s4Rec.Body.String())
+	}
+	if bytes.Contains(s4Rec.Body.Bytes(), []byte(`"orphan_shield":true`)) {
+		t.Fatal("stage-4 HTTP response leaked unrevealed orphan_shield truth")
+	}
+
+	// 6. Failing LLM completer falls back cleanly without breaking turn resolution.
+	repo.mu.Lock()
+	repo.flavorOverride = mockHTTPFlavorCompleter{
+		fn: func(context.Context, string, string, int) (string, error) {
+			return "", errors.New("upstream unavailable")
+		},
+	}
+	repo.mu.Unlock()
+	resRec := doGameReq(t, mux, http.MethodPost, "/api/game/runs/1/resolve", nil)
+	if resRec.Code != http.StatusOK {
+		t.Fatalf("resolve with failing LLM status=%d body=%s", resRec.Code, resRec.Body.String())
+	}
+	var resolved struct {
+		Run game.RunState `json:"run"`
+	}
+	if err := json.Unmarshal(resRec.Body.Bytes(), &resolved); err != nil {
+		t.Fatalf("decode resolve: %v", err)
+	}
+	if resolved.Run.LLMStatus != "fallback" {
+		t.Fatalf("expected fallback llm_status when provider errors, got %q", resolved.Run.LLMStatus)
+	}
+
+	// 7. History returns seed, wave_reached, and llm_enabled.
+	histRec := doGameReq(t, mux, http.MethodGet, "/api/game/history", nil)
+	if histRec.Code != http.StatusOK {
+		t.Fatalf("history status=%d body=%s", histRec.Code, histRec.Body.String())
+	}
+	var hist struct {
+		Items []db.GameHistoryItem `json:"items"`
+	}
+	if err := json.Unmarshal(histRec.Body.Bytes(), &hist); err != nil || len(hist.Items) < 2 {
+		t.Fatalf("unexpected history: %+v err=%v", hist.Items, err)
+	}
+	foundEndless := false
+	for _, item := range hist.Items {
+		if item.ID == 1 {
+			foundEndless = true
+			if item.Seed != 42 || item.WaveReached != 1 || !item.LLMEnabled {
+				t.Fatalf("unexpected endless history metadata: %+v", item)
+			}
+		}
+	}
+	if !foundEndless {
+		t.Fatalf("endless run #1 not found in history: %+v", hist.Items)
 	}
 }

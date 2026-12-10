@@ -1753,6 +1753,51 @@ export type GameActionID =
   | "black_ice_kill"
   | "absolute_ice";
 
+export type GameModuleID =
+  | "deep_packet_lens"
+  | "layered_corridor"
+  | "aegis_dry_run"
+  | "zero_latency_reflex"
+  | "isolated_task_launcher"
+  | "overclocked_bus";
+
+export interface GameModuleMeta {
+  id: GameModuleID;
+  name: string;
+  unlock_hint: string;
+  effect: string;
+  unlocked: boolean;
+}
+
+export interface GameAchievementMeta {
+  id: string;
+  name: string;
+  description: string;
+  unlocked: boolean;
+}
+
+export interface GameLLMProfileOption {
+  id: number;
+  name: string;
+  model: string;
+}
+
+export interface GameRunOptions {
+  mode?: "campaign" | "endless";
+  stage_id?: string;
+  seed?: number;
+  modules?: GameModuleID[];
+  llm_enabled?: boolean;
+  llm_profile_id?: number;
+}
+
+export interface GameRuleDryRunPreview {
+  tp: number;
+  fp: number;
+  precision?: number | null;
+  recall?: number | null;
+}
+
 export interface GameNode {
   id: string;
   name: string;
@@ -1769,6 +1814,8 @@ export interface GameNode {
   blocked_this_turn: boolean;
   canary_tripped: boolean;
   cert_notes?: string;
+  orphan_shield?: boolean;
+  lens_hint?: boolean;
 }
 
 export interface GameRuleCandidate {
@@ -1777,6 +1824,7 @@ export interface GameRuleCandidate {
   description: string;
   source: "copilot" | "poisoned_copilot" | string;
   rule_summary: string;
+  dry_run_preview?: GameRuleDryRunPreview;
 }
 
 export interface GameRuleEvalSummary {
@@ -1846,6 +1894,14 @@ export interface GameRunState {
   stage_number: number;
   stage_title: string;
   stage_briefing: string;
+  seed?: number;
+  wave?: number;
+  wave_reached?: number;
+  equipped_modules?: GameModuleID[];
+  llm_enabled?: boolean;
+  llm_profile_id?: number;
+  llm_status?: "off" | "live" | "fallback" | string;
+  enemy_taunt?: string;
   difficulty_mult: number;
   simulation_only: boolean;
   turn: number;
@@ -1860,6 +1916,7 @@ export interface GameRunState {
   ap: number;
   max_ap: number;
   score: number;
+  wave_bonus_score?: number;
   rank: string;
   perfect_seal: boolean;
   used_absolute_ice: boolean;
@@ -1871,6 +1928,8 @@ export interface GameRunState {
   total_fp: number;
   misclick_ice: number;
   mirror_evidence?: number;
+  orphan_kills?: number;
+  orphan_escapes?: number;
   nodes: GameNode[];
   deployed_canaries: string[];
   available_decoys: string[];
@@ -1888,11 +1947,15 @@ export interface GameRunState {
 
 export interface GameProgress {
   unlocked_stages: string[];
+  unlocked_modules?: GameModuleID[];
   best_scores: Record<string, number>;
   best_ranks: Record<string, string>;
   achievements: string[];
   total_clears: number;
   total_runs: number;
+  total_correct_judgments?: number;
+  endless_best_wave?: number;
+  endless_best_score?: number;
 }
 
 export interface GameStageMeta {
@@ -1924,6 +1987,11 @@ export interface GameCatalogResponse {
   simulation_only: boolean;
   stages: GameStageMeta[];
   actions: GameActionMeta[];
+  modules: GameModuleMeta[];
+  achievements: GameAchievementMeta[];
+  endless_unlocked: boolean;
+  daily_seed: number;
+  llm_profiles?: GameLLMProfileOption[];
   progress: GameProgress;
 }
 
@@ -1931,6 +1999,9 @@ export interface GameHistoryItem {
   id: number;
   mode: string;
   stage_id: string;
+  seed?: number;
+  wave_reached?: number;
+  llm_enabled?: boolean;
   status: string;
   outcome: string;
   rank: string;

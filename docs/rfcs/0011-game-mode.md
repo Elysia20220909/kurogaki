@@ -1,6 +1,6 @@
 # RFC 0011：KUROGAKI // CONTAINMENT OPS — 封じ込め作戦室（本体内蔵ゲームモード）
 
-- 状態：承認済み・Phase 1 MVP 実装完了（2026-12-07。Stage 1〜3・`game/` 決定論エンジン＋`closedloop` 実評価・`/api/game/*`・`db/game.go`・`/game` タクティカル SOC 指令室 UI。Phase 2/3 は未着手）
+- 状態：承認済み・Phase 1〜3 実装完了（2026-12-10。全 5 キャンペーン作戦・Endless Defense・6 戦術モジュール・10 実績・任意 LLM Live 演出ラッパー＋即時フォールバック・`/api/game/*`・`db/game.go`・`/game` UI を実装・単体/HTTP テスト検証済み。外部実 LLM プロバイダーとの対話品質のみ `UNTESTED`）
 - 作成：2026-12-07
 - 対象（予定）：ゲームエンジン（`game/`）、HTTP API（`server/game.go`）、永続化（`db/game.go`）、作戦室 UI（`web/src/app/(main)/game/`、`web/src/navigation/sidebar/sidebar-items.ts`）
 - 再利用する既存資産：検知ルール評価（`closedloop/evaluate.go`）、判断試験設問・非信頼データ枠（`judgment/quiz.go`、`untrusted/frame.go`）、ICE 5 段階・Liminal 語彙モデル（`ice/ice.go`、`ice/liminal.go`）、LLM プロファイル基盤（`server/llmpool.go`）

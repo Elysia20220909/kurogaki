@@ -53,6 +53,7 @@ import type {
   GameHistoryItem,
   GameInterruptResult,
   GameProgress,
+  GameRunOptions,
   GameRunState,
   ICEDecoysResponse,
   ICEEvidenceResponse,
@@ -1344,7 +1345,11 @@ export const api = {
 
   // ---- KUROGAKI // CONTAINMENT OPS (RFC 0011) ----
   gameCatalog: () => get<GameCatalogResponse>(`/game/catalog`),
-  gameCreateRun: (stage_id: string) => post<{ run: GameRunState; progress: GameProgress }>(`/game/runs`, { stage_id }),
+  gameCreateRun: (input: string | GameRunOptions) =>
+    post<{ run: GameRunState; progress: GameProgress }>(
+      `/game/runs`,
+      typeof input === "string" ? { stage_id: input } : input,
+    ),
   gameGetRun: (id: number) => get<{ run: GameRunState }>(`/game/runs/${id}`),
   gameApplyAction: (
     id: number,
