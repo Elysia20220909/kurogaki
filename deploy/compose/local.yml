@@ -58,7 +58,7 @@ services:
       - ../../skills:/app/skills
       - ../../.local-runtime:/app/keys
       - type: bind
-        source: ./.local-runtime/jwt.key
+        source: ../../.local-runtime/jwt.key
         target: /app/jwt.key
         read_only: true
         bind:

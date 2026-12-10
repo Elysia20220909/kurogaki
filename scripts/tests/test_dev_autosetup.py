@@ -418,7 +418,7 @@ class DockerCompatibilityTests(unittest.TestCase):
     def test_gitignore_excludes_runtime_and_env_but_allows_example(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            (repo / ".gitignore").write_bytes((SOURCE.parent.parent / ".gitignore").read_bytes())
+            (repo / ".gitignore").write_bytes((SOURCE.parents[2] / ".gitignore").read_bytes())
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             paths = ["jwt.key", ".env", ".env.local", ".env.test", "config.json", "data/ca.key",
                      ".local-runtime/dev-autosetup/admin-credentials.json", "scripts/__pycache__/file.pyc"]

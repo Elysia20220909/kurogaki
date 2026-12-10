@@ -84,13 +84,13 @@ services:
       - ../../lab/purple/collector:/app:ro
       - ../../evidence-local/purple-lab/logs:/logs
       - type: bind
-        source: ./.local-runtime/purple-lab/hec-token
+        source: ../../.local-runtime/purple-lab/hec-token
         target: /run/lab-secrets/hec-token
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./.local-runtime/purple-lab/splunk-hec.sha256
+        source: ../../.local-runtime/purple-lab/splunk-hec.sha256
         target: /run/lab-secrets/splunk-hec.sha256
         read_only: true
         bind:
