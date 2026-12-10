@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"io"
 	"net/http"
 	"os"
@@ -130,6 +132,53 @@ func TestEmbeddedReleasePQKeysAreValid(t *testing.T) {
 		if err := pub.UnmarshalBinary(raw); err != nil {
 			t.Fatalf("releasePQKeys[%d] UnmarshalBinary failed: %v", i, err)
 		}
+	}
+}
+
+// Kurogaki のリリース署名鍵は派生元の ARTEX 鍵と完全に分離されており、主鍵・予備鍵が重複しないこと。
+func TestEmbeddedReleaseKeysAreDedicatedToKurogaki(t *testing.T) {
+	legacyEd25519 := map[string]bool{
+		"8n2r3qcklqC3JXAPITW4M8WYSEfaLMMdUbfl1b/DlX8=": true,
+		"YqocfGSc1DbeapVcaco6GRjb6/uI4W3krCP52OKSArc=": true,
+	}
+	legacyPQSHA256 := map[string]bool{
+		"9a6b0dd956718ce4fc15db59504c64b22843ff7f3bd02798b38235f65a5f66a0": true,
+		"f4f29af1c2d1fd1161f62e09aad2bac704e35a659d16257d1fc2646dc6fd1119": true,
+	}
+
+	if len(releaseKeys) < 2 {
+		t.Fatalf("releaseKeys has %d entries, want at least 2 (primary + backup)", len(releaseKeys))
+	}
+	seenEd := make(map[string]bool, len(releaseKeys))
+	for i, k := range releaseKeys {
+		trimmed := strings.TrimSpace(k)
+		if legacyEd25519[trimmed] {
+			t.Errorf("releaseKeys[%d] reuses a legacy ARTEX Ed25519 public key", i)
+		}
+		if seenEd[trimmed] {
+			t.Errorf("releaseKeys[%d] duplicates another Ed25519 key", i)
+		}
+		seenEd[trimmed] = true
+	}
+
+	if len(releasePQKeys) < 2 {
+		t.Fatalf("releasePQKeys has %d entries, want at least 2 (primary + backup)", len(releasePQKeys))
+	}
+	seenPQ := make(map[string]bool, len(releasePQKeys))
+	for i, k := range releasePQKeys {
+		raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(k))
+		if err != nil {
+			t.Fatalf("releasePQKeys[%d] decode failed: %v", i, err)
+		}
+		sum := sha256.Sum256(raw)
+		fp := hex.EncodeToString(sum[:])
+		if legacyPQSHA256[fp] {
+			t.Errorf("releasePQKeys[%d] reuses a legacy ARTEX ML-DSA-87 public key (sha256=%s)", i, fp)
+		}
+		if seenPQ[fp] {
+			t.Errorf("releasePQKeys[%d] duplicates another ML-DSA-87 key (sha256=%s)", i, fp)
+		}
+		seenPQ[fp] = true
 	}
 }
 

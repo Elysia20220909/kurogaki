@@ -2,7 +2,7 @@
 
 > 英語版は [MAINTAINING.en.md](MAINTAINING.en.md) です。
 
-この文書は、**メンテナー**が派生元リポジトリ `Autumn-27/artex`（2026-12 時点で GitHub 上に公開なし） の
+この文書は、**メンテナー**が派生元リポジトリ `Autumn-27/artex`（2026-12 時点で GitHub 上に公開なし）の
 変更に追いつきながら、日本語を既定とするローカライズを維持する手順です。貢献範囲、法的責任、
 ローカライズ方針は [CONTRIBUTING.md](CONTRIBUTING.md) に、利用者向けの案内は [README.md](README.md) に
 あります。この文書は、その方針を **実際にどう執行するか** に集中します。

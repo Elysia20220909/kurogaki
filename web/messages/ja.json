@@ -4393,7 +4393,7 @@
     "offset": "{n}件目以降を検索"
   },
   "Aegis": {
-    "attribution": "Kurogaki ベースの防御・検知改善",
+    "attribution": "防御中心のセキュリティ運用",
     "refresh": "再読み込み",
     "open": "開く",
     "all": "すべて見る",

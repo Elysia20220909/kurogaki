@@ -197,7 +197,7 @@ function mockReport(_task?: string): string {
 
 ## 概要
 - 範囲: example.com (www / admin / api / shop / vpn のサブドメインを含む)
-- 確認した発見: 6 件 (高 3 · 中 3 · 低 2)
+- 確認した発見: 8 件 (高 3 · 中 3 · 低 2)
 - エンジンモード: exploring
 
 ## 主要な発見

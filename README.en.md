@@ -67,7 +67,7 @@ The three defensive screens were captured on 2026-12-10. They show the initial s
 
 ### Full build (attack simulation)
 
-The three screens below show the current Japanese UI (captured on 2026-12-10). The data is the demo data of the mock preview (`NEXT_PUBLIC_MOCK=1`): every target uses the RFC 2606 reserved domain `example.com` and private address ranges. All three screens appear only in the build that includes attack simulation.
+The three screens below show the current Japanese UI (captured on 2026-12-10). The data is the demo data of the mock preview (`NEXT_PUBLIC_MOCK=1`): every target uses the RFC 2606 reserved domain `example.com`, RFC 5737 documentation addresses (`203.0.113.0/24`, `198.51.100.20`), and private address ranges. All three screens appear only in the build that includes attack simulation.
 
 <p align="center">
   <img src="screenshots/ja/dashboard.png" width="900" alt="Assessment status: the attack-simulation overview"><br>
