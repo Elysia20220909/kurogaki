@@ -2,7 +2,7 @@
 
 > [日本語](deployment.md) · English
 >
-> The standard entry point of this extension is `./scripts/local-start.sh` (["First run" in the README](../../README.en.md#first-run)). This document collects the other configurations.
+> The standard entry point of this extension is `./scripts/dev/local-start.sh` (["First run" in the README](../../README.en.md#first-run)). This document collects the other configurations.
 
 ## The configuration that uses the upstream image (`docker-compose.yml`)
 
@@ -10,7 +10,7 @@ The existing `docker-compose.yml` is a reference configuration that assumes the 
 
 ## Other installation methods
 
-The legacy install script (`./install.sh`) and precompiled binaries remain available, but **`./scripts/local-start.sh`** is the standard entry point for deploying and running Kurogaki.
+The legacy install script (`./install.sh`) and precompiled binaries remain available, but **`./scripts/dev/local-start.sh`** is the standard entry point for deploying and running Kurogaki.
 
 The manual source build below is a reference procedure for developers who manage Go, Node.js, and PostgreSQL themselves. Unlike the standard Docker path, it requires you to provide the database connection and the execution tools separately.
 - **Single-binary build from source:**

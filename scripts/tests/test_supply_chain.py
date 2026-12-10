@@ -59,6 +59,8 @@ class SupplyChainPolicyTests(unittest.TestCase):
         self.assertIn("id-token: write", text)
         self.assertIn("attestations: write", text)
         self.assertIn("./scripts/release/verify-release-tag.sh", text)
+        self.assertIn("SHA256SUMS.mldsa87.sig", text)
+        self.assertNotIn("SHA256SUMS.pq.sig", text)
 
     def test_npm_ci_uses_ignore_scripts_in_build_and_update_scripts(self):
         for name in ("scripts/release/build.sh", "update.sh"):
@@ -101,6 +103,32 @@ class SupplyChainPolicyTests(unittest.TestCase):
         )
         res_unsigned = subprocess.run([sh, str(script), "v0.0.1", str(signers)], cwd=tmp, capture_output=True, text=True)
         self.assertNotEqual(res_unsigned.returncode, 0, "unsigned tag must be rejected when signers are configured")
+
+        # OpenPGP .asc signers: unsigned tag MUST also be rejected fail-closed!
+        asc_src = ROOT / ".github" / "release-signers.asc"
+        self.assertTrue(asc_src.is_file(), ".github/release-signers.asc must exist")
+        asc_text = asc_src.read_text(encoding="utf-8")
+        self.assertIn("-----BEGIN PGP PUBLIC KEY BLOCK-----", asc_text)
+        self.assertNotIn("PRIVATE KEY", asc_text)
+
+        res_pgp_unsigned = subprocess.run(
+            [sh, str(script), "v0.0.1", str(empty_signers), str(asc_src)],
+            cwd=tmp,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(res_pgp_unsigned.returncode, 0, "unsigned tag must be rejected when OpenPGP .asc signers are configured")
+
+        # Refuse any .asc file accidentally containing a PRIVATE KEY header.
+        bad_asc = tmp / "bad-signers.asc"
+        bad_asc.write_text("-----BEGIN PGP PUBLIC KEY BLOCK-----\n-----BEGIN PGP PRIVATE KEY BLOCK-----\n", encoding="utf-8")
+        res_bad_asc = subprocess.run(
+            [sh, str(script), "v0.0.1", str(empty_signers), str(bad_asc)],
+            cwd=tmp,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(res_bad_asc.returncode, 0, "private key material in signers.asc must be refused")
 
     def test_security_and_release_docs_state_manual_update_policy(self):
         sec_ja = (ROOT / "SECURITY.md").read_text(encoding="utf-8")

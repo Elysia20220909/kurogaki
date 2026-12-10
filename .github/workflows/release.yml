@@ -1,7 +1,7 @@
 # タグ v* を push すると、画面のワンクリックアップデートが受け取れる GitHub Release の下書きを作る。
 # 参照先は selfupdate.Repo（Elysia20220909/kurogaki）のみ。
 # ここでは下書き・SBOM・ビルド来歴証明までを作る。管理者が手元で scripts/release/sign-release.sh を実行すると、
-# SHA256SUMS.sig（Ed25519）と SHA256SUMS.pq.sig（ML-DSA-87）が付いて公開され、/releases/latest に出る。
+# SHA256SUMS.sig（Ed25519）と SHA256SUMS.mldsa87.sig（ML-DSA-87）が付いて公開され、/releases/latest に出る。
 # 署名のないリリースを、アプリは受け取らない（internal/security/selfupdate/signature.go）。
 #
 # 資産名は build.sh と selfupdate.AssetName で揃える:
@@ -9,7 +9,7 @@
 #   sbom-go.json                      Go モジュール依存一覧（go list -m -json all）
 #   sbom-web.cdx.json                 Web フロントエンド CycloneDX SBOM（npm sbom）
 #   SHA256SUMS                        sha256sum 形式。各 zip と SBOM のファイル名が鍵
-#   SHA256SUMS.sig / .pq.sig          オフライン署名。このワークフローは作らない（秘密鍵を GitHub に置かないため）
+#   SHA256SUMS.sig / .mldsa87.sig     オフライン署名。このワークフローは作らない（秘密鍵を GitHub に置かないため）
 name: release
 
 on:
@@ -52,7 +52,7 @@ jobs:
             exit 1
           fi
 
-      # .github/release-signers に公開鍵が登録されている場合、署名付きタグを強制検証する（RFC 0010）。
+      # .github/release-signers（OpenSSH）または .github/release-signers.asc（OpenPGP）に公開鍵が登録されている場合、署名付きタグを強制検証する（RFC 0010）。
       - name: Verify signed release tag
         env:
           TAG: ${{ github.ref_name }}
@@ -216,7 +216,7 @@ jobs:
             "- kurogaki-<version>-<os>-<arch>.zip（version はタグ先頭の v を除いたもの。例: ${TAG} → kurogaki-${version}-linux-amd64.zip）" \
             "- sbom-go.json / sbom-web.cdx.json（Go・Web の依存 SBOM）" \
             "- SHA256SUMS（sha256sum 形式。各 zip と SBOM のダイジェスト）" \
-            "- SHA256SUMS.sig / SHA256SUMS.pq.sig（SHA256SUMS に対する Ed25519＋ML-DSA-87 のオフライン署名。公開の前に付く）" \
+            "- SHA256SUMS.sig / SHA256SUMS.mldsa87.sig（SHA256SUMS に対する Ed25519＋ML-DSA-87 のオフライン署名。公開の前に付く）" \
             "" \
             "公開先: https://github.com/Elysia20220909/kurogaki/releases")
           gh release create "${TAG}" dist/*.zip dist/sbom-*.json dist/SHA256SUMS \

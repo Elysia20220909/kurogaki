@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"unsafe"
 
@@ -263,17 +264,35 @@ func ApplyTaskLandlock(dataDir, runRoot, binDir string) error {
 	return nil
 }
 
-// MaybeExecLandlock executes the internal Landlock helper if args[1] matches
-// landlockExecFlag. It returns false when args is a normal invocation.
-// When it returns true, the caller should exit with exitNoRunner (a successful
-// invocation replaces the process via unix.Exec and never returns).
+// MaybeExecLandlock executes the internal Landlock + optional SECCOMP_RET_USER_NOTIF
+// helper if args[1] matches landlockExecFlag. It returns false when args is a normal
+// invocation. When it returns true, the caller should exit with exitNoRunner (a
+// successful invocation replaces the process via unix.Exec and never returns).
 func MaybeExecLandlock(args []string) bool {
-	if len(args) < 6 || args[1] != landlockExecFlag || args[4] != "--" {
+	if len(args) < 6 || args[1] != landlockExecFlag {
+		return false
+	}
+	sep := -1
+	for i := 4; i < len(args); i++ {
+		if args[i] == "--" {
+			sep = i
+			break
+		}
+	}
+	if sep < 4 || sep+1 >= len(args) {
 		return false
 	}
 	dataDir := args[2]
 	runRoot := args[3]
-	cmdArgs := args[5:]
+	seccompFD := -1
+	for _, opt := range args[4:sep] {
+		if rawFD, ok := strings.CutPrefix(opt, seccompOptionPrefix); ok {
+			if fd, err := strconv.Atoi(rawFD); err == nil && fd >= 3 {
+				seccompFD = fd
+			}
+		}
+	}
+	cmdArgs := args[sep+1:]
 	if len(cmdArgs) == 0 {
 		fmt.Fprintln(os.Stderr, "【Kurogaki】Landlock 実行補助の引数が不足しています。")
 		return true
@@ -287,9 +306,16 @@ func MaybeExecLandlock(args []string) bool {
 		binPath = abs
 	}
 	runtime.LockOSThread()
-	if err := ApplyTaskLandlock(dataDir, runRoot, filepath.Dir(binPath)); err != nil {
-		fmt.Fprintf(os.Stderr, "【Kurogaki】Landlock 隔離を適用できません（fail-closed）: %v\n", err)
-		return true
+	if seccompFD >= 3 {
+		// Install optional observational seccomp user_notif filter and hand off the
+		// listener FD before applying Landlock or exec'ing the target command.
+		installSeccompNotifyAndHandOff(seccompFD)
+	}
+	if runRoot != "" {
+		if err := ApplyTaskLandlock(dataDir, runRoot, filepath.Dir(binPath)); err != nil {
+			fmt.Fprintf(os.Stderr, "【Kurogaki】Landlock 隔離を適用できません（fail-closed）: %v\n", err)
+			return true
+		}
 	}
 	if err := unix.Exec(binPath, cmdArgs, os.Environ()); err != nil {
 		fmt.Fprintf(os.Stderr, "【Kurogaki】Landlock 下でコマンドを起動できません: %v\n", err)

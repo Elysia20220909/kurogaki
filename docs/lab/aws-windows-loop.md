@@ -22,7 +22,7 @@ AWS 演習環境は、**実際の Windows 行為 → ログ収集 → 検知ル�
 
 ```sh
 python3 lab/attack-range/bridge_setup.py --session /path/to/your/existing-session
-./scripts/local-start.sh
+./scripts/dev/local-start.sh
 ```
 
 setup ツールは既存 Terraform 状態の所有タグを確認し、固定 SSH 接続で Windows にインストールされた三つの Atomic 原本を読みます。暗号化された WinRM 接続、Atomic GUID・コマンド・原本ファイルハッシュ、Splunk 証明書ピンを確認し、非公開のブリッジ設定と Compose 環境ファイルを作ります。既存の証明書ピンが異なる場合は自動で置き換えず、既存のブリッジトークンを再利用します。設定準備のために一時的に使う SSH トンネルは、setup 終了時に片付けます。このコマンドは Atomic 攻撃を実行したり、AWS 作成 API を呼び出したりはしません。

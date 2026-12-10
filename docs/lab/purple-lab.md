@@ -30,7 +30,7 @@ Kurogaki → purple-lab-target:8080 → WAF → Juice Shop
 Docker Desktop または Docker Engine と Compose v2、ホストの Python 3 が必要です。Splunk コンテナのメモリ上限は 4 GiB であり、Juice Shop・WAF・Kurogaki も一緒に動くため、Docker に十分なメモリを割り当てます。Kurogaki を先に起動したあと、リポジトリルートで次のコマンドを実行します。
 
 ```sh
-./scripts/local-start.sh
+./scripts/dev/local-start.sh
 ./scripts/purple-lab.sh init
 ./scripts/purple-lab.sh start --accept-splunk-terms
 ./scripts/purple-lab.sh status

@@ -3,7 +3,7 @@
 `bash scripts/dev/dev-autosetup.sh` は Linux / WSL の通常ユーザー向けです。
 Python 3.10 以降、PostgreSQL 16 以降のサーバー・クライアント一式、npm、および
 `go.mod` が要求する Go が必要です。依存ツールのインストールや sudo は行いません。
-標準の Docker 経路は引き続き `./scripts/local-start.sh` です。
+標準の Docker 経路は引き続き `./scripts/dev/local-start.sh` です。
 
 ```sh
 bash scripts/dev/dev-autosetup.sh

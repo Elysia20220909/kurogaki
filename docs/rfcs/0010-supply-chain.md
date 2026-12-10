@@ -16,9 +16,9 @@ Kurogaki のリリース配布物およびビルド経路における供給網�
    - 全ワークフローの `uses:` を 40 桁コミット SHA 固定とし、`scripts/tests/test_supply_chain.py` で機械的に検証します。
 3. **SBOM 生成と 2 段階オフライン署名による保護（案 A）：**
    - `release.yml` でフロントエンド CycloneDX SBOM（`sbom-web.cdx.json`、`npm sbom --sbom-format=cyclonedx --omit=dev`）および Go モジュール依存一覧（`sbom-go.json`、`go list -m -json all`）を標準ツールのみで生成し、5 プラットフォームの ZIP と共に `SHA256SUMS` に収めます。
-   - オフライン鍵による `scripts/sign-release.sh` の Ed25519（`SHA256SUMS.sig`）＋ ML-DSA-87（`SHA256SUMS.pq.sig`、RFC 0008）署名が ZIP と SBOM の双方を覆います。`selfupdate/sbom_sums_test.go` で SBOM 行混在時の ZIP 照合互換と 1 バイト改ざん拒否を検証します。
+   - オフライン鍵による `scripts/release/sign-release.sh` の Ed25519（`SHA256SUMS.sig`）＋ ML-DSA-87（`SHA256SUMS.mldsa87.sig`、RFC 0008）署名が ZIP と SBOM の双方を覆います。`selfupdate/sbom_sums_test.go` で SBOM 行混在時の ZIP 照合互換と 1 バイト改ざん拒否を検証します。
 4. **署名付きタグ検証（案 D）：**
-   - `scripts/verify-release-tag.sh` と `.github/release-signers`（OpenSSH `allowed_signers` 形式）を導入し、メンテナーの SSH 署名公開鍵を登録すると `release.yml` 冒頭で `git verify-tag` を強制します。
+   - `scripts/release/verify-release-tag.sh` が `.github/release-signers`（OpenSSH `allowed_signers` 形式）および `.github/release-signers.asc`（OpenPGP 公開鍵ブロック）の双方に対応し、いずれかに公開鍵が登録されると `release.yml` 冒頭で `git verify-tag` を強制します（隔離一時 `GNUPGHOME` で `GOODSIG` + `VALIDSIG` を検査し、秘密鍵混入や未署名タグをフェイルクローズで拒否）。
 5. **ビルド来歴証明（案 B）：**
    - `release.yml` に 40 桁 SHA 固定の `actions/attest-build-provenance`（`id-token: write`, `attestations: write`）を追加し、公開リポジトリ上の全 ZIP・SBOM・`SHA256SUMS` に対して `gh attestation verify` で第三者検証できる来歴証明を付与します。
 
@@ -29,6 +29,5 @@ Kurogaki のリリース配布物およびビルド経路における供給網�
 
 ## 未確認（UNTESTED）と残る限界
 
-- **実際の `v*` タグ push による `release.yml` の本番実行と `gh attestation verify` の往復確認：** まだ正式リリースタグを発行していないため未実行です（`scripts/tests/test_supply_chain.py`・`scripts/verify-release-tag.sh` の一時リポジトリ検証・`selfupdate/sbom_sums_test.go` までを自動試験で検証済み）。
-- **`.github/release-signers` への実運用 SSH 公開鍵登録：** 公開鍵はリポジトリ所有者がオフライン管理方針と合わせて登録します（登録までは未登録ノートを出して通過、`KUROGAKI_REQUIRE_SIGNED_TAG=1` または鍵登録後は未署名タグを即座に拒否）。
+- **初回正式リリース（`v0.1.0`）向け運用状態：** `.github/release-signers.asc` にメンテナーの OpenPGP 公開鍵を登録済みです（`scripts/tests/test_supply_chain.py`・`scripts/release/verify-release-tag.sh`・`selfupdate/sbom_sums_test.go` で自動検証）。`v0.1.0` タグ発行後に `release.yml`・オフライン二重署名・`gh attestation verify` の往復確認を記録します。
 - **Docker イメージ：** 本リポジトリのリリースワークフローは Docker イメージを発行しないため、イメージ SBOM は対象外です（`MAINTAINING.md` 9.4 節）。

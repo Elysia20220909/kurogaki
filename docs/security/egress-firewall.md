@@ -17,7 +17,7 @@ Kurogaki の中にも検査はあります（承認ゲート、記録プロキ�
 
 ## 前提
 
-- Linux のホストで、Docker Engine（Docker Desktop ではありません）を使い、Kurogaki を Docker Compose で動かしていること（`./scripts/local-start.sh`）。
+- Linux のホストで、Docker Engine（Docker Desktop ではありません）を使い、Kurogaki を Docker Compose で動かしていること（`./scripts/dev/local-start.sh`）。
 - nftables（`nft`）が入っていること。root の権限が要ります。
 - Docker Desktop は、OS（Windows、macOS、Linux）や仮想マシンの種類（WSL 2、Docker VMM など）によらず対象外です。コンテナが Docker Desktop の仮想マシンの中で動くので、ホストの nftables のルールは効きません。
 

@@ -6,6 +6,14 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
+### 新機能・強化（v0.1.0 正式リリース）
+
+- **RFC 0006 保存時暗号化と鍵ローテーションの完結（PR #1）：** `llm_profiles.proxy` およびカスタム HTTP ツール（`tools.exec` の `headers` / `proxy`）の保存時暗号化・DTO マスク・宛先変更時ガード、セッション JWT 署名鍵の HKDF-SHA3-512 分離（旧生鍵フォールバック互換）、全 7 暗号化ストアの一括原子的ローテーション（`DB.RotateMasterKey` およびオフライン CLI `kurogaki secrets rotate-key`）を実装しました。
+- **RFC 0011 KUROGAKI // CONTAINMENT OPS Phase 2 & Phase 3 完結（PR #2）：** キャンペーン Stage 4「逃げる孤児プロセス」・Stage 5「ゼロウィンドウ封鎖」、シード固定 ChaCha8 Wave 生成の Endless Defense（デイリーシード対応）、6 種の戦術モジュール（`closedloop.Evaluate` による実 Dry-Run 試算を含む）、10 実績バッジ、および既定 OFF の任意 LLM Live 演出モード（`PublicView` 限定・12 秒上限・400 トークン上限・制御タグ除去・即時決定論フォールバック）を実装しました。
+- **RFC 0005 5d Phase 2・供給網署名検証・テスト安定化（PR #3）：** Linux `SECCOMP_RET_USER_NOTIF` による短命 `connect`/`listen` リアルタイム観測（非対応環境での `/proc` 自動フォールバック）、`.github/release-signers.asc`（OpenPGP 公開鍵）＋OpenSSH 両対応の署名タグ検証、プロキシテストのポート競合／NIC 選択安定化、および文書・リリース定義の資産名整合（`SHA256SUMS.mldsa87.sig`）を完了しました。
+
 ### Kurogaki 独立プロジェクトとしての初回構成（2026-12-10）
 
 - **防御中心の独立プロジェクト `Kurogaki — 黒柿（黒垣）` として全面再構成しました。** Go モジュール（`github.com/Elysia20220909/kurogaki`）、CLI バイナリ（`cmd/kurogaki`）、環境変数（`KUROGAKI_*`）、認証 Cookie（`kurogaki_token`）、コンテナ構成・イメージ・ラベル、検知ルール・指標（`detections/`）、暗号ヘッダー（`KUROPQ01` / `KUROGAKI ML-DSA-87`）、Web UI ブランドおよびロゴ一式を `Kurogaki` に統一しました。

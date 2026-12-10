@@ -34,40 +34,55 @@ type ownSideProxy struct {
 
 func newOwnSideProxy(t *testing.T, allowed ...string) *ownSideProxy {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := ln.Addr().String()
-	ln.Close()
-	tr, err := Open(t.TempDir(), addr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { tr.Close() })
-	tr.SetConnectGate(func(taskID int64, host string) error {
-		for _, a := range allowed {
-			if taskID == 7 && host == a {
-				return nil
+	var lastErr error
+	for attempt := 0; attempt < 5; attempt++ {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr := ln.Addr().String()
+		ln.Close()
+		tr, err := Open(t.TempDir(), addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr.SetConnectGate(func(taskID int64, host string) error {
+			for _, a := range allowed {
+				if taskID == 7 && host == a {
+					return nil
+				}
+			}
+			return errors.New("outside the allow rules")
+		})
+		_, sandbox, _ := net.ParseCIDR("172.31.255.0/24")
+		tr.SetSandboxNet(sandbox)
+		startErr := make(chan error, 1)
+		go func() { startErr <- tr.Start() }()
+		started := false
+		for i := 0; i < 250; i++ {
+			select {
+			case err := <-startErr:
+				lastErr = err
+				i = 250 // retry with a fresh ephemeral port
+			default:
+				c, err := net.DialTimeout("tcp", addr, 200*time.Millisecond)
+				if err == nil {
+					c.Close()
+					started = true
+					i = 250
+				} else {
+					time.Sleep(20 * time.Millisecond)
+				}
 			}
 		}
-		return errors.New("outside the allow rules")
-	})
-	_, sandbox, _ := net.ParseCIDR("172.31.255.0/24")
-	tr.SetSandboxNet(sandbox)
-	go tr.Start()
-	for i := 0; ; i++ {
-		c, err := net.Dial("tcp", addr)
-		if err == nil {
-			c.Close()
-			break
+		if started {
+			t.Cleanup(func() { tr.Close() })
+			return &ownSideProxy{tr: tr, addr: addr, tagged: tr.TaskProxyAddr(7)}
 		}
-		if i > 100 {
-			t.Fatal("proxy did not start")
-		}
-		time.Sleep(20 * time.Millisecond)
+		tr.Close()
 	}
-	return &ownSideProxy{tr: tr, addr: addr, tagged: tr.TaskProxyAddr(7)}
+	t.Fatalf("proxy did not start after retries: %v", lastErr)
+	return nil
 }
 
 // client goes through the proxy at proxyURL. One client keeps its connection to the proxy alive
@@ -151,20 +166,48 @@ func newCountingServer(t *testing.T, ln net.Listener, secure bool, h http.Handle
 	return s
 }
 
-// hostIPv4 is a non-loopback IPv4 address of this machine: an address on one of the networks
-// the server's interfaces are on. Tests that need one skip without it.
+// hostIPv4 is a bindable non-loopback IPv4 address of this machine: an address on one of the
+// networks the server's interfaces are on. Prefer UP interfaces and probe net.Listen so a down or
+// virtual interface on CI/multi-homed hosts never makes tests flake. Tests that need one skip without it.
 func hostIPv4(t *testing.T) net.IP {
 	t.Helper()
-	addrs, err := net.InterfaceAddrs()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, a := range addrs {
-		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsGlobalUnicast() {
-			return n.IP
+	var candidates []net.IP
+	if ifaces, err := net.Interfaces(); err == nil {
+		for _, upOnly := range []bool{true, false} {
+			for _, iface := range ifaces {
+				isUp := iface.Flags&net.FlagUp != 0
+				if isUp != upOnly {
+					continue
+				}
+				addrs, err := iface.Addrs()
+				if err != nil {
+					continue
+				}
+				for _, a := range addrs {
+					if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsGlobalUnicast() {
+						candidates = append(candidates, n.IP.To4())
+					}
+				}
+			}
+		}
+	} else {
+		addrs, err := net.InterfaceAddrs()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsGlobalUnicast() {
+				candidates = append(candidates, n.IP.To4())
+			}
 		}
 	}
-	t.Skip("this machine has no non-loopback IPv4 address to listen on")
+	for _, ip := range candidates {
+		if ln, err := net.Listen("tcp", net.JoinHostPort(ip.String(), "0")); err == nil {
+			_ = ln.Close()
+			return ip
+		}
+	}
+	t.Skip("this machine has no bindable non-loopback IPv4 address to listen on")
 	return nil
 }
 
