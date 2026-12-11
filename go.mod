@@ -2,7 +2,7 @@ module github.com/Elysia20220909/kurogaki
 
 go 1.26.10
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/Autumn-27/norma v0.4.4

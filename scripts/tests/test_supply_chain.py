@@ -6,6 +6,8 @@
 - `release.yml` が SBOM（Go / Web）を `SHA256SUMS` に含めて検査し、来歴証明と署名タグ検証を呼ぶこと
 - `scripts/release/verify-release-tag.sh` が署名者登録時に未署名タグを拒否すること
 - `SECURITY.md` / `docs/project/SECURITY.en.md` / `docs/guides/release.md` の更新方針記述が整合していること
+- `go.mod` の `toolchain` と `deploy/docker` の Go イメージが、標準ライブラリの脆弱性を直した版
+  （`GO_SECURITY_FLOOR`）以上であり、イメージがダイジェストで固定されていること
 """
 from pathlib import Path
 import re
@@ -33,7 +35,55 @@ def find_gpg():
     return None
 
 
+# 標準ライブラリの脆弱性（2026-12-08 公開の GO-2026-7037 / 7039 / 7049 / 7051 / 7052 など）を
+# 直した、マイナー系列ごとの最初の版。リリースとコンテナのビルドに、これより古い Go を使わない。
+# 1.26 より古い系列は保守が終わっているので受け付けず、1.27 より新しい系列は修正を含むものとして通す。
+GO_SECURITY_FLOOR = {(1, 26): 12, (1, 27): 5}
+
+
+def go_version_meets_security_floor(version):
+    """`1.26.12` の形の版が、その系列の修正版以上かどうかを返す。"""
+    major, minor, patch = (int(part) for part in version.split("."))
+    if (major, minor) in GO_SECURITY_FLOOR:
+        return patch >= GO_SECURITY_FLOOR[(major, minor)]
+    return (major, minor) > max(GO_SECURITY_FLOOR)
+
+
 class SupplyChainPolicyTests(unittest.TestCase):
+    def test_go_security_floor_rejects_versions_without_the_fixes(self):
+        for version in ("1.26.11", "1.27.4", "1.25.9", "1.20.0"):
+            self.assertFalse(go_version_meets_security_floor(version), version)
+        for version in ("1.26.12", "1.26.13", "1.27.5", "1.28.0", "2.0.0"):
+            self.assertTrue(go_version_meets_security_floor(version), version)
+
+    def test_go_toolchain_includes_stdlib_security_fixes(self):
+        # CI とリリースの setup-go は go-version-file: go.mod で、この toolchain の行の版を入れる。
+        gomod = (ROOT / "go.mod").read_text(encoding="utf-8")
+        m = re.search(r"(?m)^toolchain go(\d+\.\d+\.\d+)\s*$", gomod)
+        self.assertIsNotNone(m, "go.mod must pin the build toolchain with a `toolchain goX.Y.Z` line")
+        self.assertTrue(
+            go_version_meets_security_floor(m.group(1)),
+            f"go.mod toolchain go{m.group(1)} lacks the Go standard library security fixes (GO_SECURITY_FLOOR)",
+        )
+
+    def test_dockerfile_go_images_include_stdlib_security_fixes_and_are_digest_pinned(self):
+        from_re = re.compile(r"(?m)^FROM\s+(?:--platform=\S+\s+)?golang:(\S+)")
+        seen = 0
+        for dockerfile in sorted((ROOT / "deploy" / "docker").glob("Dockerfile*")):
+            if dockerfile.suffix == ".dockerignore":
+                continue
+            for m in from_re.finditer(dockerfile.read_text(encoding="utf-8")):
+                seen += 1
+                ref = m.group(1)
+                version = re.match(r"(\d+\.\d+\.\d+)", ref)
+                self.assertIsNotNone(version, f"{dockerfile.name}: golang:{ref} must name a full X.Y.Z version")
+                self.assertRegex(ref, r"@sha256:[0-9a-f]{64}$", f"{dockerfile.name}: golang:{ref} must be pinned by digest")
+                self.assertTrue(
+                    go_version_meets_security_floor(version.group(1)),
+                    f"{dockerfile.name}: golang:{ref} lacks the Go standard library security fixes (GO_SECURITY_FLOOR)",
+                )
+        self.assertGreater(seen, 0, "no golang base image found under deploy/docker")
+
     def test_all_workflow_actions_are_sha_pinned(self):
         self.assertTrue(WORKFLOWS, "workflow files not found")
         uses_re = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)")

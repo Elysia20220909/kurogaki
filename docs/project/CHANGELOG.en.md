@@ -6,6 +6,18 @@ This document tracks changes in **Kurogaki**, following [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-12
+
+### Security
+
+- **Updated Go to pick up five standard library security fixes:** The release build toolchain moves from Go 1.26.11 to 1.26.12 (`toolchain` in `go.mod`), and the Go image used for source container builds moves from 1.27.4 to 1.27.5 (`deploy/docker/Dockerfile.local`, pinned by digest). No functional changes.
+  - GO-2026-7037 (CVE-2026-97048): excessive allocations in media type parsing, reachable through `Request.ParseMultipartForm`, `Request.FormFile`, and others; Kurogaki uses these to accept file uploads.
+  - GO-2026-7039 (CVE-2026-97049): small field names can pin large Content-Disposition headers in memory in `mime/multipart`.
+  - GO-2026-7049 (CVE-2026-97053): an HTTP/2 connection through an HTTPS proxy is pooled under the target authority in `net/http`.
+  - GO-2026-7051 (CVE-2026-97044): excessive CPU consumption in IDNA processing in `net/http`.
+  - GO-2026-7052 (CVE-2026-97047): excessive CPU usage in `ReverseProxy` when forwarding many trailers.
+- **Added a check that blocks going back below these fixes:** `scripts/tests/test_supply_chain.py` verifies that the `go.mod` toolchain and the Go images under `deploy/docker` are at or above the fixed versions, and that the images are pinned by digest.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added & Hardened (v0.1.0 release)
