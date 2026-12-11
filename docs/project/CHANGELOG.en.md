@@ -16,7 +16,7 @@ This document tracks changes in **Kurogaki**, following [Keep a Changelog](https
   - GO-2026-7049 (CVE-2026-97053): an HTTP/2 connection through an HTTPS proxy is pooled under the target authority in `net/http`.
   - GO-2026-7051 (CVE-2026-97044): excessive CPU consumption in IDNA processing in `net/http`.
   - GO-2026-7052 (CVE-2026-97047): excessive CPU usage in `ReverseProxy` when forwarding many trailers.
-- **Added a check that blocks going back below these fixes:** `scripts/tests/test_supply_chain.py` verifies that the `go.mod` toolchain and the Go images under `deploy/docker` are at or above the fixed versions, and that the images are pinned by digest.
+- **Added a check that blocks going back below these fixes:** `scripts/tests/test_supply_chain.py` verifies that the `go.mod` toolchain and the Go images in every Dockerfile in the repository are at or above the fixed versions, and that the images are pinned by digest. A `FROM` that takes its image from a build argument is rejected, because its version cannot be checked.
 
 ## [0.1.0] - 2026-12-10
 
