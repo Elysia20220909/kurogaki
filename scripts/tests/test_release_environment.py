@@ -11,10 +11,45 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+ATTEST_ACTION_RE = re.compile(r"^actions/attest(?:-build-provenance|-sbom)?@")
+GH_RELEASE_CMD_RE = re.compile(r"(?:^|\W)gh\b[^\n]*\brelease\s+(?:create|upload|edit|delete)\b")
 PUBLISH_STEP_RE = re.compile(
     r"(?:^|\W)gh\b[^\n]*\brelease\s+(?:create|upload|edit|delete)\b"
-    r"|uses:\s*['\"]?actions/attest(?:-build-provenance|-sbom)?@"
+    r"|['\"]?uses['\"]?\s*:\s*['\"]?actions/attest(?:-build-provenance|-sbom)?@"
 )
+
+
+def _scan_flow_fragment(line, quote=None, escaped=False, depth=0):
+    """フロー状態の更新と `#` 行末コメント除去を同時に行う。"""
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if quote == '"':
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                quote = None
+        elif quote == "'":
+            if ch == "'":
+                if i + 1 < len(line) and line[i + 1] == "'":
+                    i += 1
+                else:
+                    quote = None
+        else:
+            if ch in ("'", '"'):
+                quote = ch
+            elif ch in "{[":
+                depth += 1
+            elif ch in "}]":
+                depth -= 1
+                if depth < 0:
+                    raise ValueError(f"unbalanced closing bracket in flow YAML: {line!r}")
+            elif ch == "#" and (i == 0 or line[i - 1].isspace()):
+                return line[:i].rstrip(), quote, escaped, depth
+        i += 1
+    return line.rstrip(), quote, escaped, depth
 
 
 def strip_comment(line):
@@ -52,8 +87,78 @@ def unquote(val):
         inner = val[1:-1]
         if val[0] == "'":
             return inner.replace("''", "'")
-        return inner.replace('\\"', '"').replace("\\\\", "\\")
+        out = []
+        i = 0
+        n = len(inner)
+        while i < n:
+            ch = inner[i]
+            if ch == "\\" and i + 1 < n:
+                nxt = inner[i + 1]
+                if nxt == "n":
+                    out.append("\n")
+                    i += 2
+                    continue
+                if nxt == "r":
+                    out.append("\r")
+                    i += 2
+                    continue
+                if nxt == "t":
+                    out.append("\t")
+                    i += 2
+                    continue
+                if nxt in ("\\", '"', "/"):
+                    out.append(nxt)
+                    i += 2
+                    continue
+                if nxt in ("\n", "\r"):
+                    j = i + 2
+                    if nxt == "\r" and j < n and inner[j] == "\n":
+                        j += 1
+                    while j < n and inner[j] in (" ", "\t"):
+                        j += 1
+                    if out and not out[-1].isspace():
+                        out.append(" ")
+                    i = j
+                    continue
+                out.append(nxt)
+                i += 2
+                continue
+            out.append(ch)
+            i += 1
+        return "".join(out)
     return val
+
+
+def _split_first_top_level_colon(item):
+    """フローエントリ `key: val` を最初のトップレベル `:` で分解する。空値も許す。"""
+    quote, escaped, depth = None, False, 0
+    i = 0
+    while i < len(item):
+        ch = item[i]
+        if quote == '"':
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                quote = None
+        elif quote == "'":
+            if ch == "'":
+                if i + 1 < len(item) and item[i + 1] == "'":
+                    i += 1
+                else:
+                    quote = None
+        else:
+            if ch in ("'", '"'):
+                quote = ch
+            elif ch in "{[":
+                depth += 1
+            elif ch in "}]":
+                depth -= 1
+            elif ch == ":" and depth == 0:
+                return item[:i].strip(), item[i + 1 :].strip()
+        i += 1
+    return None
 
 
 def split_top_level_flow(text, sep=","):
@@ -118,11 +223,11 @@ def parse_flow_value(raw):
             return {}
         out = {}
         for item in split_top_level_flow(inner, ","):
-            kv = split_top_level_flow(item, ":")
-            if len(kv) < 2:
+            kv = _split_first_top_level_colon(item)
+            if kv is None:
                 raise ValueError(f"malformed flow entry: {item!r}")
-            k = unquote(kv[0])
-            v_raw = item[len(kv[0]):].lstrip()[1:].strip()
+            k_raw, v_raw = kv
+            k = unquote(k_raw)
             if k in out:
                 raise ValueError(f"duplicate flow key: {k!r}")
             out[k] = parse_flow_value(v_raw)
@@ -144,9 +249,15 @@ def _leading_spaces(line):
     return len(line) - len(stripped)
 
 
+_YAML_KV_RE = re.compile(
+    r"""^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[A-Za-z0-9_.\-]+)\s*:(?:\s+(.*)|\s*)$""",
+    re.DOTALL,
+)
+
+
 def _split_yaml_key_val(content):
     """`key: rest` を引用符付きキー対応で分解する。該当しなければ None。"""
-    m = re.match(r"""^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[A-Za-z0-9_.\-]+)\s*:(?:\s+(.*)|\s*)$""", content)
+    m = _YAML_KV_RE.match(content)
     if not m:
         return None
     key = unquote(m.group(1))
@@ -158,40 +269,185 @@ def _is_block_scalar_header(val):
     return bool(re.fullmatch(r"[|>][+-]?\d*", val))
 
 
+def _is_seq_line(content):
+    return content == "-" or (len(content) >= 2 and content[0] == "-" and content[1].isspace())
+
+
+def _dash_key_column(indent, content):
+    rest = content[1:]
+    return indent + 1 + (len(rest) - len(rest.lstrip(" ")))
+
+
+def _flow_start_in_content(content):
+    """行内のフロー値開始位置を返す。フロー値開始でなければ None。"""
+    if content.startswith(("{", "[")):
+        return 0
+    if _is_seq_line(content):
+        col = len(content) - len(content[1:].lstrip(" "))
+        if col >= len(content):
+            return None
+        after = content[col:]
+        if after.startswith(("{", "[")):
+            return col
+        m = _YAML_KV_RE.match(after)
+        if m and m.group(2) and m.group(2).lstrip().startswith(("{", "[")):
+            return col + m.start(2) + (len(m.group(2)) - len(m.group(2).lstrip()))
+        return None
+    m = _YAML_KV_RE.match(content)
+    if m and m.group(2) and m.group(2).lstrip().startswith(("{", "[")):
+        return m.start(2) + (len(m.group(2)) - len(m.group(2).lstrip()))
+    return None
+
+
+def _extract_block_scalar(header, scalar_entries):
+    lines = [c for _, c, _ in scalar_entries]
+    if not lines:
+        return ""
+    min_indent = min((len(ln) - len(ln.lstrip(" "))) for ln in lines if ln.strip())
+    dedented = [ln[min_indent:] if len(ln) >= min_indent else ln.lstrip(" ") for ln in lines]
+    sep = " " if header.startswith(">") else "\n"
+    return sep.join(dedented)
+
+
+def _normalize_run_script(script):
+    # YAML の行継続は抽出済み。シェルの `#` コメント全行のみ除き、`\` 継続を空白で結合する。
+    non_comment = [ln for ln in script.splitlines() if not ln.lstrip().startswith("#")]
+    return re.sub(r"(?<!\\)\\[ \t]*\r?\n", " ", "\n".join(non_comment))
+
+
 def parse_yaml_lines(text):
-    """ブロックスカラーを除いた (indent, content) のリストと、インライン外の生テキスト結合を返す。"""
+    """`(indent, content, in_scalar)` のリストを返す（複数行フロー・スカラー・文書境界に対応）。"""
     entries = []
-    scalar_indent = None
+    scalar_floor = None
+    pending_scalar = None  # (dash_indent, min_indent)
+    flow_state = None  # (start_indent, lines, quote, escaped, depth)
     for raw in text.splitlines():
+        if flow_state is not None:
+            _leading_spaces(raw)
+            start_ind, f_lines, quote, escaped, depth = flow_state
+            if not raw.strip():
+                if quote is not None:
+                    f_lines.append("")
+                continue
+            was_quoted = quote is not None
+            frag, quote, escaped, depth = _scan_flow_fragment(raw, quote, escaped, depth)
+            f_lines.append(frag if was_quoted else frag.lstrip(" "))
+            if quote is None and depth == 0:
+                entries.append((start_ind, "\n".join(f_lines), False))
+                flow_state = None
+            continue
+
         if not raw.strip():
             continue
         indent = _leading_spaces(raw)
-        if scalar_indent is not None:
-            if indent > scalar_indent:
+        if pending_scalar is not None:
+            dash_ind, key_ind = pending_scalar
+            pending_scalar = None
+            if indent > key_ind:
+                scalar_floor = key_ind
                 entries.append((indent, raw.rstrip(), True))
                 continue
-            scalar_indent = None
+            if indent > dash_ind:
+                scalar_floor = dash_ind
+                entries.append((indent, raw.rstrip(), True))
+                continue
+
+        if scalar_floor is not None:
+            if indent > scalar_floor:
+                entries.append((indent, raw.rstrip(), True))
+                continue
+            scalar_floor = None
+
         cleaned = strip_comment(raw)
-        if not cleaned.strip():
-            continue
-        entries.append((indent, cleaned.strip(), False))
         content = cleaned.strip()
-        if content.startswith("- "):
-            after_dash = content[2:].strip()
+        if not content or content in ("---", "..."):
+            continue
+
+        flow_pos = _flow_start_in_content(content)
+        if flow_pos is not None:
+            _, quote, escaped, depth = _scan_flow_fragment(content[flow_pos:], None, False, 0)
+            if quote is not None or depth > 0:
+                flow_state = (indent, [content], quote, escaped, depth)
+                continue
+
+        entries.append((indent, content, False))
+        if _is_seq_line(content):
+            after_dash = content[1:].strip()
             kv = _split_yaml_key_val(after_dash)
-            if (kv and _is_block_scalar_header(kv[1])) or _is_block_scalar_header(after_dash):
-                scalar_indent = indent
+            if kv and _is_block_scalar_header(kv[1]):
+                pending_scalar = (indent, _dash_key_column(indent, content))
+            elif _is_block_scalar_header(after_dash):
+                scalar_floor = indent
         else:
             kv = _split_yaml_key_val(content)
             if kv and _is_block_scalar_header(kv[1]):
-                scalar_indent = indent
+                scalar_floor = indent
+    if flow_state is not None:
+        raise ValueError("unclosed multiline flow YAML expression")
     return entries
+
+
+def _parse_block_sequence(entries):
+    """ブロック配列 `- ...` を要素のリストへ変換する（スカラー・フロー・入れ子マッピング対応）。"""
+    seq = []
+    seq_indent = entries[0][0]
+    i = 0
+    while i < len(entries):
+        s_ind, s_c, s_sc = entries[i]
+        if s_sc or s_ind != seq_indent or not _is_seq_line(s_c):
+            raise ValueError(f"unexpected entry in sequence at indent {seq_indent}: {entries[i]!r}")
+        i += 1
+        c_start = i
+        while i < len(entries):
+            n_ind, n_c, n_sc = entries[i]
+            if not n_sc and n_ind == seq_indent and _is_seq_line(n_c):
+                break
+            if not n_sc and n_ind < seq_indent:
+                break
+            i += 1
+        children = entries[c_start:i]
+        after_dash = s_c[1:].strip()
+        if not after_dash:
+            if not children:
+                seq.append(None)
+            elif all(c[2] for c in children):
+                seq.append("\n".join(c[1].lstrip() for c in children))
+            elif not children[0][2] and _is_seq_line(children[0][1]):
+                seq.append(_parse_block_sequence(children))
+            else:
+                nested, end_idx = parse_mapping_entries(children, 0, None)
+                if end_idx != len(children):
+                    raise ValueError(f"unconsumed lines in sequence item: {children[end_idx:]!r}")
+                seq.append(_unwrap_mapping(nested))
+        elif after_dash.startswith(("{", "[")):
+            if children:
+                raise ValueError(f"unexpected children under flow sequence item: {children!r}")
+            seq.append(parse_flow_value(after_dash))
+        elif _split_yaml_key_val(after_dash) is not None:
+            key_col = _dash_key_column(seq_indent, s_c)
+            synth = [(key_col, after_dash, False)] + children
+            nested, end_idx = parse_mapping_entries(synth, 0, key_col)
+            if end_idx != len(synth):
+                raise ValueError(f"unconsumed lines in sequence mapping item: {synth[end_idx:]!r}")
+            seq.append(_unwrap_mapping(nested))
+        else:
+            if children:
+                raise ValueError(f"unexpected children under scalar sequence item: {children!r}")
+            seq.append(unquote(after_dash))
+    return seq
 
 
 def parse_mapping_entries(entries, start=0, base_indent=None):
     """同一階層のマッピングを {key: (parsed_value, raw_sub_entries)} へ構築する。重複キーは拒否する。"""
     if start >= len(entries):
         return {}, start
+    if start == 0 and base_indent is None and not entries[0][2] and entries[0][1].startswith("{"):
+        parsed_top = parse_flow_value(entries[0][1])
+        if not isinstance(parsed_top, dict):
+            raise ValueError(f"expected top-level YAML mapping, got {entries[0][1]!r}")
+        if len(entries) != 1:
+            raise ValueError(f"unconsumed lines after top-level flow mapping: {entries[1:]!r}")
+        return {k: (v, []) for k, v in parsed_top.items()}, 1
     out = {}
     i = start
     while i < len(entries):
@@ -205,7 +461,7 @@ def parse_mapping_entries(entries, start=0, base_indent=None):
             break
         if ind > base_indent:
             raise ValueError(f"unexpected indentation {ind} (expected {base_indent}) at {content!r}")
-        if content.startswith("-") and (len(content) == 1 or content[1].isspace()):
+        if _is_seq_line(content):
             break
         kv = _split_yaml_key_val(content)
         if kv is None:
@@ -215,13 +471,35 @@ def parse_mapping_entries(entries, start=0, base_indent=None):
             raise ValueError(f"duplicate YAML key at indent {base_indent}: {key!r}")
         i += 1
         sub_start = i
-        while i < len(entries):
-            s_ind, _, _ = entries[i]
-            if s_ind <= base_indent:
-                break
-            i += 1
+        is_scalar_hdr = _is_block_scalar_header(val)
+        if is_scalar_hdr:
+            while i < len(entries) and entries[i][2]:
+                i += 1
+        elif (
+            not val
+            and i < len(entries)
+            and entries[i][0] == base_indent
+            and not entries[i][2]
+            and _is_seq_line(entries[i][1])
+        ):
+            while i < len(entries):
+                s_ind, s_c, s_sc = entries[i]
+                if s_sc or s_ind > base_indent:
+                    i += 1
+                elif s_ind == base_indent and _is_seq_line(s_c):
+                    i += 1
+                else:
+                    break
+        else:
+            while i < len(entries):
+                s_ind, _, _ = entries[i]
+                if s_ind <= base_indent:
+                    break
+                i += 1
         sub_entries = entries[sub_start:i]
-        if val and not _is_block_scalar_header(val):
+        if is_scalar_hdr:
+            out[key] = (_extract_block_scalar(val, sub_entries), sub_entries)
+        elif val:
             if val.startswith(("{", "[")):
                 parsed = parse_flow_value(val)
             else:
@@ -232,13 +510,10 @@ def parse_mapping_entries(entries, start=0, base_indent=None):
         else:
             non_scalar = [s for s in sub_entries if not s[2]]
             first_c = non_scalar[0][1]
-            if first_c.startswith("-") and (len(first_c) == 1 or first_c[1].isspace()):
-                seq = []
-                min_ind = non_scalar[0][0]
-                for s_ind, s_c, _ in non_scalar:
-                    if s_ind == min_ind and s_c.startswith("-"):
-                        seq.append(s_c[1:].strip())
-                out[key] = (seq, sub_entries)
+            if len(non_scalar) == 1 and first_c.startswith(("{", "[")):
+                out[key] = (parse_flow_value(first_c), sub_entries)
+            elif _is_seq_line(first_c):
+                out[key] = (_parse_block_sequence(sub_entries), sub_entries)
             else:
                 nested, end_idx = parse_mapping_entries(sub_entries, 0, None)
                 if end_idx != len(sub_entries):
@@ -253,6 +528,8 @@ def _unwrap_mapping(val):
         for k, v in val.items():
             out[k] = _unwrap_mapping(v[0] if isinstance(v, tuple) else v)
         return out
+    if isinstance(val, list):
+        return [_unwrap_mapping(x) for x in val]
     return val
 
 
@@ -265,7 +542,7 @@ def workflow_jobs(text):
     jobs_val, jobs_sub = top["jobs"]
     if isinstance(jobs_val, dict) and jobs_sub == []:
         # フロー記法 `{ job: { ... } }`
-        return [(k, (v if isinstance(v, dict) else {}), [f"{k}: {v}"]) for k, v in jobs_val.items()]
+        return [(k, (_unwrap_mapping(v) if isinstance(v, dict) else {}), []) for k, v in jobs_val.items()]
     if not isinstance(jobs_val, dict):
         raise ValueError("jobs section must be a mapping")
     out = []
@@ -276,7 +553,7 @@ def workflow_jobs(text):
             job_dict = _unwrap_mapping(job_val)
         else:
             raise ValueError(f"job {name!r} must be a mapping")
-        raw_lines = [c for _, c, _ in job_sub]
+        raw_lines = [c for _, c, in_sc in job_sub if not (in_sc and c.lstrip().startswith("#"))]
         out.append((name, job_dict, raw_lines))
     return out
 
@@ -303,13 +580,13 @@ def permissions_block(container_dict):
 
 
 def grants_write(perms):
-    """`permissions` が何らかの書き込み権（または未指定・空指定の fail-closed）を含むか返す。"""
+    """`permissions` が何らかの書き込み権（または未指定・空指定・スカラー/不正型の fail-closed）を含むか返す。"""
     if perms is None:
         return True
     if isinstance(perms, str):
         return perms.lower() != "read-all"
     if isinstance(perms, dict):
-        return any(str(v).lower() == "write" for v in perms.values())
+        return any(not (isinstance(v, str) and v.lower() in ("read", "none")) for v in perms.values())
     return True
 
 
@@ -342,6 +619,32 @@ def triggers_on_tags(text):
     return False
 
 
+def job_publishes_or_attests(job_dict, raw_lines):
+    """ジョブが GitHub Release の公開操作または来歴証明 (`actions/attest*`) を実行するか判定する。"""
+    top_uses = job_dict.get("uses")
+    if isinstance(top_uses, str) and ATTEST_ACTION_RE.match(top_uses.strip()):
+        return True
+    steps = job_dict.get("steps")
+    if steps is not None:
+        if not isinstance(steps, list):
+            return True  # steps の構造が不明な場合は fail-closed
+        for step in steps:
+            if isinstance(step, dict):
+                uses = step.get("uses")
+                if isinstance(uses, str) and ATTEST_ACTION_RE.match(uses.strip()):
+                    return True
+                run = step.get("run")
+                if isinstance(run, str) and GH_RELEASE_CMD_RE.search(_normalize_run_script(run)):
+                    return True
+            else:
+                if PUBLISH_STEP_RE.search(_normalize_run_script(str(step))):
+                    return True
+        return False
+    if raw_lines:
+        return bool(PUBLISH_STEP_RE.search(_normalize_run_script("\n".join(raw_lines))))
+    return False
+
+
 def validate_workflows(workflow_texts):
     """ワークフロー群（(ファイル名, 本文) の並び）が `production` 環境ゲート規約を満たすか検証する。"""
     publish_jobs = []
@@ -350,12 +653,11 @@ def validate_workflows(workflow_texts):
         entries = parse_yaml_lines(text)
         top, _ = parse_mapping_entries(entries)
         wf_map = _unwrap_mapping(top)
+        jobs_list = workflow_jobs(text)
         if triggers_on_tags(text):
-            tag_workflows.append((wf_name, wf_map, workflow_jobs(text)))
-        for name, job_dict, raw_lines in workflow_jobs(text):
-            raw_text = "\n".join(raw_lines)
-            joined = re.sub(r"(?<!\\)\\[ \t]*\r?\n", " ", raw_text)
-            if PUBLISH_STEP_RE.search(joined):
+            tag_workflows.append((wf_name, wf_map, jobs_list))
+        for name, job_dict, raw_lines in jobs_list:
+            if job_publishes_or_attests(job_dict, raw_lines):
                 publish_jobs.append((wf_name, name, job_dict))
     if not publish_jobs:
         raise AssertionError("no release publish or attestation job found in workflows")
@@ -453,10 +755,39 @@ class ReleaseEnvironmentPolicyTests(unittest.TestCase):
             ("escaped_quote_comment", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: echo \"a\\\" #\"; gh release create v1\n")]),
             ("gh_flag_before_release", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: gh -R o/r release create v1\n")]),
             ("line_continuation_gh", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: |\n          gh release \\\n            create v1\n")]),
+            ("block_jobs_flow_job_gh_release", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub: { steps: [{ run: gh release create v1 }] }\n")]),
+            ("block_jobs_flow_job_attest", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub: { steps: [{ uses: actions/attest@0000000000000000000000000000000000000000 }] }\n")]),
+            ("flow_jobs_attest", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs: { pub: { steps: [{ uses: actions/attest-build-provenance@0000000000000000000000000000000000000000 }] } }\n")]),
+            ("flow_jobs_gh_multiline_escaped", [("release.yml", good_release), ("other.yml", 'on: workflow_dispatch\njobs: { pub: { steps: [{ run: "gh release \\\\\\n  create v1" }] } }\n')]),
+            ("flow_jobs_gh_multiline_actual", [("release.yml", good_release), ("other.yml", 'on: workflow_dispatch\njobs: { pub: { steps: [{ run: "gh release \\\\\n  create v1" }] } }\n')]),
+            ("quoted_uses_key", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - \"uses\": actions/attest-build-provenance@0000000000000000000000000000000000000000\n")]),
+            ("quoted_on_seq_push", [("release.yml", good_release), ("other.yml", "on:\n  - 'push'\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
+            ("quoted_on_seq_create", [("release.yml", good_release), ("other.yml", "on:\n  - \"create\"\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
+            ("perm_block_scalar_write", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags: ['v*']\npermissions:\n  contents: |\n    write\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
+            ("perm_folded_scalar_write", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags: ['v*']\npermissions:\n  contents: >\n    write\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
+            ("same_indent_steps_bypass", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n    - run: gh release create v1\n")]),
+            ("same_indent_steps_compact_scalar", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n    - run: |\n      gh release create v1\n")]),
+            ("same_indent_tags_bypass", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags:\n    - 'v*'\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
+            ("multiline_flow_on_bypass", [("release.yml", good_release), ("other.yml", "on: {\n  push: { tags: ['v*'] },\n  pull_request: ,\n}\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
+            ("flow_null_push_bypass", [("release.yml", good_release), ("other.yml", "on: { push: , pull_request: }\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
+            ("top_level_flow_bypass", [("release.yml", good_release), ("other.yml", "{ on: workflow_dispatch, jobs: { pub: { steps: [{ uses: actions/attest@0000000000000000000000000000000000000000 }] } } }\n")]),
         ]
         for bad_name, bad_set in bypass_cases:
             with self.assertRaises(AssertionError, msg=bad_name):
                 validate_workflows(bad_set)
+
+        valid_cases = [
+            ("same_indent_seq_tags_ro", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags:\n    - 'v*'\npermissions: read-all\njobs:\n  ro:\n    steps:\n    - run: echo ok\n")]),
+            ("same_indent_seq_with_sibling_key", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags:\n    - 'v*'\njobs:\n  ro:\n    steps:\n    - run: echo ok\n    permissions: read-all\n")]),
+            ("yaml_doc_markers", [("release.yml", good_release), ("other.yml", "---\non:\n  push:\n    tags:\n    - 'v*'\npermissions: read-all\njobs:\n  ro:\n    steps:\n      - run: echo ok\n...\n")]),
+            ("multiline_flow_on_ro", [("release.yml", good_release), ("other.yml", "on: {\n  push: , # trigger on push\n  pull_request:\n}\npermissions: read-all\njobs:\n  ro:\n    steps:\n      - run: echo ok\n")]),
+            ("run_comment_with_gh_release", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  check:\n    steps:\n      - run: |\n          # Note: do not run gh release create here\n          echo ok\n")]),
+            ("dash_run_with_sibling_if", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  check:\n    steps:\n      - run: |\n          echo ok\n        if: always()\n")]),
+            ("perm_none_and_read", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags: ['v*']\npermissions:\n  contents: read\n  issues: none\njobs:\n  ro:\n    steps:\n      - run: echo ok\n")]),
+        ]
+        for ok_name, ok_set in valid_cases:
+            with self.subTest(valid=ok_name):
+                validate_workflows(ok_set)
 
         with self.assertRaises(ValueError, msg="duplicate_perms_overwrite"):
             validate_workflows([
