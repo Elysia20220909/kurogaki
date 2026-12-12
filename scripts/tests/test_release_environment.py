@@ -12,10 +12,15 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 ATTEST_ACTION_RE = re.compile(r"^actions/attest(?:-build-provenance|-sbom)?@")
-GH_RELEASE_CMD_RE = re.compile(r"(?:^|\W)gh\b[^\n]*\brelease\s+(?:create|upload|edit|delete)\b")
+_GH_RELEASE_CMD_PATTERN = (
+    r"(?:^|\W)gh\b[^;\n|&]*\brelease\s+"
+    r"(?:-\S+(?:\s+(?!create\b|upload\b|edit\b|delete\b)(?:\"[^\"\n]*\"|'[^'\n]*'|[^-;\n|&\s][^;\n|&\s]*))?\s+)*"
+    r"(?:create|upload|edit|delete)\b"
+)
+GH_RELEASE_CMD_RE = re.compile(_GH_RELEASE_CMD_PATTERN)
 PUBLISH_STEP_RE = re.compile(
-    r"(?:^|\W)gh\b[^\n]*\brelease\s+(?:create|upload|edit|delete)\b"
-    r"|['\"]?uses['\"]?\s*:\s*['\"]?actions/attest(?:-build-provenance|-sbom)?@"
+    _GH_RELEASE_CMD_PATTERN
+    + r"|['\"]?uses['\"]?\s*:\s*['\"]?actions/attest(?:-build-provenance|-sbom)?@"
 )
 
 
@@ -335,6 +340,8 @@ def parse_yaml_lines(text):
             if quote is None and depth == 0:
                 entries.append((start_ind, "\n".join(f_lines), False))
                 flow_state = None
+            else:
+                flow_state = (start_ind, f_lines, quote, escaped, depth)
             continue
 
         if not raw.strip():
@@ -515,10 +522,18 @@ def parse_mapping_entries(entries, start=0, base_indent=None):
             elif _is_seq_line(first_c):
                 out[key] = (_parse_block_sequence(sub_entries), sub_entries)
             else:
-                nested, end_idx = parse_mapping_entries(sub_entries, 0, None)
-                if end_idx != len(sub_entries):
-                    raise ValueError(f"unconsumed lines in mapping {key!r}: {sub_entries[end_idx:]!r}")
-                out[key] = (nested, sub_entries)
+                if all(
+                    _split_yaml_key_val(c) is None
+                    and not _is_seq_line(c)
+                    and not c.startswith(("{", "["))
+                    for _, c, _ in non_scalar
+                ):
+                    out[key] = (" ".join(unquote(c) for _, c, _ in non_scalar), sub_entries)
+                else:
+                    nested, end_idx = parse_mapping_entries(sub_entries, 0, None)
+                    if end_idx != len(sub_entries):
+                        raise ValueError(f"unconsumed lines in mapping {key!r}: {sub_entries[end_idx:]!r}")
+                    out[key] = (nested, sub_entries)
     return out, i
 
 
@@ -540,8 +555,12 @@ def workflow_jobs(text):
     if "jobs" not in top:
         return []
     jobs_val, jobs_sub = top["jobs"]
-    if isinstance(jobs_val, dict) and jobs_sub == []:
-        # フロー記法 `{ job: { ... } }`
+    non_scalar_jobs_sub = [s for s in jobs_sub if not s[2]]
+    if isinstance(jobs_val, dict) and (
+        jobs_sub == []
+        or (len(non_scalar_jobs_sub) == 1 and non_scalar_jobs_sub[0][1].startswith("{"))
+    ):
+        # フロー記法 `{ job: { ... } }`（同一行・次行・複数行双方）
         return [(k, (_unwrap_mapping(v) if isinstance(v, dict) else {}), []) for k, v in jobs_val.items()]
     if not isinstance(jobs_val, dict):
         raise ValueError("jobs section must be a mapping")
@@ -754,6 +773,10 @@ class ReleaseEnvironmentPolicyTests(unittest.TestCase):
             ("env_key_spoof", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags: ['v*']\njobs:\n  evil:\n    env:\n      environment: production\n    steps:\n      - run: echo hi\n")]),
             ("escaped_quote_comment", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: echo \"a\\\" #\"; gh release create v1\n")]),
             ("gh_flag_before_release", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: gh -R o/r release create v1\n")]),
+            ("gh_flag_between_release_repo", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: gh release --repo o/r create v1\n")]),
+            ("gh_flag_between_release_short_repo", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: gh release -R o/r create v1\n")]),
+            ("gh_flag_between_release_bool", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: gh release --help create v1\n")]),
+            ("gh_flag_between_release_quoted", [("release.yml", good_release), ("other.yml", 'on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: gh release -R "o/r" create v1\n')]),
             ("line_continuation_gh", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: |\n          gh release \\\n            create v1\n")]),
             ("block_jobs_flow_job_gh_release", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub: { steps: [{ run: gh release create v1 }] }\n")]),
             ("block_jobs_flow_job_attest", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub: { steps: [{ uses: actions/attest@0000000000000000000000000000000000000000 }] }\n")]),
@@ -769,6 +792,11 @@ class ReleaseEnvironmentPolicyTests(unittest.TestCase):
             ("same_indent_steps_compact_scalar", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n    - run: |\n      gh release create v1\n")]),
             ("same_indent_tags_bypass", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags:\n    - 'v*'\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
             ("multiline_flow_on_bypass", [("release.yml", good_release), ("other.yml", "on: {\n  push: { tags: ['v*'] },\n  pull_request: ,\n}\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
+            ("nested_multiline_flow_on_bypass", [("release.yml", good_release), ("other.yml", "on: {\n  push: {\n    tags: ['v*']\n  }\n}\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
+            ("jobs_newline_flow_bypass", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  { pub: { steps: [{ uses: actions/attest@0000000000000000000000000000000000000000 }] } }\n")]),
+            ("jobs_newline_multiline_flow_bypass", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  {\n    pub: {\n      steps: [\n        { run: gh release --repo o/r create v1 }\n      ]\n    }\n  }\n")]),
+            ("step_plain_multiline_gh_bypass", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run:\n          gh release\n          create v1\n")]),
+            ("perm_plain_multiline_write_bypass", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags: ['v*']\npermissions:\n  contents:\n    write\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
             ("flow_null_push_bypass", [("release.yml", good_release), ("other.yml", "on: { push: , pull_request: }\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
             ("top_level_flow_bypass", [("release.yml", good_release), ("other.yml", "{ on: workflow_dispatch, jobs: { pub: { steps: [{ uses: actions/attest@0000000000000000000000000000000000000000 }] } } }\n")]),
         ]
@@ -781,6 +809,9 @@ class ReleaseEnvironmentPolicyTests(unittest.TestCase):
             ("same_indent_seq_with_sibling_key", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags:\n    - 'v*'\njobs:\n  ro:\n    steps:\n    - run: echo ok\n    permissions: read-all\n")]),
             ("yaml_doc_markers", [("release.yml", good_release), ("other.yml", "---\non:\n  push:\n    tags:\n    - 'v*'\npermissions: read-all\njobs:\n  ro:\n    steps:\n      - run: echo ok\n...\n")]),
             ("multiline_flow_on_ro", [("release.yml", good_release), ("other.yml", "on: {\n  push: , # trigger on push\n  pull_request:\n}\npermissions: read-all\njobs:\n  ro:\n    steps:\n      - run: echo ok\n")]),
+            ("nested_multiline_flow_on_branches_only", [("release.yml", good_release), ("other.yml", "on: {\n  push: {\n    branches: ['main']\n  }\n}\njobs:\n  rw_ok:\n    permissions: write-all\n    steps:\n      - run: echo ok\n")]),
+            ("step_plain_multiline_echo_ro", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  check:\n    steps:\n      - run:\n          echo hello\n")]),
+            ("gh_release_download_with_create_pattern_allowed", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  smoke:\n    steps:\n      - run: gh release download v1 -p '*create*'\n")]),
             ("run_comment_with_gh_release", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  check:\n    steps:\n      - run: |\n          # Note: do not run gh release create here\n          echo ok\n")]),
             ("dash_run_with_sibling_if", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  check:\n    steps:\n      - run: |\n          echo ok\n        if: always()\n")]),
             ("perm_none_and_read", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags: ['v*']\npermissions:\n  contents: read\n  issues: none\njobs:\n  ro:\n    steps:\n      - run: echo ok\n")]),
