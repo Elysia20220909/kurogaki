@@ -10,14 +10,16 @@
 
 ### セキュリティ
 
-- **Go と `golang.org/x/net` を、脆弱性を直した版へ更新：** リリースのビルドに使う Go を 1.26.11 から 1.26.12 へ（`go.mod` の `toolchain`）、ソースからのコンテナビルドに使う Go イメージを 1.27.4 から 1.27.5 へ（`deploy/docker/Dockerfile.local`、ダイジェスト固定）、`golang.org/x/net` を v0.63.0 から v0.65.0 へ上げました。x/net に合わせて、`golang.org/x/crypto` が v0.61.0、`golang.org/x/sys` が v0.51.0、`golang.org/x/text` が v0.45.0 に上がります。DNS で使える名前の扱いは変わりません。IDNA で写す名前のうち、256 文字を超えるラベルや中身のない `xn--` ラベルを含むものは、更新した `golang.org/x/net/idna` が誤りを返すため、不正な名前として扱われます。Tor の宛先の判定は、この誤りのときも .onion で終わる名前を止めます（試験を追加）。
+- **Go と `golang.org/x/net` を、脆弱性を直した版へ更新（PR #5）：** リリースのビルドに使う Go を 1.26.11 から 1.26.12 へ（`go.mod` の `toolchain`）、ソースからのコンテナビルドに使う Go イメージを 1.27.4 から 1.27.5 へ（`deploy/docker/Dockerfile.local`、ダイジェスト固定）、`golang.org/x/net` を v0.63.0 から v0.65.0 へ上げました。x/net に合わせて、`golang.org/x/crypto` が v0.61.0、`golang.org/x/sys` が v0.51.0、`golang.org/x/text` が v0.45.0 に上がります。DNS で使える名前の扱いは変わりません。IDNA で写す名前のうち、256 文字を超えるラベルや中身のない `xn--` ラベルを含むものは、更新した `golang.org/x/net/idna` が誤りを返すため、不正な名前として扱われます。Tor の宛先の判定は、この誤りのときも .onion で終わる名前を止めます（試験を追加）。
   - GO-2026-7037（CVE-2026-97048）：メディアタイプの解析での過大なメモリ確保。`Request.ParseMultipartForm`・`Request.FormFile` などから届き、Kurogaki はファイルのアップロードの受け付けでこれらを使います。
-  - GO-2026-7039（CVE-2026-97049）：`mime/multipart` で、短い項目名が大きな Content-Disposition ヘッダーをメモリに留め続ける。
+  - GO-2026-7039（CVE-2026-97049）：`mime/multipart` で、短い項目名が大きな Content-Disposition ヘッダーをメモリに留め続ける。GO-2026-7037 と同じく、ファイルのアップロードの受け付けから届きます。
   - GO-2026-7049（CVE-2026-97053）：`net/http` で、HTTPS プロキシを通した HTTP/2 接続が、宛先の名前で接続プールに入る。
-  - GO-2026-7051（CVE-2026-97044）：IDNA の処理での過大な CPU 消費。標準ライブラリの `net/http` に加えて `golang.org/x/net/idna` も対象で、Kurogaki はホスト名の正規化（Tor の宛先の判定、会社の範囲、資産の照合）に x/net/idna を使います。
-  - GO-2026-7052（CVE-2026-97047）：多数のトレーラーを転送するときの過大な CPU 消費。標準ライブラリの `ReverseProxy` に加えて `golang.org/x/net/http2` も対象で、Kurogaki では HTTPS の中継に使う go-mitmproxy が x/net/http2 を取り込んでいます。
+  - GO-2026-7051（CVE-2026-97044）：IDNA の処理での過大な CPU 消費。標準ライブラリの `net/http` に加えて `golang.org/x/net/idna` も対象で、Kurogaki はホスト名の正規化（Tor の宛先の判定、会社の範囲、対象の所有確認、資産の照合）に x/net/idna を使います。
+  - GO-2026-7052（CVE-2026-97047）：多数のトレーラーを転送するときの過大な CPU 消費。標準ライブラリの `net/http`（HTTP/2 のサーバー）と `ReverseProxy` に加えて `golang.org/x/net/http2` も対象で、Kurogaki では HTTPS の中継に使う go-mitmproxy が x/net/http2 を取り込んでいます。
   - GO-2026-7038（CVE-2026-97050）：`encoding/json` の `Unmarshal`・`Decoder.Decode` と、`encoding/json/v2` の `Marshal`・`Unmarshal` などでの過大なメモリ消費。Go 1.27.0〜1.27.4 だけが対象で、ソースからのコンテナビルドが当たります。リリースのビルド（1.26 系）は対象外です。
-- **修正より古い版へ戻せない検査を追加：** `scripts/tests/test_supply_chain.py` が、`go.mod` の `toolchain` と、リポジトリのすべての Dockerfile の `FROM` の Go イメージが修正版以上であること、イメージがダイジェストで固定されていること、CI とリリースの `actions/setup-go` が `go.mod` から Go の版を読むこと、`go.mod` が `golang.org/x/net` を v0.64.0 以上で要求し、`replace` で差し替えていないことを確かめます。ビルド引数で差し替える `FROM` は、版を検査できないので受け付けません。
+- **手元で動かしている場合（PR #5）：** ソースを v0.1.1 に更新して、標準の入口の `./scripts/dev/local-start.sh` を実行し直すと、コンテナを Go 1.27.5 のイメージでビルドし直します。`install.sh`・`update.sh` などで手元の Go を使ってソースからビルドする場合は、Go 1.26.12 以上（1.27 系なら 1.27.5 以上）を使ってください。手元の Go が `go.mod` の版より新しいときや、`GOTOOLCHAIN=local` のときは、手元の Go がそのまま使われます。
+- **修正より古い版へ戻すと落ちる検査を追加（PR #5）：** `scripts/tests/test_supply_chain.py` が、Go がビルドに使う版（`go.mod` の `go` 行と `toolchain` 行のうち新しいほう）と、リポジトリのすべての Dockerfile の `FROM` の Go イメージが修正版以上であること、イメージがダイジェストで固定されていること、CI とリリースの `actions/setup-go` が `go.mod` から Go の版を読み、`GOTOOLCHAIN` で差し替えていないこと、`go.mod` が `golang.org/x/net` を v0.64.0 以上で要求し、`replace` や `go.work` で差し替えていないことを確かめます。ビルド引数で差し替える `FROM` は、版を検査できないので受け付けません。
+- **リリースの検証を強化（PR #4）：** `scripts/release/verify-release-tag.sh` は、OpenPGP の署名が期限切れのときと、署名鍵が期限切れまたは失効しているときも、タグを拒むようになりました。あわせて、`.github/release-signers.asc` の鍵が 90 日以内に期限を迎えないことを確かめる検査と、公開したリリースの 5 環境の ZIP を各 OS の実機で SHA256SUMS とビルド来歴の証明に照らし、起動まで試す `release-smoke` ワークフローを足しました。
 
 ## [0.1.0] - 2026-12-10
 

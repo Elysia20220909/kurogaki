@@ -6,11 +6,13 @@
 - `release.yml` が SBOM（Go / Web）を `SHA256SUMS` に含めて検査し、来歴証明と署名タグ検証を呼ぶこと
 - `scripts/release/verify-release-tag.sh` が署名者登録時に未署名タグを拒否すること
 - `SECURITY.md` / `docs/project/SECURITY.en.md` / `docs/guides/release.md` の更新方針記述が整合していること
-- `go.mod` の `toolchain` と、リポジトリのすべての Dockerfile の Go イメージが、標準ライブラリの
-  脆弱性を直した版（`GO_SECURITY_FLOOR`）以上であり、イメージがダイジェストで固定されていること
-- CI とリリースの `actions/setup-go` が、`go.mod` から Go の版を読むこと
+- `go.mod` から Go がビルドに使う版（`go` 行と `toolchain` 行のうち新しいほう）と、リポジトリの
+  すべての Dockerfile の `FROM` の Go イメージが、標準ライブラリの脆弱性を直した版（`GO_SECURITY_FLOOR`）
+  以上であり、イメージがダイジェストで固定されていること
+- CI とリリースの `actions/setup-go` が `go.mod` から Go の版を読み、ワークフローとリリースのビルドが
+  `GOTOOLCHAIN` で版を差し替えないこと
 - `go.mod` の `golang.org/x/net` が、脆弱性を直した版（`GO_MODULE_SECURITY_FLOOR`）以上で、
-  `replace` で差し替えられていないこと
+  `replace` や `go.work` で差し替えられていないこと
 """
 from pathlib import Path
 import re
@@ -53,6 +55,31 @@ def go_version_meets_security_floor(version):
     return (major, minor) > max(GO_SECURITY_FLOOR)
 
 
+def go_version_key(version):
+    """`1.27`・`1.27rc1`・`1.27.5` の形の Go の版を、Go と同じ順序（1.27 < 1.27beta1 < 1.27rc1 < 1.27.0）で比べられる形にする。"""
+    m = re.fullmatch(r"(\d+)\.(\d+)(?:\.(\d+)|(beta|rc)(\d+))?", version)
+    if not m:
+        raise ValueError(f"not a Go version: {version!r}")
+    major, minor = int(m.group(1)), int(m.group(2))
+    if m.group(3) is not None:
+        return major, minor, 3, int(m.group(3))
+    if m.group(4) is not None:
+        return major, minor, 1 if m.group(4) == "beta" else 2, int(m.group(5))
+    return major, minor, 0, 0
+
+
+def go_mod_build_toolchain(text):
+    """go.mod から、go コマンドがビルドに使う Go の版の下限を返す。go 行と toolchain 行のうち新しいほう。"""
+    go_line = re.search(r"(?m)^[ \t]*go[ \t]+(\S+)[ \t]*(?://[^\n]*)?\r?$", text)
+    if go_line is None:
+        raise ValueError("go.mod has no go line")
+    versions = [go_line.group(1)]
+    toolchain = re.search(r"(?m)^[ \t]*toolchain[ \t]+go(\S+)[ \t]*(?://[^\n]*)?\r?$", text)
+    if toolchain is not None:
+        versions.append(toolchain.group(1))
+    return max(versions, key=go_version_key)
+
+
 def is_dockerfile(name):
     lowered = name.lower()
     if lowered.endswith(".dockerignore"):
@@ -75,8 +102,15 @@ def repo_dockerfiles():
 
 
 def from_image_refs(text):
-    """FROM の行のイメージ参照を返す。行の継続をつなぎ、大文字と小文字、字下げを問わない。"""
-    joined = re.sub(r"\\\r?\n", " ", text)
+    """FROM の行のイメージ参照を返す。大文字と小文字、字下げを問わない。
+
+    BuildKit と同じく、行を \\n で分け、注釈の行（# で始まる行）を除いてから行の継続をつなぐ。
+    継続の文字を変える escape の指令は読まないので ValueError にする。
+    """
+    if re.search(r"(?im)^[ \t]*#[ \t]*escape[ \t]*=", text):
+        raise ValueError("Dockerfile escape directives are not supported by this check")
+    lines = [line for line in text.split("\n") if not line.lstrip().startswith("#")]
+    joined = re.sub(r"(?<!\\)\\[ \t]*\r?\n", " ", "\n".join(lines))
     return re.findall(r"(?im)^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)", joined)
 
 
@@ -127,16 +161,19 @@ def go_mod_directives(text):
     """go.mod の require（モジュール → 版）と、replace されるモジュールを返す。
 
     単独の行とブロック、`replace(` のように動詞に続く括弧、引用符で囲んだパスと版を、Go と同じように読む。
+    行は Go と同じく \\n だけで分ける（コメントの中の改ページなどで、次の行に見せかけられないように）。
     require と replace の項目の形が崩れていたら ValueError にして、検査を素通りさせない。
     """
     requires, replaced = {}, set()
     block = None  # 開いているブロックの動詞。require と replace 以外のブロックも、閉じ括弧まで読み飛ばす。
-    for line in text.splitlines():
+    for line in text.split("\n"):
         tokens = go_mod_tokens(line)
         if not tokens:
             continue
         if block is None:
             verb, entry = tokens[0], tokens[1:]
+            if entry == ["(", ")"]:
+                continue  # 空のブロック
             if entry == ["("]:
                 block = verb
                 continue
@@ -166,6 +203,27 @@ class SupplyChainPolicyTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=malformed):
                 go_version_meets_security_floor(malformed)
 
+    def test_go_mod_build_toolchain_takes_the_newer_of_go_and_toolchain(self):
+        # Go の版の順序：言語の版 1.27 < 1.27beta1 < 1.27rc1 < 1.27.0 < 1.27.5。
+        ordered = ["1.26.12", "1.27", "1.27beta1", "1.27rc1", "1.27rc2", "1.27.0", "1.27.5", "1.28"]
+        self.assertEqual(sorted(reversed(ordered), key=go_version_key), ordered)
+        for malformed in ("go1.27.5", "1", "1.27.x", "1.27rc", ""):
+            with self.assertRaises(ValueError, msg=malformed):
+                go_version_key(malformed)
+        # Go がビルドに使うのは、go 行と toolchain 行のうち新しいほう。行末のコメントは読み飛ばす。
+        cases = {
+            "module m\n\ngo 1.26.10\n\ntoolchain go1.26.12\n": "1.26.12",
+            "module m\r\n\r\ngo 1.26.10\r\n\r\ntoolchain go1.26.12 // stdlib fixes\r\n": "1.26.12",
+            "module m\n\ngo 1.27.0\n\ntoolchain go1.26.12\n": "1.27.0",
+            "module m\n\ngo 1.26.12\n": "1.26.12",
+            "module m\n\ngo 1.27\n": "1.27",
+            "module m\n\ngo 1.26.10 // x\x0ctoolchain go1.99.0\n": "1.26.10",
+        }
+        for gomod, want in cases.items():
+            self.assertEqual(go_mod_build_toolchain(gomod), want, gomod)
+        with self.assertRaises(ValueError):
+            go_mod_build_toolchain("module m\n\ntoolchain go1.26.12\n")
+
     def test_image_ref_helpers_find_golang_in_every_from_form(self):
         dockerfile = (
             "from golang:1.20.0 AS a\n"
@@ -179,20 +237,33 @@ class SupplyChainPolicyTests(unittest.TestCase):
         self.assertEqual(split_image_ref(refs[1]), ("golang", "1.27.4-bookworm", "sha256:" + "0" * 64))
         self.assertEqual(split_image_ref(refs[2]), ("golang", "1.26.11", ""))
         self.assertEqual(split_image_ref(refs[3]), ("go-source", "", ""))
+        # BuildKit と同じく、注釈の行を継続より先に除く。継続の途中の注釈は捨て、注釈の行は継続しない。
+        # 継続の文字のあとの空白とタブは許す。継続の文字を変える escape の指令は読まずに ValueError にする。
+        refs = from_image_refs(
+            "FROM \\\n    # note\n    golang:1.26.11-bookworm AS a\n"
+            "# note \\\nFROM golang:1.20.0 AS b\n"
+            "FROM \\ \t\r\n  golang:1.25.0 AS c\n"
+        )
+        self.assertEqual([split_image_ref(ref)[:2] for ref in refs], [("golang", "1.26.11-bookworm"), ("golang", "1.20.0"), ("golang", "1.25.0")])
+        with self.assertRaises(ValueError):
+            from_image_refs("# escape=`\nFROM golang:1.27.5\n")
 
     def test_go_toolchain_includes_stdlib_security_fixes(self):
-        # CI とリリースの setup-go は go-version-file: go.mod で、この toolchain の行の版を入れる。
-        gomod = (ROOT / "go.mod").read_text(encoding="utf-8")
-        m = re.search(r"(?m)^toolchain go(\d+\.\d+\.\d+)\s*$", gomod)
-        self.assertIsNotNone(m, "go.mod must pin the build toolchain with a `toolchain goX.Y.Z` line")
+        # CI とリリースの setup-go は go-version-file: go.mod で toolchain 行の版を入れ、GOTOOLCHAIN=local にする。
+        # go 行のほうが新しければ go コマンドが止まり、GOTOOLCHAIN が auto の手元では新しいほうへ切り替わる。
+        # どちらで決まっても、修正版以上でなければならない。GOTOOLCHAIN=local の手元で go 行と toolchain 行の
+        # あいだの Go を使う経路は、この検査では防げない。
+        version = go_mod_build_toolchain((ROOT / "go.mod").read_text(encoding="utf-8"))
         self.assertTrue(
-            go_version_meets_security_floor(m.group(1)),
-            f"go.mod toolchain go{m.group(1)} lacks the Go standard library security fixes (GO_SECURITY_FLOOR)",
+            go_version_meets_security_floor(version),
+            f"go.mod builds with Go {version} (the newer of its go and toolchain lines), "
+            "which lacks the Go standard library security fixes (GO_SECURITY_FLOOR)",
         )
 
     def test_setup_go_installs_the_go_mod_toolchain(self):
-        # 上の toolchain の検査が効くのは、CI とリリースの setup-go が go.mod から版を読むときだけ。
-        # 版を直接書く go-version: や、go.mod 以外を読む go-version-file: を受け付けない。
+        # 上の toolchain の検査が効くのは、CI とリリースの setup-go が go.mod から版を読み、その版でビルドするときだけ。
+        # 版を直接書く go-version: や、go.mod 以外を読む go-version-file: を受け付けない。go コマンドの版を
+        # 差し替える GOTOOLCHAIN も、ワークフローとリリースのビルド（build.sh）では使わせない。
         steps_by_workflow = {}
         for wf in WORKFLOWS:
             text = wf.read_text(encoding="utf-8")
@@ -201,6 +272,9 @@ class SupplyChainPolicyTests(unittest.TestCase):
             steps_by_workflow[wf.name] = steps
             self.assertNotRegex(text, r"(?m)^\s*go-version\s*:", f"{wf.name}: setup-go must take the Go version from go.mod, not go-version:")
             self.assertEqual(from_go_mod, steps, f"{wf.name}: every actions/setup-go step must use go-version-file: go.mod")
+            self.assertNotIn("GOTOOLCHAIN", text, f"{wf.name}: do not set GOTOOLCHAIN; the Go version must come from go.mod")
+        build_sh = (ROOT / "scripts" / "release" / "build.sh").read_text(encoding="utf-8")
+        self.assertNotIn("GOTOOLCHAIN", build_sh, "scripts/release/build.sh: do not set GOTOOLCHAIN; the Go version must come from go.mod")
         self.assertGreater(steps_by_workflow.get("release.yml", 0), 0, "release.yml no longer sets up Go with actions/setup-go; update this check")
 
     def test_dockerfile_go_images_include_stdlib_security_fixes_and_are_digest_pinned(self):
@@ -248,6 +322,16 @@ class SupplyChainPolicyTests(unittest.TestCase):
         )
         self.assertEqual(requires, {"golang.org/x/net": "v0.63.0", "github.com/e/f": "v1.0.0", "github.com/g/h": "v0.1.0"})
         self.assertEqual(replaced, {"golang.org/x/net", "github.com/e/f"})
+        # go.mod の行の区切りは \n だけ。コメントの中の改ページなどの後ろは、続きのコメントとして読む。
+        # 空のブロックは読み飛ばす。
+        requires, replaced = go_mod_directives(
+            "require (\n\tgolang.org/x/net v0.63.0\n) // direct\x0crequire golang.org/x/net v0.65.0\n"
+            "replace (\n\t// x\x0c)\n\tgolang.org/x/net => ../net\n)\n"
+            "require golang.org/x/text v0.45.0 // y require golang.org/x/text v9.0.0\n"
+            "require ()\n"
+        )
+        self.assertEqual(requires, {"golang.org/x/net": "v0.63.0", "golang.org/x/text": "v0.45.0"})
+        self.assertEqual(replaced, {"golang.org/x/net"})
         # 読めない require と replace は、検査を素通りさせずに ValueError にする。
         for malformed in (
             "require golang.org/x/net\n",
@@ -267,8 +351,12 @@ class SupplyChainPolicyTests(unittest.TestCase):
                 parse_module_version(malformed)
 
     def test_go_modules_include_security_fixes(self):
+        # go.work は go.mod より優先され、その replace も効く。go.mod だけを読むこの検査を素通りさせない。
+        self.assertFalse((ROOT / "go.work").exists(), "go.work overrides go.mod, including replace; the module checks read go.mod only")
         requires, replaced = go_mod_directives((ROOT / "go.mod").read_text(encoding="utf-8"))
         for module, floor in GO_MODULE_SECURITY_FLOOR.items():
+            # parse_module_version は、同じ番号のプレリリースどうしを比べられない。下限は正式版にする。
+            self.assertEqual(parse_module_version(floor)[3], 1, f"GO_MODULE_SECURITY_FLOOR for {module} must be a release version")
             self.assertIn(module, requires, f"go.mod no longer requires {module}; drop it from GO_MODULE_SECURITY_FLOOR if the dependency is gone")
             self.assertNotIn(module, replaced, f"go.mod replaces {module}, so the required version is not the one that is built")
             self.assertGreaterEqual(
