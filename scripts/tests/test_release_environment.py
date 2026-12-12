@@ -7,21 +7,107 @@
 """
 from pathlib import Path
 import re
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 ATTEST_ACTION_RE = re.compile(r"^actions/attest(?:-build-provenance|-sbom)?@")
-_GH_RELEASE_CMD_PATTERN = (
-    r"(?:^|\W)gh\b[^;\n|&]*\brelease\s+"
-    r"(?:-\S+(?:\s+(?!create\b|upload\b|edit\b|delete\b)(?:\"[^\"\n]*\"|'[^'\n]*'|[^-;\n|&\s][^;\n|&\s]*))?\s+)*"
-    r"(?:create|upload|edit|delete)\b"
+ATTEST_USES_LINE_RE = re.compile(r"['\"]?uses['\"]?\s*:\s*['\"]?actions/attest(?:-build-provenance|-sbom)?@")
+_GH_PREFIX_RE = re.compile(r"(?:^|\W)gh\b")
+_GH_RELEASE_MUTATE_SUBCMDS = frozenset({"create", "upload", "edit", "delete"})
+_GH_RELEASE_ALL_SUBCMDS = _GH_RELEASE_MUTATE_SUBCMDS | frozenset(
+    {"download", "list", "view", "verify", "verify-asset", "delete-asset"}
 )
-GH_RELEASE_CMD_RE = re.compile(_GH_RELEASE_CMD_PATTERN)
-PUBLISH_STEP_RE = re.compile(
-    _GH_RELEASE_CMD_PATTERN
-    + r"|['\"]?uses['\"]?\s*:\s*['\"]?actions/attest(?:-build-provenance|-sbom)?@"
-)
+
+
+def _tokenize_shell_tail(tail):
+    """`gh` 直後の 1 コマンド区間を `;` / `|` / `&` / 改行の手前まで線形トークン化する。"""
+    tokens = []
+    rel_idx = None
+    rel_end_offset = 0
+    buf = []
+    quote = None
+    escaped = False
+    i = 0
+    n = len(tail)
+
+    def flush_tok(end_pos):
+        nonlocal rel_idx, rel_end_offset
+        tok = "".join(buf)
+        buf.clear()
+        if rel_idx is None and tok == "release":
+            rel_idx = len(tokens)
+            rel_end_offset = end_pos
+        tokens.append(tok)
+
+    while i < n:
+        ch = tail[i]
+        if quote == '"':
+            if escaped:
+                buf.append(ch)
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                quote = None
+            else:
+                buf.append(ch)
+        elif quote == "'":
+            if ch == "'":
+                quote = None
+            else:
+                buf.append(ch)
+        else:
+            if ch in (";", "|", "&", "\n", "\r"):
+                break
+            if ch.isspace():
+                if buf:
+                    flush_tok(i)
+            elif ch in ("'", '"'):
+                quote = ch
+            elif ch == "\\" and i + 1 < n:
+                buf.append(tail[i + 1])
+                i += 2
+                continue
+            else:
+                buf.append(ch)
+        i += 1
+    if buf or quote is not None:
+        flush_tok(i)
+    return tokens, i, rel_idx, rel_end_offset
+
+
+def contains_gh_release_mutation(script):
+    """スクリプト文字列内に `gh ... release [flags] create|upload|edit|delete` が含まれるか線形時間で判定する。"""
+    next_min_pos = 0
+    for m in _GH_PREFIX_RE.finditer(script):
+        if m.start() < next_min_pos:
+            continue
+        tokens, consumed, rel_idx, rel_end = _tokenize_shell_tail(script[m.end() :])
+        if rel_idx is None:
+            next_min_pos = m.end() + consumed
+            continue
+        j = rel_idx + 1
+        while j < len(tokens) and tokens[j].startswith("-"):
+            flag = tokens[j]
+            j += 1
+            if (
+                "=" not in flag
+                and j < len(tokens)
+                and not tokens[j].startswith("-")
+                and tokens[j] not in _GH_RELEASE_ALL_SUBCMDS
+            ):
+                j += 1
+        if j < len(tokens) and tokens[j] in _GH_RELEASE_MUTATE_SUBCMDS:
+            return True
+        next_min_pos = m.end() + rel_end
+    return False
+
+
+def contains_publish_or_attest(text):
+    """文字列内に公開用 `gh release` 操作または `actions/attest*` 参照が含まれるか判定する。"""
+    return bool(ATTEST_USES_LINE_RE.search(text) or contains_gh_release_mutation(text))
 
 
 def _scan_flow_fragment(line, quote=None, escaped=False, depth=0):
@@ -653,14 +739,14 @@ def job_publishes_or_attests(job_dict, raw_lines):
                 if isinstance(uses, str) and ATTEST_ACTION_RE.match(uses.strip()):
                     return True
                 run = step.get("run")
-                if isinstance(run, str) and GH_RELEASE_CMD_RE.search(_normalize_run_script(run)):
+                if isinstance(run, str) and contains_gh_release_mutation(_normalize_run_script(run)):
                     return True
             else:
-                if PUBLISH_STEP_RE.search(_normalize_run_script(str(step))):
+                if contains_publish_or_attest(_normalize_run_script(str(step))):
                     return True
         return False
     if raw_lines:
-        return bool(PUBLISH_STEP_RE.search(_normalize_run_script("\n".join(raw_lines))))
+        return contains_publish_or_attest(_normalize_run_script("\n".join(raw_lines)))
     return False
 
 
@@ -777,6 +863,8 @@ class ReleaseEnvironmentPolicyTests(unittest.TestCase):
             ("gh_flag_between_release_short_repo", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: gh release -R o/r create v1\n")]),
             ("gh_flag_between_release_bool", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: gh release --help create v1\n")]),
             ("gh_flag_between_release_quoted", [("release.yml", good_release), ("other.yml", 'on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: gh release -R "o/r" create v1\n')]),
+            ("gh_flag_multi_and_eq", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: gh release --repo=o/r --draft -R 'a/b' create v1\n")]),
+            ("gh_flag_empty_quotes_between", [("release.yml", good_release), ("other.yml", 'on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: gh release -R "" -! "" create v1\n')]),
             ("line_continuation_gh", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: |\n          gh release \\\n            create v1\n")]),
             ("block_jobs_flow_job_gh_release", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub: { steps: [{ run: gh release create v1 }] }\n")]),
             ("block_jobs_flow_job_attest", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub: { steps: [{ uses: actions/attest@0000000000000000000000000000000000000000 }] }\n")]),
@@ -794,9 +882,11 @@ class ReleaseEnvironmentPolicyTests(unittest.TestCase):
             ("multiline_flow_on_bypass", [("release.yml", good_release), ("other.yml", "on: {\n  push: { tags: ['v*'] },\n  pull_request: ,\n}\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
             ("nested_multiline_flow_on_bypass", [("release.yml", good_release), ("other.yml", "on: {\n  push: {\n    tags: ['v*']\n  }\n}\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
             ("jobs_newline_flow_bypass", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  { pub: { steps: [{ uses: actions/attest@0000000000000000000000000000000000000000 }] } }\n")]),
+            ("jobs_newline_flow_mixed_attest_bypass", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  {\n    a: { environment: production, steps: [{ run: gh release create v1 }] },\n    b: { steps: [{ uses: actions/attest@0000000000000000000000000000000000000000 }] }\n  }\n")]),
             ("jobs_newline_multiline_flow_bypass", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  {\n    pub: {\n      steps: [\n        { run: gh release --repo o/r create v1 }\n      ]\n    }\n  }\n")]),
             ("step_plain_multiline_gh_bypass", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run:\n          gh release\n          create v1\n")]),
             ("perm_plain_multiline_write_bypass", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags: ['v*']\npermissions:\n  contents:\n    write\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
+            ("perm_plain_multiline_quoted_write_bypass", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags: ['v*']\npermissions:\n  contents:\n    \"write\"\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
             ("flow_null_push_bypass", [("release.yml", good_release), ("other.yml", "on: { push: , pull_request: }\njobs:\n  evil:\n    steps:\n      - run: echo hi\n")]),
             ("top_level_flow_bypass", [("release.yml", good_release), ("other.yml", "{ on: workflow_dispatch, jobs: { pub: { steps: [{ uses: actions/attest@0000000000000000000000000000000000000000 }] } } }\n")]),
         ]
@@ -810,8 +900,11 @@ class ReleaseEnvironmentPolicyTests(unittest.TestCase):
             ("yaml_doc_markers", [("release.yml", good_release), ("other.yml", "---\non:\n  push:\n    tags:\n    - 'v*'\npermissions: read-all\njobs:\n  ro:\n    steps:\n      - run: echo ok\n...\n")]),
             ("multiline_flow_on_ro", [("release.yml", good_release), ("other.yml", "on: {\n  push: , # trigger on push\n  pull_request:\n}\npermissions: read-all\njobs:\n  ro:\n    steps:\n      - run: echo ok\n")]),
             ("nested_multiline_flow_on_branches_only", [("release.yml", good_release), ("other.yml", "on: {\n  push: {\n    branches: ['main']\n  }\n}\njobs:\n  rw_ok:\n    permissions: write-all\n    steps:\n      - run: echo ok\n")]),
+            ("nested_multiline_flow_on_branches_ignore_only", [("release.yml", good_release), ("other.yml", "on: {\n  push: {\n    branches-ignore: [\n      'dev/*'\n    ]\n  }\n}\njobs:\n  rw:\n    permissions: write-all\n    steps:\n      - run: echo ok\n")]),
             ("step_plain_multiline_echo_ro", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  check:\n    steps:\n      - run:\n          echo hello\n")]),
-            ("gh_release_download_with_create_pattern_allowed", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  smoke:\n    steps:\n      - run: gh release download v1 -p '*create*'\n")]),
+            ("perm_plain_multiline_read_ro", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags: ['v*']\npermissions:\n  contents:\n    read\njobs:\n  ro:\n    steps:\n      - run: echo ok\n")]),
+            ("gh_release_download_with_create_pattern_allowed", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  smoke:\n    steps:\n      - run: gh release download v1 --repo o/r -p '*create*' --pattern '*upload*'\n")]),
+            ("gh_release_list_then_echo_create_allowed", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  smoke:\n    steps:\n      - run: gh release list && echo create\n")]),
             ("run_comment_with_gh_release", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  check:\n    steps:\n      - run: |\n          # Note: do not run gh release create here\n          echo ok\n")]),
             ("dash_run_with_sibling_if", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  check:\n    steps:\n      - run: |\n          echo ok\n        if: always()\n")]),
             ("perm_none_and_read", [("release.yml", good_release), ("other.yml", "on:\n  push:\n    tags: ['v*']\npermissions:\n  contents: read\n  issues: none\njobs:\n  ro:\n    steps:\n      - run: echo ok\n")]),
@@ -825,6 +918,20 @@ class ReleaseEnvironmentPolicyTests(unittest.TestCase):
                 ("release.yml", good_release),
                 ("other.yml", "on:\n  push:\n    tags: ['v*']\npermissions: read-all\npermissions: write-all\njobs:\n  j:\n    steps:\n      - run: echo ok\n"),
             ])
+
+    def test_gh_release_scanner_runs_in_linear_time(self):
+        samples = [
+            "gh release " + " ".join(f"-x{i}" for i in range(500)) + " list",
+            "gh release " + " ".join(f'-R "o/r{i}"' for i in range(500)) + " list",
+            "gh release " + '"" -! ' * 300 + "list",
+            "gh " + " ".join(f"-a{i}" for i in range(500)) + " release " + " ".join(f"-b{i}" for i in range(500)),
+            "gh " * 500 + "release list",
+        ]
+        t0 = time.perf_counter()
+        for sample in samples:
+            self.assertFalse(contains_gh_release_mutation(sample))
+            self.assertFalse(contains_publish_or_attest(sample))
+        self.assertLess(time.perf_counter() - t0, 1.0)
 
     def test_release_environment_gates_all_workflows(self):
         self.assertTrue(WORKFLOWS, "workflow files not found")
