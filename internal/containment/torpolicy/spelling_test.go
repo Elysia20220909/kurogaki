@@ -16,6 +16,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"golang.org/x/net/idna"
 )
 
 // 先頭に 0 を付けても、dial は同じポートへつなぐ。既定のポートの別の書き方は Tor とみなす。
@@ -75,6 +77,25 @@ func TestHostIsOnionIDNASpellings(t *testing.T) {
 	} {
 		if HostIsOnion(raw) {
 			t.Errorf("HostIsOnion(%q) = true, want false", raw)
+		}
+	}
+}
+
+// golang.org/x/net v0.64.0 から、IDNA の写しは 256 文字を超えるラベルと中身の無い xn-- の
+// ラベルを誤りにする（GO-2026-7051 の修正）。写しが誤りになっても、.onion で終わる名前は止める。
+func TestHostIsOnionWhenIDNAMappingFails(t *testing.T) {
+	long := strings.Repeat("\u00e4", 300)
+	for _, raw := range []string{
+		long + "\uff0eonion",
+		"https://" + long + ".\uff4f\uff4e\uff49\uff4f\uff4e/",
+		"xn--\uff0eonion",
+		"socks5h://xn--.\u00e4\uff0eonion:9050",
+	} {
+		if _, err := idna.Lookup.ToASCII(hostPart(raw)); err == nil {
+			t.Errorf("idna.Lookup.ToASCII(%q) succeeded; this case is meant to cover a failing mapping", hostPart(raw))
+		}
+		if !HostIsOnion(raw) {
+			t.Errorf("HostIsOnion(%q) = false, want true", raw)
 		}
 	}
 }
