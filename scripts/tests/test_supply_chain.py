@@ -8,6 +8,7 @@
 - `SECURITY.md` / `docs/project/SECURITY.en.md` / `docs/guides/release.md` の更新方針記述が整合していること
 - `go.mod` の `toolchain` と、リポジトリのすべての Dockerfile の Go イメージが、標準ライブラリの
   脆弱性を直した版（`GO_SECURITY_FLOOR`）以上であり、イメージがダイジェストで固定されていること
+- CI とリリースの `actions/setup-go` が、`go.mod` から Go の版を読むこと
 - `go.mod` の `golang.org/x/net` が、脆弱性を直した版（`GO_MODULE_SECURITY_FLOOR`）以上で、
   `replace` で差し替えられていないこと
 """
@@ -101,32 +102,57 @@ def parse_module_version(version):
     return int(m.group(1)), int(m.group(2)), int(m.group(3)), 0 if m.group(4) else 1
 
 
+# go.mod の語の区切り。golang.org/x/mod/modfile の字句に合わせ、引用符で囲んだ文字列、行末までの
+# コメント、括弧などの記号、それ以外の続き（`=>` も 1 語）に分ける。空白とタブは区切りとして同じに扱う。
+GO_MOD_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|//.*|[()\[\]{},]|(?:(?!//)[^\s()\[\]{},"])+')
+
+
+def go_mod_tokens(line):
+    """go.mod の 1 行を語に分け、コメントを除き、引用符を外す。読み切れない行は ValueError にする。"""
+    if GO_MOD_TOKEN.sub("", line).strip():
+        raise ValueError(f"cannot read go.mod line: {line!r}")
+    tokens = []
+    for token in GO_MOD_TOKEN.findall(line):
+        if token.startswith("//"):
+            break
+        if token.startswith('"'):
+            if "\\" in token:
+                raise ValueError(f"escapes in go.mod strings are not supported here: {token}")
+            token = token[1:-1]
+        tokens.append(token)
+    return tokens
+
+
 def go_mod_directives(text):
-    """go.mod の require（モジュール → 版）と、replace されるモジュールを返す。単独の行とブロックの両方を読む。"""
+    """go.mod の require（モジュール → 版）と、replace されるモジュールを返す。
+
+    単独の行とブロック、`replace(` のように動詞に続く括弧、引用符で囲んだパスと版を、Go と同じように読む。
+    require と replace の項目の形が崩れていたら ValueError にして、検査を素通りさせない。
+    """
     requires, replaced = {}, set()
-    block = None
-    for raw in text.splitlines():
-        line = raw.split("//", 1)[0].strip()
-        if not line:
+    block = None  # 開いているブロックの動詞。require と replace 以外のブロックも、閉じ括弧まで読み飛ばす。
+    for line in text.splitlines():
+        tokens = go_mod_tokens(line)
+        if not tokens:
             continue
-        if block is not None:
-            if line == ")":
-                block = None
+        if block is None:
+            verb, entry = tokens[0], tokens[1:]
+            if entry == ["("]:
+                block = verb
                 continue
-            kind, entry = block, line
+        elif tokens == [")"]:
+            block = None
+            continue
         else:
-            kind, _, entry = line.partition(" ")
-            if kind not in ("require", "replace"):
-                continue
-            entry = entry.strip()
-            if entry == "(":
-                block = kind
-                continue
-        fields = entry.split()
-        if kind == "require":
-            requires[fields[0]] = fields[1]
-        else:
-            replaced.add(fields[0])
+            verb, entry = block, tokens
+        if verb == "require":
+            if len(entry) != 2:
+                raise ValueError(f"malformed require in go.mod: {line.strip()!r}")
+            requires[entry[0]] = entry[1]
+        elif verb == "replace":
+            if "=>" not in entry[1:3]:
+                raise ValueError(f"malformed replace in go.mod: {line.strip()!r}")
+            replaced.add(entry[0])
     return requires, replaced
 
 
@@ -164,6 +190,19 @@ class SupplyChainPolicyTests(unittest.TestCase):
             f"go.mod toolchain go{m.group(1)} lacks the Go standard library security fixes (GO_SECURITY_FLOOR)",
         )
 
+    def test_setup_go_installs_the_go_mod_toolchain(self):
+        # 上の toolchain の検査が効くのは、CI とリリースの setup-go が go.mod から版を読むときだけ。
+        # 版を直接書く go-version: や、go.mod 以外を読む go-version-file: を受け付けない。
+        steps_by_workflow = {}
+        for wf in WORKFLOWS:
+            text = wf.read_text(encoding="utf-8")
+            steps = len(re.findall(r"(?m)^\s*(?:-\s*)?uses:\s*actions/setup-go@", text))
+            from_go_mod = len(re.findall(r"(?m)^\s*go-version-file:\s*([\"']?)go\.mod\1\s*(?:#.*)?$", text))
+            steps_by_workflow[wf.name] = steps
+            self.assertNotRegex(text, r"(?m)^\s*go-version\s*:", f"{wf.name}: setup-go must take the Go version from go.mod, not go-version:")
+            self.assertEqual(from_go_mod, steps, f"{wf.name}: every actions/setup-go step must use go-version-file: go.mod")
+        self.assertGreater(steps_by_workflow.get("release.yml", 0), 0, "release.yml no longer sets up Go with actions/setup-go; update this check")
+
     def test_dockerfile_go_images_include_stdlib_security_fixes_and_are_digest_pinned(self):
         dockerfiles = repo_dockerfiles()
         self.assertTrue(dockerfiles, "no Dockerfile found in the repository")
@@ -196,6 +235,29 @@ class SupplyChainPolicyTests(unittest.TestCase):
         )
         self.assertEqual(requires, {"golang.org/x/text": "v0.45.0", "golang.org/x/net": "v0.63.0", "github.com/a/b": "v1.2.3"})
         self.assertEqual(replaced, {"golang.org/x/net", "github.com/c/d"})
+        # Go が受け付ける別の書き方。タブ区切り、括弧が続く `replace(`、引用符で囲んだパスと版、
+        # 読み飛ばすほかの動詞のブロックと範囲。期待値は `go mod edit -json` の読み方に合わせてある。
+        requires, replaced = go_mod_directives(
+            "require\tgolang.org/x/net v0.63.0\n"
+            'require "github.com/e/f" "v1.0.0"\n'
+            "replace\tgolang.org/x/net => golang.org/x/net v0.10.0\n"
+            'replace(\n\t"github.com/e/f" v1.0.0 => ../f // local\n)\n'
+            "require(\n\tgithub.com/g/h v0.1.0\n)\n"
+            "retract [v1.0.0, v1.0.5] // reason\n"
+            "exclude (\n\tgolang.org/x/net v0.62.0\n)\n"
+        )
+        self.assertEqual(requires, {"golang.org/x/net": "v0.63.0", "github.com/e/f": "v1.0.0", "github.com/g/h": "v0.1.0"})
+        self.assertEqual(replaced, {"golang.org/x/net", "github.com/e/f"})
+        # 読めない require と replace は、検査を素通りさせずに ValueError にする。
+        for malformed in (
+            "require golang.org/x/net\n",
+            "replace golang.org/x/net v0.63.0\n",
+            'require "golang.org/x/net v0.65.0\n',
+            'require "golang.org/x/n\\u0065t" v0.65.0\n',
+            "require (\n\tgolang.org/x/net\n)\n",
+        ):
+            with self.assertRaises(ValueError, msg=malformed):
+                go_mod_directives(malformed)
         self.assertLess(parse_module_version("v0.63.0"), parse_module_version("v0.64.0"))
         self.assertLess(parse_module_version("v0.64.0-rc.1"), parse_module_version("v0.64.0"))
         self.assertLess(parse_module_version("v0.0.0-20260101000000-abcdef123456"), parse_module_version("v0.0.0"))
