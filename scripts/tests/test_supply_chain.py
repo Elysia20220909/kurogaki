@@ -8,11 +8,11 @@
 - `SECURITY.md` / `docs/project/SECURITY.en.md` / `docs/guides/release.md` の更新方針記述が整合していること
 - `go.mod` から Go がビルドに使う版（`go` 行と `toolchain` 行のうち新しいほう）と、リポジトリの
   すべての Dockerfile の `FROM` の Go イメージが、標準ライブラリの脆弱性を直した版（`GO_SECURITY_FLOOR`）
-  以上であり、イメージがダイジェストで固定されていること
-- CI とリリースの `actions/setup-go` が `go.mod` から Go の版を読み、ワークフローとリリースのビルドが
-  `GOTOOLCHAIN` で版を差し替えないこと
-- `go.mod` の `golang.org/x/net` が、脆弱性を直した版（`GO_MODULE_SECURITY_FLOOR`）以上で、
-  `replace` や `go.work` で差し替えられていないこと
+  以上であり、その Go イメージがダイジェストで固定されていること
+- CI とリリースの `actions/setup-go` が `go.mod` から Go の版を読み、ワークフロー・ビルド/CI スクリプト・
+  Dockerfile が `GOTOOLCHAIN` や `go.work`（`GOWORK` を含む）で版や依存を差し替えていないこと
+- `go.mod` がルートのみに存在し、`golang.org/x/net` が脆弱性を直した版（`GO_MODULE_SECURITY_FLOOR`）以上で、
+  `replace` で差し替えられていないこと
 """
 from pathlib import Path
 import re
@@ -70,11 +70,11 @@ def go_version_key(version):
 
 def go_mod_build_toolchain(text):
     """go.mod から、go コマンドがビルドに使う Go の版の下限を返す。go 行と toolchain 行のうち新しいほう。"""
-    go_line = re.search(r"(?m)^[ \t]*go[ \t]+(\S+)[ \t]*(?://[^\n]*)?\r?$", text)
+    go_line = re.search(r"(?m)^[ \t]*go[ \t]+([^\s/]+)[ \t]*(?://[^\n]*)?\r?$", text)
     if go_line is None:
         raise ValueError("go.mod has no go line")
     versions = [go_line.group(1)]
-    toolchain = re.search(r"(?m)^[ \t]*toolchain[ \t]+go(\S+)[ \t]*(?://[^\n]*)?\r?$", text)
+    toolchain = re.search(r"(?m)^[ \t]*toolchain[ \t]+go([^\s/]+)[ \t]*(?://[^\n]*)?\r?$", text)
     if toolchain is not None:
         versions.append(toolchain.group(1))
     return max(versions, key=go_version_key)
@@ -87,18 +87,136 @@ def is_dockerfile(name):
     return lowered.startswith("dockerfile") or lowered.endswith(".dockerfile")
 
 
-def repo_dockerfiles():
-    """リポジトリが追跡している Dockerfile を返す。git が使えないときは、依存と実行時のフォルダーを除いて探す。"""
+SKIPPED_REPO_PARTS = {".git", "node_modules", ".local-runtime"}
+
+
+def repo_files(*, include_untracked=False):
+    """リポジトリ内の既存ファイル一覧を返す。git が使えないときは不要フォルダーを除いて走査する。"""
     git = shutil.which("git")
     if git:
-        listed = subprocess.run([git, "ls-files", "-z"], cwd=ROOT, capture_output=True)
+        cmd = [git, "ls-files", "-z"]
+        if include_untracked:
+            cmd.extend(["--cached", "--others", "--exclude-standard"])
+        listed = subprocess.run(cmd, cwd=ROOT, capture_output=True)
         if listed.returncode == 0:
             paths = (ROOT / p for p in listed.stdout.decode("utf-8").split("\0") if p)
-            return sorted(p for p in paths if is_dockerfile(p.name) and p.is_file())
-    skipped = {".git", "node_modules", ".local-runtime"}
+            return sorted(p for p in paths if p.is_file())
     return sorted(
-        p for p in ROOT.rglob("*") if is_dockerfile(p.name) and p.is_file() and not skipped.intersection(p.parts)
+        p for p in ROOT.rglob("*") if p.is_file() and not SKIPPED_REPO_PARTS.intersection(p.parts)
     )
+
+
+def repo_dockerfiles():
+    """リポジトリが追跡している Dockerfile を返す。"""
+    return [p for p in repo_files() if is_dockerfile(p.name)]
+
+
+def strip_hash_comments(text):
+    """引用符外の `# ...` 注釈を除いた文字列を返す（YAML・シェル・Dockerfile 向け）。"""
+    out_lines = []
+    for line in text.splitlines():
+        quote = None
+        escaped = False
+        cut = len(line)
+        for idx, ch in enumerate(line):
+            if escaped:
+                escaped = False
+                continue
+            if ch == "\\" and quote != "'":
+                escaped = True
+                continue
+            if quote is not None:
+                if ch == quote:
+                    quote = None
+                continue
+            if ch in ("'", '"'):
+                quote = ch
+                continue
+            if ch == "#" and (idx == 0 or line[idx - 1].isspace()):
+                cut = idx
+                break
+        out_lines.append(line[:cut].rstrip())
+    return "\n".join(out_lines)
+
+
+def check_forbidden_go_env(text, where):
+    """注釈行を除いた本文に GOTOOLCHAIN や GOWORK=off 以外の GOWORK 設定が無いことを確かめる。"""
+    stripped = strip_hash_comments(text)
+    if re.search(r"\bGOTOOLCHAIN\b", stripped):
+        raise AssertionError(f"{where}: do not set GOTOOLCHAIN; the Go version must come from go.mod")
+    for m in re.finditer(r"""\bGOWORK\b(?:\s*[:=]\s*(['"]?)([^\s'"]*)\1)?""", stripped):
+        val = m.group(2)
+        if val != "off":
+            raise AssertionError(f"{where}: do not override Go modules with GOWORK ({m.group(0)!r}); only GOWORK=off is allowed")
+
+
+def unquote_yaml_scalar(raw):
+    value = raw.strip()
+    if len(value) >= 2 and value[0] in ("'", '"') and value[-1] == value[0]:
+        return value[1:-1]
+    return value
+
+
+def setup_go_steps_in_workflow(text):
+    """ワークフロー YAML のステップ単位で `actions/setup-go` の (uses対象, with辞書) を抽出する。
+
+    ブロックスカラー（run: | など）の中身や注釈行は無視し、引用符付きの `uses:` も検出する。
+    """
+    steps = []
+    block_items = []
+    cur = None
+    scalar_indent = None
+    for line in strip_hash_comments(text).splitlines():
+        if not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if scalar_indent is not None:
+            if indent > scalar_indent:
+                continue
+            scalar_indent = None
+        if cur is not None and indent <= cur["item_indent"]:
+            block_items.append(cur)
+            cur = None
+        dash_m = re.match(r"^([ ]*-\s+)(.*)$", line)
+        if cur is None and dash_m:
+            cur = {"item_indent": len(line) - len(line.lstrip(" ")), "key_indent": len(dash_m.group(1)), "lines": [(len(dash_m.group(1)), dash_m.group(2))]}
+        elif cur is not None:
+            if dash_m and indent == cur["item_indent"]:
+                block_items.append(cur)
+                cur = {"item_indent": indent, "key_indent": len(dash_m.group(1)), "lines": [(len(dash_m.group(1)), dash_m.group(2))]}
+            else:
+                cur["lines"].append((indent, line.strip()))
+        stripped_end = line.rstrip()
+        if re.search(r"(?:^|[:\-])\s+[|>][+-]?\d*$", stripped_end) or stripped_end.endswith((": |", ": >", ": |-", ": >-", ": |+", ": >+")):
+            scalar_indent = indent
+    if cur is not None:
+        block_items.append(cur)
+
+    for item in block_items:
+        key_indent = item["key_indent"]
+        uses_target = None
+        with_dict = {}
+        in_with = False
+        with_child_indent = None
+        for l_indent, content in item["lines"]:
+            if l_indent == key_indent:
+                in_with = False
+                uses_m = re.match(r"^uses:\s*(.+)$", content)
+                if uses_m:
+                    uses_target = unquote_yaml_scalar(uses_m.group(1))
+                elif re.match(r"^with:\s*$", content):
+                    in_with = True
+                    with_child_indent = None
+            elif in_with and l_indent > key_indent:
+                if with_child_indent is None:
+                    with_child_indent = l_indent
+                if l_indent == with_child_indent:
+                    kv_m = re.match(r"^([A-Za-z0-9_.\-]+)\s*:\s*(.*)$", content)
+                    if kv_m:
+                        with_dict[kv_m.group(1)] = unquote_yaml_scalar(kv_m.group(2))
+        if uses_target is not None and (uses_target == "actions/setup-go" or uses_target.startswith("actions/setup-go@")):
+            steps.append((uses_target, with_dict))
+    return steps
 
 
 def from_image_refs(text):
@@ -185,6 +303,8 @@ def go_mod_directives(text):
         if verb == "require":
             if len(entry) != 2:
                 raise ValueError(f"malformed require in go.mod: {line.strip()!r}")
+            if entry[0] in requires:
+                raise ValueError(f"duplicate require in go.mod: {entry[0]!r}")
             requires[entry[0]] = entry[1]
         elif verb == "replace":
             if "=>" not in entry[1:3]:
@@ -262,20 +382,26 @@ class SupplyChainPolicyTests(unittest.TestCase):
 
     def test_setup_go_installs_the_go_mod_toolchain(self):
         # 上の toolchain の検査が効くのは、CI とリリースの setup-go が go.mod から版を読み、その版でビルドするときだけ。
-        # 版を直接書く go-version: や、go.mod 以外を読む go-version-file: を受け付けない。go コマンドの版を
-        # 差し替える GOTOOLCHAIN も、ワークフローとリリースのビルド（build.sh）では使わせない。
+        # 版を直接書く go-version: や、go.mod 以外を読む go-version-file: を受け付けない。go コマンドの版や依存を
+        # 差し替える GOTOOLCHAIN や GOWORK も、ワークフロー・ビルド/CI スクリプト・Dockerfile では使わせない。
         steps_by_workflow = {}
         for wf in WORKFLOWS:
             text = wf.read_text(encoding="utf-8")
-            steps = len(re.findall(r"(?m)^\s*(?:-\s*)?uses:\s*actions/setup-go@", text))
-            from_go_mod = len(re.findall(r"(?m)^\s*go-version-file:\s*([\"']?)go\.mod\1\s*(?:#.*)?$", text))
-            steps_by_workflow[wf.name] = steps
-            self.assertNotRegex(text, r"(?m)^\s*go-version\s*:", f"{wf.name}: setup-go must take the Go version from go.mod, not go-version:")
-            self.assertEqual(from_go_mod, steps, f"{wf.name}: every actions/setup-go step must use go-version-file: go.mod")
-            self.assertNotIn("GOTOOLCHAIN", text, f"{wf.name}: do not set GOTOOLCHAIN; the Go version must come from go.mod")
-        build_sh = (ROOT / "scripts" / "release" / "build.sh").read_text(encoding="utf-8")
-        self.assertNotIn("GOTOOLCHAIN", build_sh, "scripts/release/build.sh: do not set GOTOOLCHAIN; the Go version must come from go.mod")
-        self.assertGreater(steps_by_workflow.get("release.yml", 0), 0, "release.yml no longer sets up Go with actions/setup-go; update this check")
+            setup_go_steps = setup_go_steps_in_workflow(text)
+            steps_by_workflow[wf.name] = len(setup_go_steps)
+            for _, with_cfg in setup_go_steps:
+                self.assertNotIn("go-version", with_cfg, f"{wf.name}: setup-go must take the Go version from go.mod, not go-version:")
+                self.assertRegex(
+                    with_cfg.get("go-version-file", ""),
+                    r"^(?:\./)?go\.mod$",
+                    f"{wf.name}: every actions/setup-go step must use go-version-file: go.mod (or ./go.mod)",
+                )
+            check_forbidden_go_env(text, wf.name)
+        for script_rel in ("scripts/release/build.sh", "scripts/ci/ci-go-test-packages.sh"):
+            script_text = (ROOT / script_rel).read_text(encoding="utf-8")
+            check_forbidden_go_env(script_text, script_rel)
+        for required_wf in ("ci-go.yml", "release.yml"):
+            self.assertGreater(steps_by_workflow.get(required_wf, 0), 0, f"{required_wf} no longer sets up Go with actions/setup-go; update this check")
 
     def test_dockerfile_go_images_include_stdlib_security_fixes_and_are_digest_pinned(self):
         dockerfiles = repo_dockerfiles()
@@ -283,15 +409,17 @@ class SupplyChainPolicyTests(unittest.TestCase):
         golang_images = 0
         for dockerfile in dockerfiles:
             where = dockerfile.relative_to(ROOT).as_posix()
-            for ref in from_image_refs(dockerfile.read_text(encoding="utf-8")):
+            text = dockerfile.read_text(encoding="utf-8")
+            check_forbidden_go_env(text, where)
+            for ref in from_image_refs(text):
                 # ビルド引数で差し替えられるイメージは、版とダイジェストを検査できない。
                 self.assertNotIn("$", ref, f"{where}: FROM {ref} uses a build argument, so its pin cannot be checked")
                 name, tag, digest = split_image_ref(ref)
                 if name.lower() != "golang":
                     continue
                 golang_images += 1
-                version = re.match(r"(\d+\.\d+\.\d+)(?:-|$)", tag)
-                self.assertIsNotNone(version, f"{where}: FROM {ref} must name a full X.Y.Z golang version")
+                version = re.match(r"(\d+\.\d+\.\d+)(?:-(?!(?:alpha|beta|rc)\b)[0-9A-Za-z.\-]+)?$", tag, re.IGNORECASE)
+                self.assertIsNotNone(version, f"{where}: FROM {ref} must name a non-prerelease X.Y.Z golang version")
                 self.assertRegex(digest, r"^sha256:[0-9a-f]{64}$", f"{where}: FROM {ref} must be pinned by digest")
                 self.assertTrue(
                     go_version_meets_security_floor(version.group(1)),
@@ -350,9 +478,30 @@ class SupplyChainPolicyTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=malformed):
                 parse_module_version(malformed)
 
+    def test_setup_go_and_env_guard_helpers_catch_quoted_and_hidden_overrides(self):
+        quoted_missing = 'jobs:\n  build:\n    steps:\n      - uses: "actions/setup-go@d8cbb8"\n        with:\n          go-version: 1.26.11\n'
+        self.assertEqual(setup_go_steps_in_workflow(quoted_missing), [("actions/setup-go@d8cbb8", {"go-version": "1.26.11"})])
+        with_dot_slash = "jobs:\n  build:\n    steps:\n      - name: Go\n        uses: 'actions/setup-go@d8cbb8' # pinned\n        with:\n          go-version-file: './go.mod'\n"
+        self.assertEqual(setup_go_steps_in_workflow(with_dot_slash), [("actions/setup-go@d8cbb8", {"go-version-file": "./go.mod"})])
+        with_run_heredoc = "jobs:\n  test:\n    steps:\n      - name: Script\n        run: |\n          - uses: actions/setup-go@fake\n"
+        self.assertEqual(setup_go_steps_in_workflow(with_run_heredoc), [])
+        # コメントの言及や GOWORK=off は許可し、設定値としての GOTOOLCHAIN や別ワークスペースの GOWORK は拒む。
+        check_forbidden_go_env("# GOTOOLCHAIN や GOWORK の説明コメント\nGOWORK=off go test ./...\n", "ok.sh")
+        for bad in ("GOTOOLCHAIN=local\n", "ENV GOTOOLCHAIN=go1.26.11\n", "GOWORK=/tmp/override.work\n", 'GOWORK=""\n', "export GOWORK\n"):
+            with self.assertRaises(AssertionError, msg=bad):
+                check_forbidden_go_env(bad, "bad")
+        self.assertEqual(go_mod_build_toolchain("module m\n\ngo 1.26.12//nospace\n"), "1.26.12")
+        with self.assertRaises(ValueError):
+            go_mod_directives("require golang.org/x/net v0.65.0\nrequire golang.org/x/net v0.63.0\n")
+
     def test_go_modules_include_security_fixes(self):
-        # go.work は go.mod より優先され、その replace も効く。go.mod だけを読むこの検査を素通りさせない。
-        self.assertFalse((ROOT / "go.work").exists(), "go.work overrides go.mod, including replace; the module checks read go.mod only")
+        # ルート以外の go.mod やリポジトリ内の go.work があると、ルート go.mod の検査を素通りする。
+        tracked_and_unignored = repo_files(include_untracked=True)
+        go_works = {p for p in tracked_and_unignored if p.name == "go.work"}
+        go_works.update(p for p in ROOT.rglob("go.work") if not SKIPPED_REPO_PARTS.intersection(p.parts))
+        self.assertEqual(go_works, set(), f"go.work overrides go.mod, including replace: {sorted(p.relative_to(ROOT).as_posix() for p in go_works)}")
+        extra_go_mods = [p for p in tracked_and_unignored if p.name == "go.mod" and p != ROOT / "go.mod"]
+        self.assertEqual(extra_go_mods, [], f"unexpected nested go.mod files found: {sorted(p.relative_to(ROOT).as_posix() for p in extra_go_mods)}")
         requires, replaced = go_mod_directives((ROOT / "go.mod").read_text(encoding="utf-8"))
         for module, floor in GO_MODULE_SECURITY_FLOOR.items():
             # parse_module_version は、同じ番号のプレリリースどうしを比べられない。下限は正式版にする。
