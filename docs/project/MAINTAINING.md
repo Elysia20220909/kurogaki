@@ -334,7 +334,7 @@ done
 
 ### 9.1 リリースの切り方
 
-署名付きタグ（`git tag -s`、`v` で始まる安定版タグ）を push すると、GitHub 環境 `production` での所有者承認を待ったうえでワークフローが発火します（`.github/release-signers` の OpenSSH 公開鍵または `.github/release-signers.asc` の OpenPGP 公開鍵を登録すると未署名タグは自動拒否され、タグ Ruleset `protect-release-tags-create` により `v*` タグの作成は管理者のみに制限されています）。
+署名付きタグ（`git tag -s`、`v` で始まる安定版タグ）を push するとワークフローが発火し、`release` ジョブは GitHub 環境 `production` での所有者承認を待ったうえで実行されます（`.github/release-signers` の OpenSSH 公開鍵または `.github/release-signers.asc` の OpenPGP 公開鍵を登録すると未署名タグは自動拒否され、タグ Ruleset `protect-release-tags-create` により `v*` タグの作成は管理者のみに制限されています）。
 
 ```bash
 git tag -s v0.3.15 -m "release v0.3.15"

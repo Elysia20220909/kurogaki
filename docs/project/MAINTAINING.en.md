@@ -356,7 +356,7 @@ after a maintainer attaches offline Ed25519 + ML-DSA-87 signatures via `scripts/
 
 ### 9.1 How to cut a release
 
-Push a signed stable tag starting with `v` to queue the workflow behind owner approval on the `production` GitHub environment (registering maintainer OpenSSH keys in `.github/release-signers` or OpenPGP keys in `.github/release-signers.asc` enforces `git verify-tag` automatically, and the `protect-release-tags-create` ruleset limits `v*` tag creation to repository admins):
+Push a signed stable tag starting with `v` to trigger the workflow; its `release` job waits for owner approval on the `production` GitHub environment before building (registering maintainer OpenSSH keys in `.github/release-signers` or OpenPGP keys in `.github/release-signers.asc` enforces `git verify-tag` automatically, and the `protect-release-tags-create` ruleset limits `v*` tag creation to repository admins):
 
 ```bash
 git tag -s v0.3.15 -m "release v0.3.15"
@@ -379,8 +379,7 @@ Archive names are `kurogaki-<version>-<os>-<arch>.zip`, with the leading `v` rem
 It then writes `dist/SHA256SUMS` in `sha256sum` form (64 hex digits, whitespace, filename) covering
 every zip. The linux/amd64 binary gets an `kurogaki -h` smoke test.
 
-Finally it creates a GitHub Release on this repository that is neither a draft nor a prerelease, and
-attaches every zip plus `SHA256SUMS`. The in-app updater calls
+Finally it creates a **draft** GitHub Release on this repository and attaches every zip, `sbom-go.json`, `sbom-web.cdx.json`, and `SHA256SUMS`. The in-app updater calls
 `GET /repos/Elysia20220909/kurogaki/releases/latest`, so a prerelease or draft alone is reported
 as "no official release yet". A zip missing from the checksum file is refused.
 
