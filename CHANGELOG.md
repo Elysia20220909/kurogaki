@@ -10,13 +10,14 @@
 
 ### セキュリティ
 
-- **Go の標準ライブラリの脆弱性 5 件を直した版へ更新：** リリースのビルドに使う Go を 1.26.11 から 1.26.12 へ（`go.mod` の `toolchain`）、ソースからのコンテナビルドに使う Go イメージを 1.27.4 から 1.27.5 へ（`deploy/docker/Dockerfile.local`、ダイジェスト固定）上げました。機能の変更はありません。
+- **Go と `golang.org/x/net` を、脆弱性を直した版へ更新：** リリースのビルドに使う Go を 1.26.11 から 1.26.12 へ（`go.mod` の `toolchain`）、ソースからのコンテナビルドに使う Go イメージを 1.27.4 から 1.27.5 へ（`deploy/docker/Dockerfile.local`、ダイジェスト固定）、`golang.org/x/net` を v0.63.0 から v0.65.0 へ上げました。x/net に合わせて、`golang.org/x/crypto` が v0.61.0、`golang.org/x/sys` が v0.51.0、`golang.org/x/text` が v0.45.0 に上がります。機能の変更はありません。
   - GO-2026-7037（CVE-2026-97048）：メディアタイプの解析での過大なメモリ確保。`Request.ParseMultipartForm`・`Request.FormFile` などから届き、Kurogaki はファイルのアップロードの受け付けでこれらを使います。
   - GO-2026-7039（CVE-2026-97049）：`mime/multipart` で、短い項目名が大きな Content-Disposition ヘッダーをメモリに留め続ける。
   - GO-2026-7049（CVE-2026-97053）：`net/http` で、HTTPS プロキシを通した HTTP/2 接続が、宛先の名前で接続プールに入る。
-  - GO-2026-7051（CVE-2026-97044）：`net/http` の IDNA の処理での過大な CPU 消費。
-  - GO-2026-7052（CVE-2026-97047）：`ReverseProxy` が多数のトレーラーを転送するときの過大な CPU 消費。
-- **修正より古い Go へ戻せない検査を追加：** `scripts/tests/test_supply_chain.py` が、`go.mod` の `toolchain` と、リポジトリのすべての Dockerfile の Go イメージが修正版以上であること、イメージがダイジェストで固定されていることを確かめます。ビルド引数で差し替える `FROM` は、版を検査できないので受け付けません。
+  - GO-2026-7051（CVE-2026-97044）：IDNA の処理での過大な CPU 消費。標準ライブラリの `net/http` に加えて `golang.org/x/net/idna` も対象で、Kurogaki はホスト名の正規化（Tor の宛先の判定、会社の範囲、資産の照合）に x/net/idna を使います。
+  - GO-2026-7052（CVE-2026-97047）：多数のトレーラーを転送するときの過大な CPU 消費。標準ライブラリの `ReverseProxy` に加えて `golang.org/x/net/http2` も対象で、Kurogaki では HTTPS の中継に使う go-mitmproxy が x/net/http2 を取り込んでいます。
+  - GO-2026-7038（CVE-2026-97050）：`encoding/json` の `Unmarshal`・`Decoder.Decode` での過大なメモリ消費。Go 1.27.0〜1.27.4 だけが対象で、ソースからのコンテナビルドが当たります。リリースのビルド（1.26 系）は対象外です。
+- **修正より古い版へ戻せない検査を追加：** `scripts/tests/test_supply_chain.py` が、`go.mod` の `toolchain` と、リポジトリのすべての Dockerfile の Go イメージが修正版以上であること、イメージがダイジェストで固定されていること、`golang.org/x/net` が v0.64.0 以上で `replace` されていないことを確かめます。ビルド引数で差し替える `FROM` は、版を検査できないので受け付けません。
 
 ## [0.1.0] - 2026-12-10
 

@@ -8,6 +8,8 @@
 - `SECURITY.md` / `docs/project/SECURITY.en.md` / `docs/guides/release.md` の更新方針記述が整合していること
 - `go.mod` の `toolchain` と、リポジトリのすべての Dockerfile の Go イメージが、標準ライブラリの
   脆弱性を直した版（`GO_SECURITY_FLOOR`）以上であり、イメージがダイジェストで固定されていること
+- `go.mod` の `golang.org/x/net` が、脆弱性を直した版（`GO_MODULE_SECURITY_FLOOR`）以上で、
+  `replace` で差し替えられていないこと
 """
 from pathlib import Path
 import re
@@ -35,8 +37,8 @@ def find_gpg():
     return None
 
 
-# 標準ライブラリの脆弱性（2026-12-08 公開の GO-2026-7037 / 7039 / 7049 / 7051 / 7052）を
-# 直した、マイナー系列ごとの最初の版。5 件とも 1.26.12 と 1.27.5 で直っている。
+# 2026-12-08 公開の標準ライブラリの脆弱性を直した、マイナー系列ごとの最初の版。
+# GO-2026-7037 / 7039 / 7049 / 7051 / 7052 は 1.26.12 と 1.27.5 で、1.27 系だけにある GO-2026-7038 は 1.27.5 で直った。
 # リリースとコンテナのビルドに、これより古い Go を使わない。
 # 1.26 より古い系列は保守が終わっているので受け付けず、1.27 より新しい系列は修正を含むものとして通す。
 GO_SECURITY_FLOOR = {(1, 26): 12, (1, 27): 5}
@@ -84,6 +86,48 @@ def split_image_ref(ref):
     if ":" in name.rsplit("/", 1)[-1]:
         name, tag = name.rsplit(":", 1)
     return name.rsplit("/", 1)[-1], tag, digest
+
+
+# Go のモジュールの脆弱性を直した最初の版。GO-2026-7051（x/net/idna）と GO-2026-7052（x/net/http2）は、
+# 標準ライブラリだけでなく golang.org/x/net の v0.64.0 未満にもある。go.mod でこれより古い版を使わない。
+GO_MODULE_SECURITY_FLOOR = {"golang.org/x/net": "v0.64.0"}
+
+
+def parse_module_version(version):
+    """`v0.65.0` の形の版を比べられる形にする。プレリリースと疑似版は、同じ番号の正式版より小さい。"""
+    m = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.\-]+)?(\+[0-9A-Za-z.\-]+)?", version)
+    if not m:
+        raise ValueError(f"not a Go module version: {version!r}")
+    return int(m.group(1)), int(m.group(2)), int(m.group(3)), 0 if m.group(4) else 1
+
+
+def go_mod_directives(text):
+    """go.mod の require（モジュール → 版）と、replace されるモジュールを返す。単独の行とブロックの両方を読む。"""
+    requires, replaced = {}, set()
+    block = None
+    for raw in text.splitlines():
+        line = raw.split("//", 1)[0].strip()
+        if not line:
+            continue
+        if block is not None:
+            if line == ")":
+                block = None
+                continue
+            kind, entry = block, line
+        else:
+            kind, _, entry = line.partition(" ")
+            if kind not in ("require", "replace"):
+                continue
+            entry = entry.strip()
+            if entry == "(":
+                block = kind
+                continue
+        fields = entry.split()
+        if kind == "require":
+            requires[fields[0]] = fields[1]
+        else:
+            replaced.add(fields[0])
+    return requires, replaced
 
 
 class SupplyChainPolicyTests(unittest.TestCase):
@@ -141,6 +185,35 @@ class SupplyChainPolicyTests(unittest.TestCase):
                     f"{where}: FROM {ref} lacks the Go standard library security fixes (GO_SECURITY_FLOOR)",
                 )
         self.assertGreater(golang_images, 0, "no golang base image found; update this check if the Go build moved to another image")
+
+    def test_go_mod_helpers_read_require_and_replace_in_every_form(self):
+        requires, replaced = go_mod_directives(
+            "module example.com/m\n\ngo 1.26.10\n\n"
+            "require golang.org/x/text v0.45.0\n"
+            "require (\n\tgolang.org/x/net v0.63.0 // indirect\n\tgithub.com/a/b v1.2.3\n)\n"
+            "replace (\n\tgolang.org/x/net => golang.org/x/net v0.10.0\n)\n"
+            "replace github.com/c/d v1.0.0 => ../d\n"
+        )
+        self.assertEqual(requires, {"golang.org/x/text": "v0.45.0", "golang.org/x/net": "v0.63.0", "github.com/a/b": "v1.2.3"})
+        self.assertEqual(replaced, {"golang.org/x/net", "github.com/c/d"})
+        self.assertLess(parse_module_version("v0.63.0"), parse_module_version("v0.64.0"))
+        self.assertLess(parse_module_version("v0.64.0-rc.1"), parse_module_version("v0.64.0"))
+        self.assertLess(parse_module_version("v0.0.0-20260101000000-abcdef123456"), parse_module_version("v0.0.0"))
+        self.assertGreater(parse_module_version("v0.65.0"), parse_module_version("v0.64.0"))
+        for malformed in ("0.64.0", "v0.64", "latest", ""):
+            with self.assertRaises(ValueError, msg=malformed):
+                parse_module_version(malformed)
+
+    def test_go_modules_include_security_fixes(self):
+        requires, replaced = go_mod_directives((ROOT / "go.mod").read_text(encoding="utf-8"))
+        for module, floor in GO_MODULE_SECURITY_FLOOR.items():
+            self.assertIn(module, requires, f"go.mod no longer requires {module}; drop it from GO_MODULE_SECURITY_FLOOR if the dependency is gone")
+            self.assertNotIn(module, replaced, f"go.mod replaces {module}, so the required version is not the one that is built")
+            self.assertGreaterEqual(
+                parse_module_version(requires[module]),
+                parse_module_version(floor),
+                f"go.mod requires {module} {requires[module]}, below the fixed version {floor} (GO_MODULE_SECURITY_FLOOR)",
+            )
 
     def test_all_workflow_actions_are_sha_pinned(self):
         self.assertTrue(WORKFLOWS, "workflow files not found")

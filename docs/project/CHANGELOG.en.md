@@ -10,13 +10,14 @@ This document tracks changes in **Kurogaki**, following [Keep a Changelog](https
 
 ### Security
 
-- **Updated Go to pick up five standard library security fixes:** The release build toolchain moves from Go 1.26.11 to 1.26.12 (`toolchain` in `go.mod`), and the Go image used for source container builds moves from 1.27.4 to 1.27.5 (`deploy/docker/Dockerfile.local`, pinned by digest). No functional changes.
+- **Updated Go and `golang.org/x/net` to pick up security fixes:** The release build toolchain moves from Go 1.26.11 to 1.26.12 (`toolchain` in `go.mod`), the Go image used for source container builds moves from 1.27.4 to 1.27.5 (`deploy/docker/Dockerfile.local`, pinned by digest), and `golang.org/x/net` moves from v0.63.0 to v0.65.0. Along with x/net, `golang.org/x/crypto` moves to v0.61.0, `golang.org/x/sys` to v0.51.0, and `golang.org/x/text` to v0.45.0. No functional changes.
   - GO-2026-7037 (CVE-2026-97048): excessive allocations in media type parsing, reachable through `Request.ParseMultipartForm`, `Request.FormFile`, and others; Kurogaki uses these to accept file uploads.
   - GO-2026-7039 (CVE-2026-97049): small field names can pin large Content-Disposition headers in memory in `mime/multipart`.
   - GO-2026-7049 (CVE-2026-97053): an HTTP/2 connection through an HTTPS proxy is pooled under the target authority in `net/http`.
-  - GO-2026-7051 (CVE-2026-97044): excessive CPU consumption in IDNA processing in `net/http`.
-  - GO-2026-7052 (CVE-2026-97047): excessive CPU usage in `ReverseProxy` when forwarding many trailers.
-- **Added a check that blocks going back below these fixes:** `scripts/tests/test_supply_chain.py` verifies that the `go.mod` toolchain and the Go images in every Dockerfile in the repository are at or above the fixed versions, and that the images are pinned by digest. A `FROM` that takes its image from a build argument is rejected, because its version cannot be checked.
+  - GO-2026-7051 (CVE-2026-97044): excessive CPU consumption in IDNA processing. Besides `net/http` in the standard library, `golang.org/x/net/idna` is affected; Kurogaki uses x/net/idna to normalize host names (Tor destination checks, company scope, and asset matching).
+  - GO-2026-7052 (CVE-2026-97047): excessive CPU usage when forwarding many trailers. Besides `ReverseProxy` in the standard library, `golang.org/x/net/http2` is affected; in Kurogaki, go-mitmproxy, which handles HTTPS interception, pulls in x/net/http2.
+  - GO-2026-7038 (CVE-2026-97050): excessive memory consumption in `Unmarshal` and `Decoder.Decode` in `encoding/json`. Only Go 1.27.0 through 1.27.4 are affected, which applies to source container builds; release builds (the 1.26 line) are not affected.
+- **Added a check that blocks going back below these fixes:** `scripts/tests/test_supply_chain.py` verifies that the `go.mod` toolchain and the Go images in every Dockerfile in the repository are at or above the fixed versions, that the images are pinned by digest, and that `golang.org/x/net` is at v0.64.0 or later and not replaced. A `FROM` that takes its image from a build argument is rejected, because its version cannot be checked.
 
 ## [0.1.0] - 2026-12-10
 
