@@ -17,141 +17,145 @@ ATTEST_USES_LINE_RE = re.compile(r"['\"]?uses['\"]?\s*:\s*['\"]?actions/attest(?
 _GH_RELEASE_MUTATE_SUBCMDS = frozenset({"create", "new", "upload", "edit", "delete", "delete-asset"})
 _GH_RELEASE_ALL_SUBCMDS = _GH_RELEASE_MUTATE_SUBCMDS | frozenset({"download", "list", "view", "verify", "verify-asset"})
 _SHELL_CMD_PREFIXES = frozenset(
-    {"if", "elif", "then", "else", "do", "while", "until", "!", "time", "command", "exec", "nohup", "env", "sudo"}
+    {"if", "elif", "then", "else", "do", "while", "until", "!", "time", "command", "exec", "nohup", "env", "sudo", "timeout"}
 )
 _SHELL_WRAPPER_CMDS = frozenset({"sh", "bash", "dash", "zsh", "ash", "ksh", "eval", "ssh", "xargs"})
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_REDIR_ALONE_RE = re.compile(r"^(?:\d*|&)(?:<{1,3}|>{1,2}|<>)$")
+_REDIR_ATTACHED_RE = re.compile(r"^(?:\d*[<>]+.*|&[<>]+.*)$")
 
 
-def _find_paren_end(script, open_pos, end):
-    """`$(...)` の対応する閉じ `)` 位置を線形走査で返す（見つからなければ `end`）。"""
-    depth = 0
-    quote = None
-    escaped = False
-    i = open_pos
-    while i < end:
-        ch = script[i]
-        if quote == '"':
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                quote = None
-        elif quote == "'":
-            if ch == "'":
-                quote = None
-        else:
-            if ch in ("'", '"'):
-                quote = ch
-            elif ch == "\\" and i + 1 < end:
-                i += 2
-                continue
-            elif ch == "#":
-                if i == open_pos or script[i - 1].isspace() or script[i - 1] in ";|&({":
-                    while i < end and script[i] not in ("\n", "\r"):
-                        i += 1
-                    continue
-            elif ch == "(":
-                depth += 1
-            elif ch == ")":
-                depth -= 1
-                if depth == 0:
-                    return i
-        i += 1
-    return end
-
-
-def _find_backtick_end(script, start_pos, end):
-    """二重引用符内のバッククォート終端を線形走査で返す（見つからなければ `end`）。"""
-    i = start_pos
-    escaped = False
-    while i < end:
-        ch = script[i]
-        if escaped:
-            escaped = False
-        elif ch == "\\":
-            escaped = True
-        elif ch == "`":
-            return i
-        i += 1
-    return end
+def _gh_release_mutates_at(clean, cmd_idx):
+    """`clean[cmd_idx]` (`gh`) 以降が `gh ... release [flags] create|new|upload|edit|delete|delete-asset` か判定する。"""
+    idx = cmd_idx + 1
+    while idx < len(clean) and clean[idx].startswith("-"):
+        flag = clean[idx]
+        idx += 1
+        if flag == "--":
+            break
+        if "=" not in flag and idx < len(clean) and not clean[idx].startswith("-") and clean[idx] != "release":
+            idx += 1
+    if idx < len(clean) and clean[idx] == "release":
+        j = idx + 1
+        while j < len(clean) and clean[j].startswith("-"):
+            flag = clean[j]
+            j += 1
+            if flag == "--":
+                break
+            if (
+                "=" not in flag
+                and j < len(clean)
+                and not clean[j].startswith("-")
+                and clean[j] not in _GH_RELEASE_ALL_SUBCMDS
+            ):
+                j += 1
+        return j < len(clean) and clean[j] in _GH_RELEASE_MUTATE_SUBCMDS
+    return False
 
 
 def _command_mutates_release(tokens, depth):
-    """単一コマンドのトークン列が `gh release` 変更操作またはシェル経由の同操作か判定する。"""
+    """単一コマンドの (トークン, クォート有無) 列が `gh release` 変更操作か判定する。"""
+    clean = []
+    skip_next = False
+    for tok, had_quote in tokens:
+        if skip_next:
+            skip_next = False
+            continue
+        if not had_quote and _REDIR_ALONE_RE.match(tok):
+            skip_next = True
+            continue
+        if not had_quote and _REDIR_ATTACHED_RE.match(tok):
+            continue
+        clean.append(tok)
+
     k = 0
-    while k < len(tokens):
-        tok = tokens[k]
+    while k < len(clean):
+        tok = clean[k]
         if _ENV_ASSIGN_RE.match(tok):
             k += 1
             continue
         base = tok.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
         if base in _SHELL_CMD_PREFIXES:
             k += 1
-            if base in ("env", "sudo", "command", "exec"):
-                while k < len(tokens) and tokens[k].startswith("-"):
-                    f = tokens[k]
+            if base in ("env", "sudo", "command", "exec", "timeout"):
+                while k < len(clean) and clean[k].startswith("-"):
+                    f = clean[k]
                     k += 1
-                    if base in ("env", "sudo") and f in ("-u", "-C", "--chdir", "--user") and k < len(tokens):
+                    if f == "--":
+                        break
+                    if base == "env" and f in ("-S", "--split-string") and k < len(clean):
+                        if depth < 4 and "gh" in clean[k] and _scan_script(clean[k], depth + 1):
+                            return True
                         k += 1
+                    elif base == "env" and ((f.startswith("-S") and len(f) > 2) or f.startswith("--split-string=")):
+                        val = f[2:] if f.startswith("-S") else f.split("=", 1)[1]
+                        if depth < 4 and "gh" in val and _scan_script(val, depth + 1):
+                            return True
+                    elif (
+                        (base in ("env", "sudo") and f in ("-u", "-C", "-g", "-h", "-p", "--chdir", "--user"))
+                        or (base == "exec" and f == "-a")
+                        or (base == "timeout" and f in ("-s", "-k", "--signal", "--kill-after"))
+                    ) and k < len(clean):
+                        k += 1
+                if base == "timeout" and k < len(clean) and clean[k].rsplit("/", 1)[-1].rsplit("\\", 1)[-1] != "gh":
+                    k += 1
             continue
         break
-    if k >= len(tokens):
+    if k >= len(clean):
         return False
-    cmd_base = tokens[k].rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+
+    cmd_base = clean[k].rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
     if cmd_base == "gh":
-        idx = k + 1
-        while idx < len(tokens) and tokens[idx].startswith("-"):
-            flag = tokens[idx]
-            idx += 1
-            if flag == "--":
-                break
-            if "=" not in flag and idx < len(tokens) and not tokens[idx].startswith("-") and tokens[idx] != "release":
-                idx += 1
-        if idx < len(tokens) and tokens[idx] == "release":
-            j = idx + 1
-            while j < len(tokens) and tokens[j].startswith("-"):
-                flag = tokens[j]
-                j += 1
-                if flag == "--":
-                    break
-                if (
-                    "=" not in flag
-                    and j < len(tokens)
-                    and not tokens[j].startswith("-")
-                    and cmd_arg_is_value(tokens[j])
-                ):
-                    j += 1
-            return j < len(tokens) and tokens[j] in _GH_RELEASE_MUTATE_SUBCMDS
-        return False
-    if cmd_base in _SHELL_WRAPPER_CMDS and depth < 4:
-        for arg in tokens[k + 1 :]:
-            if "gh" in arg and _scan_script_range(arg, 0, len(arg), depth + 1):
+        return _gh_release_mutates_at(clean, k)
+
+    if cmd_base == "eval":
+        for idx in range(k + 1, len(clean)):
+            if clean[idx].rsplit("/", 1)[-1].rsplit("\\", 1)[-1] == "gh" and _gh_release_mutates_at(clean, idx):
                 return True
+        if depth < 4:
+            for arg in clean[k + 1 :]:
+                if "gh" in arg and _scan_script(arg, depth + 1):
+                    return True
+            joined = " ".join(clean[k + 1 :])
+            if "gh" in joined and _scan_script(joined, depth + 1):
+                return True
+        return False
+
+    if cmd_base in _SHELL_WRAPPER_CMDS:
+        for idx in range(k + 1, len(clean)):
+            if clean[idx].rsplit("/", 1)[-1].rsplit("\\", 1)[-1] == "gh" and _gh_release_mutates_at(clean, idx):
+                return True
+        if depth < 4:
+            for arg in clean[k + 1 :]:
+                if "gh" in arg and _scan_script(arg, depth + 1):
+                    return True
     return False
 
 
-def cmd_arg_is_value(tok):
-    return tok not in _GH_RELEASE_ALL_SUBCMDS
-
-
-def _scan_script_range(script, start, end, depth=0):
-    """スクリプト先頭から 1 パス・線形時間でコマンド列とクォート状態・`#` 注釈を走査する。"""
+def _scan_script(script, depth=0):
+    """反復スタックによる 1 パス・厳密 $O(N)$ シェルコマンド走査（深さ無制限の `$(...)` ネストでも再帰ゼロ）。"""
     tokens = []
     buf = []
     has_tok = False
+    had_quote = False
     quote = None
     escaped = False
-    nested_ranges = []
-    i = start
+    mode = "top"
+    stack = []
+    i = 0
+    n = len(script)
 
-    def finish_cmd():
-        nonlocal tokens, buf, has_tok
+    def push_tok():
+        nonlocal has_tok, had_quote
         if has_tok or buf:
-            tokens.append("".join(buf))
+            tokens.append(("".join(buf), had_quote))
             buf.clear()
             has_tok = False
+            had_quote = False
+
+    def finish_cmd():
+        nonlocal tokens
+        push_tok()
         if tokens:
             hit = _command_mutates_release(tokens, depth)
             tokens = []
@@ -159,7 +163,22 @@ def _scan_script_range(script, start, end, depth=0):
                 return True
         return False
 
-    while i < end:
+    def push_frame(new_mode):
+        nonlocal tokens, buf, has_tok, had_quote, quote, escaped, mode
+        stack.append((tokens, buf, has_tok, had_quote, quote, escaped, mode))
+        tokens = []
+        buf = []
+        has_tok = False
+        had_quote = False
+        quote = None
+        escaped = False
+        mode = new_mode
+
+    def pop_frame():
+        nonlocal tokens, buf, has_tok, had_quote, quote, escaped, mode
+        tokens, buf, has_tok, had_quote, quote, escaped, mode = stack.pop()
+
+    while i < n:
         ch = script[i]
         if quote == '"':
             if escaped:
@@ -173,15 +192,13 @@ def _scan_script_range(script, start, end, depth=0):
                 escaped = True
             elif ch == '"':
                 quote = None
-            elif ch == "$" and i + 1 < end and script[i + 1] == "(":
-                close_p = _find_paren_end(script, i + 1, end)
-                nested_ranges.append((i + 2, close_p))
-                i = close_p + 1
+            elif ch == "$" and i + 1 < n and script[i + 1] == "(":
+                push_frame("cmd_subst")
+                i += 2
                 continue
             elif ch == "`":
-                close_bt = _find_backtick_end(script, i + 1, end)
-                nested_ranges.append((i + 1, close_bt))
-                i = close_bt + 1
+                push_frame("backtick")
+                i += 1
                 continue
             else:
                 buf.append(ch)
@@ -192,27 +209,47 @@ def _scan_script_range(script, start, end, depth=0):
                 buf.append(ch)
         else:
             if ch == "#" and not has_tok and not buf:
-                while i < end and script[i] not in ("\n", "\r"):
+                while i < n and script[i] not in ("\n", "\r"):
                     i += 1
                 continue
-            if ch == "$" and i + 1 < end and script[i + 1] == "(":
+            if ch == "$" and i + 1 < n and script[i + 1] == "(":
                 has_tok = True
-                close_p = _find_paren_end(script, i + 1, end)
-                nested_ranges.append((i + 2, close_p))
-                i = close_p + 1
+                push_frame("cmd_subst")
+                i += 2
                 continue
-            if ch in (";", "|", "&", "\n", "\r", "`", "(", ")") or (ch in ("{", "}") and not has_tok and not buf):
+            if ch == "`":
+                if mode == "backtick":
+                    if finish_cmd():
+                        return True
+                    pop_frame()
+                else:
+                    has_tok = True
+                    push_frame("backtick")
+                i += 1
+                continue
+            if ch == "(":
+                if finish_cmd():
+                    return True
+                push_frame("paren")
+                i += 1
+                continue
+            if ch == ")":
+                if finish_cmd():
+                    return True
+                if stack and mode in ("cmd_subst", "paren"):
+                    pop_frame()
+                i += 1
+                continue
+            if ch in (";", "|", "&", "\n", "\r") or (ch in ("{", "}") and not has_tok and not buf):
                 if finish_cmd():
                     return True
             elif ch.isspace():
-                if has_tok or buf:
-                    tokens.append("".join(buf))
-                    buf.clear()
-                    has_tok = False
+                push_tok()
             elif ch in ("'", '"'):
                 quote = ch
                 has_tok = True
-            elif ch == "\\" and i + 1 < end:
+                had_quote = True
+            elif ch == "\\" and i + 1 < n:
                 buf.append(script[i + 1])
                 has_tok = True
                 i += 2
@@ -221,17 +258,19 @@ def _scan_script_range(script, start, end, depth=0):
                 buf.append(ch)
                 has_tok = True
         i += 1
+
     if finish_cmd():
         return True
-    for rs, re_ in nested_ranges:
-        if _scan_script_range(script, rs, re_, depth + 1):
+    while stack:
+        pop_frame()
+        if finish_cmd():
             return True
     return False
 
 
 def contains_gh_release_mutation(script):
     """スクリプト文字列内に `gh release` 公開・変更操作が含まれるか線形時間で判定する。"""
-    return _scan_script_range(script, 0, len(script), 0)
+    return _scan_script(script, 0)
 
 
 def contains_publish_or_attest(text):
@@ -1008,6 +1047,18 @@ class ReleaseEnvironmentPolicyTests(unittest.TestCase):
             ("gh_quoted_cmd_subst", [("release.yml", good_release), ("other.yml", 'on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: X="$(gh release create v1)"\n')]),
             ("gh_bash_c_wrapper", [("release.yml", good_release), ("other.yml", 'on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: bash -c "gh release create v1"\n')]),
             ("gh_if_keyword_prefix", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: if gh release create v1; then echo ok; fi\n")]),
+            ("gh_xargs_unquoted", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: echo v1 | xargs gh release create\n")]),
+            ("gh_xargs_flag_unquoted", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: echo v1 | xargs -n1 gh release create\n")]),
+            ("gh_eval_unquoted", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: eval gh release create v1\n")]),
+            ("gh_eval_split_quoted", [("release.yml", good_release), ("other.yml", 'on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: eval "gh release" create v1\n')]),
+            ("gh_ssh_unquoted", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: ssh prod gh release create v1\n")]),
+            ("gh_redir_prefix_attached", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: </dev/null 2>/dev/null gh release create v1\n")]),
+            ("gh_redir_prefix_spaced", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: 2> /dev/null gh release create v1\n")]),
+            ("gh_exec_a_flag", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: exec -a x gh release create v1\n")]),
+            ("gh_env_split_string", [("release.yml", good_release), ("other.yml", 'on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: env -S "gh release create v1"\n')]),
+            ("gh_timeout_prefix", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: timeout 30s gh release create v1\n")]),
+            ("gh_backtick_inside_quotes", [("release.yml", good_release), ("other.yml", 'on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: X="`gh release create v1`"\n')]),
+            ("gh_nested_1500_cmd_subst_create", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub:\n    steps:\n      - run: " + "$( " * 1500 + "gh release create v1" + " )" * 1500 + "\n")]),
             ("line_continuation_gh", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  evil:\n    steps:\n      - run: |\n          gh release \\\n            create v1\n")]),
             ("block_jobs_flow_job_gh_release", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub: { steps: [{ run: gh release create v1 }] }\n")]),
             ("block_jobs_flow_job_attest", [("release.yml", good_release), ("other.yml", "on: workflow_dispatch\njobs:\n  pub: { steps: [{ uses: actions/attest@0000000000000000000000000000000000000000 }] }\n")]),
@@ -1075,6 +1126,8 @@ class ReleaseEnvironmentPolicyTests(unittest.TestCase):
             "gh release list " * 2000,
             "gh release " * 2000,
             'echo "gh release list" ' * 2000,
+            "$( " * 1500 + "echo ok" + " )" * 1500,
+            'eval "echo ok" ' * 500,
         ]
         t0 = time.perf_counter()
         for sample in samples:
