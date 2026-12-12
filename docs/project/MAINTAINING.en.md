@@ -356,8 +356,7 @@ after a maintainer attaches offline Ed25519 + ML-DSA-87 signatures via `scripts/
 
 ### 9.1 How to cut a release
 
-Push a signed stable tag starting with `v` (registering maintainer keys in `.github/release-signers`
-enforces `git verify-tag` automatically):
+Push a signed stable tag starting with `v` to queue the workflow behind owner approval on the `production` GitHub environment (registering maintainer OpenSSH keys in `.github/release-signers` or OpenPGP keys in `.github/release-signers.asc` enforces `git verify-tag` automatically, and the `protect-release-tags-create` ruleset limits `v*` tag creation to repository admins):
 
 ```bash
 git tag -s v0.3.15 -m "release v0.3.15"
