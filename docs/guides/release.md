@@ -102,9 +102,9 @@ docker compose --env-file .env.local -f deploy/compose/local.yml stop
 
 画面のワンクリックアップデートが受け取るリリースは、次の 3 段階で出します。
 
-1. main に入ったコミットに `vMAJOR.MINOR.PATCH` のタグを打って push します。main に含まれないコミットのタグは、ワークフローが拒否します。
-2. `release.yml` がビルドと検査を行い、zip と `SHA256SUMS` を付けた**下書き**のリリースを作ります。下書きは利用者の更新確認に出ません。
-3. 管理者が手元で `scripts/release/sign-release.sh v1.2.3` を実行します。`SHA256SUMS` に Ed25519 で署名し、`SHA256SUMS.sig` を付けて公開します。
+1. main に入ったコミットに `vMAJOR.MINOR.PATCH` のタグを打って push します。main に含まれないコミットのタグは、ワークフローが拒否します（タグ Ruleset `protect-release-tags-create` により、`refs/tags/v*` の作成はリポジトリ管理者のみに制限しています）。
+2. `release.yml` の `release` ジョブは GitHub 環境 `production` の承認を待ち（実行画面の Review deployments → Approve and deploy で承認。30 日承認しないと失敗）、承認の後にビルドと検査を行い、5 種の ZIP・2 種の SBOM（`sbom-go.json`・`sbom-web.cdx.json`）・`SHA256SUMS` とビルド来歴証明を付けた**下書き**のリリースを作ります。下書きは利用者の更新確認に出ません。
+3. 管理者が手元で `gh attestation verify` によりビルド来歴証明を検証したうえで `scripts/release/sign-release.sh v1.2.3` を実行し、`SHA256SUMS` への Ed25519（`SHA256SUMS.sig`）＋ ML-DSA-87（`SHA256SUMS.mldsa87.sig`）二重署名を付与して公開します。
 
 アプリは、埋め込んだ公開鍵（`selfupdate/signature.go`）で署名を検証できないリリースを受け取りません。zip と `SHA256SUMS` は同じリリースにあるので、チェックサムの照合だけでは、リリースを書き換えられた場合を防げないためです。
 
@@ -115,6 +115,12 @@ docker compose --env-file .env.local -f deploy/compose/local.yml stop
 - 鍵を替えるときは、新しい公開鍵を `releaseKeys` に足した版を、古い鍵で署名して先に配ります。両方の秘密鍵を失うと画面のワンクリック更新（手動適用）を配れなくなり、利用者は手動で入れ替えることになります。
 
 署名が示すのは「管理者がこのチェックサム（5 種の ZIP と `sbom-go.json`・`sbom-web.cdx.json`）を承認した」ことです。CI でのビルド来歴は、公開リポジトリ上で付与される GitHub Artifact Attestations（`gh attestation verify`）で確認できます（[RFC 0010](../rfcs/0010-supply-chain.md)）。
+
+`production` 環境の承認ゲート：
+
+- **設定と位置づけ：** `production` 環境は承認者をリポジトリ所有者（1 名運用につき `prevent_self_review` は無効）、`wait_timer` は 0、管理者の迂回（Allow administrators to bypass configured protection rules）を無効、デプロイ可能な ref を `v*` タグのみ、環境 secrets / variables は 0 件とします。これは通常経路での意図確認と予期しないタグへの気づきのための関門であり、セキュリティの境界ではありません（`release.yml` に `environment: production` が入ったコミットへのタグにのみ効き、ワークフロー定義を書き換えられる資格情報自体は止められません。最終防衛線は手元のオフライン二重署名です）。
+- **承認前の確認項目：** 実行画面の Review deployments で、今自分が push したタグか・対象コミットが意図した `main` で `environment: production` を含むか・実行中ワークフローが `release.yml` かを確認し、1 つでも異なれば Reject します。
+- **設定の読み返しと変更時の注意：** `curl -sS --fail -H 'Accept: application/vnd.github+json' https://api.github.com/repos/Elysia20220909/kurogaki/environments/production` および `.../deployment-branch-policies` で設定を認証なしで読み返せます。環境を削除または改名する前に必ず `release.yml` の `environment: production` 参照を外し、また `PUT .../environments/production` を再実行した場合は画面で管理者バイパス無効を再確認してください。
 
 前提と限界：
 
