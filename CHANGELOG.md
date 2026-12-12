@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### セキュリティ
+
+- **`release.yml` に GitHub 環境 `production` の承認ゲートと保護検査を追加：** `v*` タグでのリリースビルド前に所有者承認を必須化し、[`scripts/tests/test_release_environment.py`](scripts/tests/test_release_environment.py) でリリース公開・来歴証明ジョブの `environment: production` 設定とタグトリガー時他ジョブの書き込み禁止を検証します。あわせて `v*` タグの作成を管理者のみに制限するタグ Ruleset `protect-release-tags-create` を追加し、[`docs/guides/release.md`](docs/guides/release.md) および [`docs/project/MAINTAINING.md`](docs/project/MAINTAINING.md) 9.1 節（`.github/release-signers.asc` 併記を含む）を更新しました。
+
 ## [0.1.1] - 2026-12-12
 
 ### セキュリティ

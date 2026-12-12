@@ -10,6 +10,8 @@
 #   sbom-web.cdx.json                 Web フロントエンド CycloneDX SBOM（npm sbom）
 #   SHA256SUMS                        sha256sum 形式。各 zip と SBOM のファイル名が鍵
 #   SHA256SUMS.sig / .mldsa87.sig     オフライン署名。このワークフローは作らない（秘密鍵を GitHub に置かないため）
+# release ジョブは production 環境の承認を待ってから動く。承認者とデプロイできるタグ（v*）は環境の設定にある。
+# 環境を消したり参照名を変えたりすると、保護のない環境が自動で作られて承認なしで動く。環境より先に、この参照を外すこと。
 name: release
 
 on:
@@ -27,6 +29,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

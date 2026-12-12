@@ -6,6 +6,10 @@ This document tracks changes in **Kurogaki**, following [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Security
+
+- **Added a `production` GitHub environment approval gate and regression check for `release.yml`:** Release builds triggered by `v*` tags now wait for owner deployment approval on `production`, enforced by [`scripts/tests/test_release_environment.py`](../../scripts/tests/test_release_environment.py) across release publishing and attestation jobs as well as non-`production` tag-triggered jobs. Also added the `protect-release-tags-create` tag ruleset restricting `v*` tag creation to repository admins, and updated [`docs/guides/release.md`](../guides/release.md) and [`MAINTAINING.en.md`](MAINTAINING.en.md) §9.1 (including `.github/release-signers.asc`).
+
 ## [0.1.1] - 2026-12-12
 
 ### Security

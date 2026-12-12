@@ -334,7 +334,7 @@ done
 
 ### 9.1 リリースの切り方
 
-署名付きタグ（`git tag -s`、`v` で始まる安定版タグ）を push するとワークフローが発火します（`.github/release-signers` に署名公開鍵を登録すると未署名タグは自動拒否されます）。
+署名付きタグ（`git tag -s`、`v` で始まる安定版タグ）を push するとワークフローが発火し、`release` ジョブは GitHub 環境 `production` での所有者承認を待ったうえで実行されます（`.github/release-signers` の OpenSSH 公開鍵または `.github/release-signers.asc` の OpenPGP 公開鍵を登録すると未署名タグは自動拒否され、タグ Ruleset `protect-release-tags-create` により `v*` タグの作成は管理者のみに制限されています）。
 
 ```bash
 git tag -s v0.3.15 -m "release v0.3.15"
@@ -357,8 +357,8 @@ git push origin v0.3.15
 続けて `dist/SHA256SUMS` を作り、各 zip を `sha256sum` 形式（64 桁の16進数、空白、ファイル名）で列挙します。
 linux/amd64 バイナリには `kurogaki -h` のスモークテストを回します。
 
-最後に、**下書き**の GitHub Release をこのリポジトリに作り、すべての zip と `SHA256SUMS` を添付します。
-管理者が手元で `scripts/release/sign-release.sh` を実行すると、署名（`SHA256SUMS.sig`）が付いて公開されます
+最後に、**下書き**の GitHub Release をこのリポジトリに作り、すべての zip・`sbom-go.json`・`sbom-web.cdx.json` と `SHA256SUMS` を添付します。
+管理者が手元で `scripts/release/sign-release.sh` を実行すると、署名（`SHA256SUMS.sig` / `SHA256SUMS.mldsa87.sig`）が付いて公開されます
 （[手順](../guides/release.md#バイナリーのリリースと署名)）。画面のワンクリックアップデートは
 `GET /repos/Elysia20220909/kurogaki/releases/latest` を見るため、下書きやプリリリースだけだと
 「まだ正式なリリースがありません」になります。リポジトリが非公開のあいだも同じです。
