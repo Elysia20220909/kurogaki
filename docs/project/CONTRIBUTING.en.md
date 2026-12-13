@@ -96,15 +96,15 @@ The original (Chinese) is preserved as `finding-traffic-evidence-zh.md` in the s
 If Go is installed locally, run the following from the repository root.
 
 ```bash
-go build $(./scripts/go-packages.sh)
-go vet ./agent/
-go test ./agent/
+go build $(./scripts/ci/go-packages.sh)
+go vet ./internal/ai/agent/
+go test ./internal/ai/agent/
 ```
 
-To name every package, use `$(./scripts/go-packages.sh)` instead of `./...`. `web/` has no `go.mod`, so when Go
+To name every package, use `$(./scripts/ci/go-packages.sh)` instead of `./...`. `web/` has no `go.mod`, so when Go
 expands `./...` it walks all of `web/node_modules` (tens of thousands of files after `npm ci`), which alone can take
 from tens of seconds to minutes locally. The script lists the same packages as `./...` without walking
-`node_modules` and the like (the CI `go` job checks that they match). Pass build tags like `./scripts/go-packages.sh -tags offensive`.
+`node_modules` and the like (the CI `go` job checks that they match). Pass build tags like `./scripts/ci/go-packages.sh -tags offensive`.
 
 If you do not have Go locally, you can verify the same way with Docker. Keeping the module and
 build caches in named volumes makes re-runs faster.
@@ -112,12 +112,12 @@ build caches in named volumes makes re-runs faster.
 ```bash
 docker run --rm -v "$PWD":/src -w /src \
   -v kurogaki-gomod:/go/pkg/mod -v kurogaki-gocache:/root/.cache/go-build \
-  golang:1.26 sh -c 'go build $(./scripts/go-packages.sh) && go vet ./agent/ && go test ./agent/'
+  golang:1.26 sh -c 'go build $(./scripts/ci/go-packages.sh) && go vet ./internal/ai/agent/ && go test ./internal/ai/agent/'
 ```
 
 #### DB integration tests (postgres required)
 
-The `go test ./agent/` above **quietly skips the DB integration tests** that only run when
+The `go test ./internal/ai/agent/` above **quietly skips the DB integration tests** that only run when
 connected to PostgreSQL. Six packages — `agent`, `config`, `db`, `evidence`, `llmrec`,
 `server` — contain tests that require a real database; if there is no `KUROGAKI_PG_DSN`
 environment variable and no `database` entry in the config file, those tests are skipped with
@@ -138,11 +138,11 @@ docker run -d --name kurogaki-pg --network kurogaki-db \
 until docker exec kurogaki-pg pg_isready -U kurogaki -d kurogaki >/dev/null 2>&1; do sleep 1; done
 
 # 2) Pass the DSN to run the DB integration packages (the DSN host is the container name).
-#    To run only the package you fixed, replace ./agent/ with config, db, evidence, llmrec, or server.
+#    To run only the package you fixed, replace ./internal/ai/agent/ with config, db, evidence, llmrec, or server.
 docker run --rm --network kurogaki-db -v "$PWD":/src -w /src \
   -v kurogaki-gomod:/go/pkg/mod -v kurogaki-gocache:/root/.cache/go-build \
   -e KUROGAKI_PG_DSN='postgres://kurogaki:kurogaki@kurogaki-pg:5432/kurogaki?sslmode=disable' \
-  golang:1.26 sh -c 'go test ./agent/ -count=1'
+  golang:1.26 sh -c 'go test ./internal/ai/agent/ -count=1'
 
 # 3) Clean up.
 docker rm -f kurogaki-pg && docker network rm kurogaki-db

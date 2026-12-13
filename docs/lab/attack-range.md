@@ -11,17 +11,17 @@ Docker Compose、Git、Python 3 が必要です。製品の既定インストー
 
 ```sh
 # 固定した公式ソースの準備 → イメージビルド → 管理サービスの開始 → 照会確認
-./scripts/attack-range.sh install
+./scripts/lab/attack-range.sh install
 ```
 
 段階を分けて実行することもできます。
 
 ```sh
-./scripts/attack-range.sh init
-./scripts/attack-range.sh build
-./scripts/attack-range.sh start
-./scripts/attack-range.sh doctor
-./scripts/attack-range.sh status
+./scripts/lab/attack-range.sh init
+./scripts/lab/attack-range.sh build
+./scripts/lab/attack-range.sh start
+./scripts/lab/attack-range.sh doctor
+./scripts/lab/attack-range.sh status
 ```
 
 | 項目 | アドレス・パス |
@@ -91,10 +91,10 @@ AWS コンソールで **IAM Identity Center → Dashboard → Settings summary*
 
 ```sh
 # 公式 API イメージに含まれる AWS CLI を、別の一時コンテナで実行
-./scripts/attack-range.sh sso-configure
+./scripts/lab/attack-range.sh sso-configure
 
 # 設定した aegisloop プロファイルのセッションが切れたときに再ログイン
-./scripts/attack-range.sh sso-login
+./scripts/lab/attack-range.sh sso-login
 ```
 
 設定ウィザードで SSO 開始アドレス、SSO リージョン、アカウント、ロールを直接選びます。`CLI profile name` には **`aegisloop`** を入力してください。`--use-device-code --no-browser` を使うため、ターミナルに表示された AWS 認証 URL をブラウザで開き、ログインと承認を完了します。オプションは AWS 公式の [configure sso](https://docs.aws.amazon.com/cli/latest/reference/configure/sso.html) と [sso login](https://docs.aws.amazon.com/cli/latest/reference/sso/login.html) の文書に従っています。
@@ -116,7 +116,7 @@ Windows AD・Sysmon など実際の Windows 動作を検証するには、その
 ## 停止と単体検証
 
 ```sh
-./scripts/attack-range.sh stop
+./scripts/lab/attack-range.sh stop
 python3 -m unittest discover -s lab/attack-range/tests -v
 ```
 

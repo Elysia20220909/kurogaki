@@ -29,7 +29,7 @@ UI の言語は **ビルド時** に決まり、ユーザーに見える文言�
 
 `deploy/compose/local.yml` は、同じ値をフロントエンドのビルド引数（`NEXT_PUBLIC_LOCALE`）とバックエンドの環境変数（`KUROGAKI_LOCALE`）へ渡します。言語を変えると UI を再ビルドします。メッセージカタログは `web/messages/ja.json` です。日本語ビルドに韓国語が残っていないかは `python3 -I scripts/ci/check-web-cjk.py web/out`（既定がハングル検査）で確認します。
 
-Go のテストは `go test $(./scripts/go-packages.sh)` で通ります（`./...` は `web/node_modules` まで歩いて遅いので、パッケージをこのスクリプトで明示します）。文言を断言するテストは `locale.T` の日本語で期待値を書き、「日本語になっているか」の検査は共通ヘルパー `locale/localetest`（`Assert`・`ChineseLeak`）を使います。PostgreSQL の統合テスト（`KUROGAKI_PG_DSN`）は、パッケージ同士が DB を共有すると干渉するので、パッケージごとに新しい DB へ分けて実行してください。
+Go のテストは `go test $(./scripts/ci/go-packages.sh)` で通ります（`./...` は `web/node_modules` まで歩いて遅いので、パッケージをこのスクリプトで明示します）。文言を断言するテストは `locale.T` の日本語で期待値を書き、「日本語になっているか」の検査は共通ヘルパー `locale/localetest`（`Assert`・`ChineseLeak`）を使います。PostgreSQL の統合テスト（`KUROGAKI_PG_DSN`）は、パッケージ同士が DB を共有すると干渉するので、パッケージごとに新しい DB へ分けて実行してください。
 
 ## 運用コマンド
 
@@ -47,7 +47,7 @@ docker compose --env-file .env.local -f deploy/compose/local.yml stop
 ./scripts/dev/local-start.sh
 
 # 防御検証・再検証・保管機能のテスト: 別の一時 DB を使う
-./scripts/local-test.sh
+./scripts/dev/local-test.sh
 ```
 
 ## データと設定

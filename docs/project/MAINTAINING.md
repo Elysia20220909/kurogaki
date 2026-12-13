@@ -216,7 +216,7 @@ detections/tests/indicators/run.sh   # Docker で隔離実行。RESULT: PASS な
 ```bash
 docker run --rm -v "$PWD":/src -w /src \
   -v kurogaki-gomod:/go/pkg/mod -v kurogaki-gocache:/root/.cache/go-build \
-  golang:1.26 sh -c 'pkgs=$(./scripts/go-packages.sh) && go build $pkgs && go vet $pkgs && go test -count=1 $pkgs'
+  golang:1.26 sh -c 'pkgs=$(./scripts/ci/go-packages.sh) && go build $pkgs && go vet $pkgs && go test -count=1 $pkgs'
 ```
 
 環境変数を付けない `go test` は日本語で動きます。`KUROGAKI_LOCALE=ko` を付けても日本語のままです。
@@ -371,7 +371,7 @@ Docker イメージはこのワークフローでは発行しません。自己�
 パイプラインは [`scripts/release/build.sh`](../../scripts/release/build.sh) の次の前提の上で動きます。
 
 - **フロントエンドの埋め込み。** `scripts/release/build.sh --release` はフロントエンドを静的書き出しし、
-  `server/webui/dist` へ同期します。`server/webui_embed.go` の `//go:embed all:webui/dist` が
+  `internal/core/server/webui/dist` へ同期します。`internal/core/server/webui_embed.go` の `//go:embed all:webui/dist` が
   その場所をバイナリに埋め込みます。すでに書き出し済みの成果物を再利用するときは
   `KUROGAKI_SKIP_FRONTEND=1` で同じスクリプトを呼べます。
 - **バイナリとパッケージのパス。** `scripts/release/build.sh --target <os>/<arch>` は `dist/kurogaki-<os>-<arch>/kurogaki`
@@ -395,7 +395,7 @@ Docker イメージはこのワークフローでは発行しません。自己�
 # 1) フロントエンドの静的エクスポート（release.yml が scripts/release/build.sh の中で行うのと同じ段階）
 cd web && npm ci --ignore-scripts && npm run build:static && cd ..
 # 2) 埋め込み先へ配置する（release.yml は scripts/release/build.sh が同じ同期を行う）
-rm -rf server/webui/dist && mkdir -p server/webui/dist && cp -a web/out/. server/webui/dist/
+rm -rf internal/core/server/webui/dist && mkdir -p internal/core/server/webui/dist && cp -a web/out/. internal/core/server/webui/dist/
 # 3) 一つの対象だけ、リリースと同じくパッケージ化してビルドする
 docker run --rm -v "$PWD":/app -w /app \
   -e KUROGAKI_SKIP_FRONTEND=1 -e KUROGAKI_SKIP_NPM_CI=1 \
@@ -407,4 +407,4 @@ docker run --rm -v "$PWD":/app -w /app \
 
 `dist/kurogaki-linux-amd64/kurogaki` は静的リンクされた ELF であり、`-h` を渡すと使い方を出力したあと
 終了コード 0 で終わります。これがリリースワークフローのスモークテストが確認する動作です。ビルド成果物
-（`dist/`、`server/webui/dist/`）はリポジトリにコミットしません（`.gitignore` で除外されます）。
+（`dist/`、`internal/core/server/webui/dist/`）はリポジトリにコミットしません（`.gitignore` で除外されます）。

@@ -17,7 +17,7 @@ The manual source build below is a reference procedure for developers who manage
 
   ```bash
   cd web && npm ci && npm run build:static && cd ..   # 1) static frontend build
-  rm -rf server/webui/dist && mkdir -p server/webui/dist && cp -a web/out/. server/webui/dist/   # 2) sync into the embed directory (avoids nesting on rebuild)
+  rm -rf internal/core/server/webui/dist && mkdir -p internal/core/server/webui/dist && cp -a web/out/. internal/core/server/webui/dist/   # 2) sync into the embed directory (avoids nesting on rebuild)
   CGO_ENABLED=0 go build -tags embedui -o kurogaki ./cmd/kurogaki   # 3) compile with the frontend embedded
   ./start.sh                                          # → http://localhost:8787
   ```

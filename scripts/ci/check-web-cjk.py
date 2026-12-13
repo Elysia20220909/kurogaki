@@ -56,9 +56,9 @@
 日本語ビルド（空または `ja`）では `ALLOWED_HAN` は使わず、ハングルは例外なく漏れとして扱う。
 
 標準ライブラリだけを使い、ネットワークには接続しない。
-実行: `python3 -I scripts/check-web-cjk.py [out ディレクトリ] [--locale ja]`
+実行: `python3 -I scripts/ci/check-web-cjk.py [out ディレクトリ] [--locale ja]`
 （パスを省略するとリポジトリルートの `web/out`。CI は `web` 作業ディレクトリから
-`python3 -I ../scripts/check-web-cjk.py` で呼ぶ。廃止した `--locale ko` を渡しても、
+`python3 -I ../scripts/ci/check-web-cjk.py` で呼ぶ。廃止した `--locale ko` を渡しても、
 ハングル検査のまま動く。）
 """
 import os

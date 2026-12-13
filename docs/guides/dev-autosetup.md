@@ -88,7 +88,7 @@ Docker互換テストは元の `local-start.sh` を2回実行し、資格情報�
 - 実施: Python回帰テスト27件、Python構文チェック、シェル構文チェック、差分の空白チェック。
   Python回帰には模擬CLIによるDocker起動経路2回実行、実HTTP通信、Git除外確認を含みます。
 - GitHubのベースツリーでは `jwt.key`、`.local-runtime/`、`data/`、`.env.local`、`config.json`、
-  `server/webui/dist/` 配下に追跡済みファイルはありませんでした。履歴全体の秘密情報スキャンは未実施です。
+  `internal/core/server/webui/dist/` 配下に追跡済みファイルはありませんでした。履歴全体の秘密情報スキャンは未実施です。
 - 未実施: 新規Goテスト2件、アプリ全体のビルド・起動・実ログイン、実PostgreSQLのTCP/ソケット認証、
   実Docker Composeビルド・起動、通常Linux/WSLでのプロセス識別と中断からの統合復旧。
   検証環境にGo・PostgreSQL・Dockerがなく、通常ユーザーへの切替と実 `/proc/<pid>/exe` の読取もできません。
