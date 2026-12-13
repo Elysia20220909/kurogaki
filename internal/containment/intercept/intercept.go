@@ -101,15 +101,20 @@ type compiledRule struct {
 	db.InterceptRule
 	re           *regexp.Regexp
 	configDigest string
-	// need holds the folded literals one of which any text re matches contains (see
-	// requiredLiterals); nil means none are known and the regex always runs.
+	// need holds the single most selective literal group (retained for tests).
 	need []string
+	// needGroups holds all sound conjunction groups required by every match of re.
+	needGroups [][]string
+	// packedGroups holds pre-packed byte arrays of needGroups for zero-alloc SIMD dispatch.
+	packedGroups []packedLiteralGroup
 }
 
 // setRegex installs the compiled pattern of a regex rule and the literals its matches need.
 func (r *compiledRule) setRegex(re *regexp.Regexp) {
 	r.re = re
 	r.need = requiredLiterals(r.Pattern)
+	r.needGroups = requiredLiteralGroups(r.Pattern)
+	r.packedGroups = packLiteralGroups(r.needGroups)
 }
 
 // pendingManager tracks in-flight "ask" requests via per-request channels.
@@ -574,8 +579,9 @@ func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 	}
 	forms := inputForms(input)
 	in := newJudged(forms)
+	defer in.release()
 	for _, r := range rules {
-		if r.mayMatch(in) && ruleMatches(r, toolName, forms) {
+		if ruleMatchesJudged(r, toolName, in) {
 			msg := r.Message
 			if msg == "" {
 				msg = defaultMessage(r.Action, r.Name)
@@ -599,6 +605,37 @@ func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 	return Decision{}, false
 }
 
+// ruleMatchesJudged evaluates r against only the forms that pass its sound literal prefilter.
+func ruleMatchesJudged(r compiledRule, toolName string, in *judged) bool {
+	switch r.MatchTarget {
+	case "tool_name":
+		if r.MatchType == "regex" {
+			return r.re != nil && r.re.MatchString(toolName)
+		}
+		return strings.Contains(toolName, r.Pattern)
+	case "tool_input":
+		if r.MatchType == "regex" {
+			if r.re == nil {
+				return false
+			}
+			for idx, subject := range in.forms {
+				if r.mayMatchForm(in, idx) && r.re.MatchString(subject) {
+					return true
+				}
+			}
+			return false
+		}
+		for _, subject := range in.forms {
+			if strings.Contains(subject, r.Pattern) {
+				return true
+			}
+		}
+		return false
+	default:
+		return false
+	}
+}
+
 // inputForms returns the texts a tool_input rule is tried against: the raw JSON as the model
 // sent it, the same JSON re-encoded without \u escapes, and every string value inside it. The
 // model chooses how to spell its JSON, so judging only the raw text lets "rm" pass a rule
@@ -608,22 +645,32 @@ func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 // splitting it across shell_send calls) still pass pattern rules; closing that needs the command
 // to run somewhere it cannot do harm, not a better pattern.
 func inputForms(input []byte) []string {
-	forms := []string{string(input)}
+	raw := string(input)
+	forms := make([]string, 1, 4)
+	forms[0] = raw
 	var v any
 	if json.Unmarshal(input, &v) != nil {
 		return forms
 	}
+	// Re-encode without HTML escaping only when the input may differ from canonical Go encoding
+	// (contains '\' escape or whitespace/formatting differences). Skip duplicate if identical to raw.
 	var buf bytes.Buffer
+	buf.Grow(len(input) + 1)
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	if enc.Encode(v) == nil {
-		forms = append(forms, strings.TrimSpace(buf.String()))
+		norm := strings.TrimSpace(buf.String())
+		if norm != raw {
+			forms = append(forms, norm)
+		}
 	}
 	var walk func(any)
 	walk = func(x any) {
 		switch t := x.(type) {
 		case string:
-			forms = append(forms, t)
+			if t != raw {
+				forms = append(forms, t)
+			}
 		case []any:
 			for _, e := range t {
 				walk(e)

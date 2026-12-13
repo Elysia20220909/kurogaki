@@ -36,6 +36,9 @@ func TestIsBlockedResultMatchesReBlocked(t *testing.T) {
 		strings.Repeat("x", 65536) + " rateXlimit",
 		"fo" + "r" + "bidden",
 		"bl" + "o" + "cked",
+		"bloc\u212aed",
+		"BLOC\u212aED",
+		strings.Repeat("x", 128) + " bloc\u212aed",
 		"４０３", "ｆｏｒｂｉｄｄｅｎ", "ｗａｆ",
 	}
 	for _, c := range cases {

@@ -28,6 +28,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -200,7 +201,7 @@ func webFetchRunner(cfg Config) func(context.Context, json.RawMessage, *actool.T
 
 		var out string
 		if strings.Contains(strings.ToLower(resp.Header.Get("content-type")), "html") {
-			doc, perr := html.Parse(strings.NewReader(string(body)))
+			doc, perr := html.Parse(bytes.NewReader(body))
 			if perr != nil { // html.Parse is lenient; this is effectively unreachable
 				out = string(body)
 			} else {
@@ -228,12 +229,31 @@ var headingPrefixes = [7]string{"", "\n\n# ", "\n\n## ", "\n\n### ", "\n\n#### "
 // skipMarkdown are elements whose subtree carries no readable prose.
 var skipMarkdown = map[string]bool{"script": true, "style": true, "noscript": true, "svg": true, "template": true}
 
+var mdBufPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, 0, 8192)
+		return &b
+	},
+}
+
 // htmlToMarkdown renders the visible content of a parsed document as Markdown.
 // Text nodes are already entity-decoded by the parser, so no unescaping is needed.
 func htmlToMarkdown(doc *html.Node) string {
-	buf := make([]byte, 0, 4096)
+	bp := mdBufPool.Get().(*[]byte)
+	buf := (*bp)[:0]
 	renderNode(&buf, doc)
-	return string(bytes.TrimSpace(collapseMarkdownWS(buf)))
+	out := collapseMarkdownWS(buf)
+	// collapseMarkdownWS already strips leading/trailing ' ', '\t', '\n'.
+	// Only invoke bytes.TrimSpace when an edge byte could be another Unicode/ASCII whitespace (e.g. \r, \v, \f, NBSP).
+	if n := len(out); n > 0 && (out[0] <= ' ' || out[0] >= utf8.RuneSelf || out[n-1] <= ' ' || out[n-1] >= utf8.RuneSelf) {
+		out = bytes.TrimSpace(out)
+	}
+	res := string(out)
+	if cap(buf) <= 8<<20 {
+		*bp = buf[:0]
+		mdBufPool.Put(bp)
+	}
+	return res
 }
 
 // collapseMarkdownWS applies the exact byte-for-byte equivalent of:
@@ -291,7 +311,8 @@ func renderNode(b *[]byte, n *html.Node) {
 		appendTextSpaces(b, n.Data)
 		return
 	case html.ElementNode:
-		if skipMarkdown[n.Data] {
+		switch n.Data {
+		case "script", "style", "noscript", "svg", "template":
 			return
 		}
 	default:
@@ -401,9 +422,15 @@ func renderChildren(b *[]byte, n *html.Node) {
 // extractRecon walks the document for security-relevant signal that Markdown
 // rendering drops: comments, script sources, inline endpoints, forms, meta, links.
 func extractRecon(doc *html.Node) string {
-	var comments, scriptSrcs, inlineEndpoints, forms, metas, links []string
-	seenLink := map[string]bool{}
+	var comments, scriptSrcs, inlineEndpoints, forms, metas []string
+	links := make([]string, 0, 32)
+	seenScript := map[string]struct{}{}
+	seenEndpoint := map[string]struct{}{}
+	seenLink := make(map[string]struct{}, 64)
+	formIntern := map[string]string{}
+	totalUniqueLinks := 0
 	var scratch []byte
+	var epStarts, epLens [40]uint32
 
 	var walk func(n *html.Node)
 	walk = func(n *html.Node) {
@@ -416,18 +443,38 @@ func extractRecon(doc *html.Node) string {
 			switch n.Data {
 			case "script":
 				if src := attr(n, "src"); src != "" {
-					scriptSrcs = append(scriptSrcs, src)
+					if _, dup := seenScript[src]; !dup {
+						seenScript[src] = struct{}{}
+						scriptSrcs = append(scriptSrcs, src)
+					}
 				} else {
 					scratch = scratch[:0]
 					textOnlyBytes(&scratch, n)
 					if bytes.IndexByte(scratch, '/') >= 0 {
-						for _, m := range reEndpoint.FindAllSubmatch(scratch, 40) {
-							inlineEndpoints = append(inlineEndpoints, string(m[1]))
+						found := scanEndpointsDispatch(scratch, 40, epStarts[:], epLens[:])
+						for k := 0; k < found; k++ {
+							st := epStarts[k]
+							cand := scratch[st : st+epLens[k]]
+							if len(cand) == 0 {
+								continue
+							}
+							if _, dup := seenEndpoint[string(cand)]; !dup {
+								s := string(cand)
+								seenEndpoint[s] = struct{}{}
+								inlineEndpoints = append(inlineEndpoints, s)
+							}
 						}
 					}
 				}
 			case "form":
-				forms = append(forms, describeForm(&scratch, n))
+				describeFormBytes(&scratch, n)
+				if s, ok := formIntern[string(scratch)]; ok {
+					forms = append(forms, s)
+				} else {
+					s = string(scratch)
+					formIntern[s] = s
+					forms = append(forms, s)
+				}
 			case "meta":
 				name := attr(n, "name")
 				if name == "" {
@@ -437,9 +484,14 @@ func extractRecon(doc *html.Node) string {
 					metas = append(metas, name+"="+oneLine(content, 120))
 				}
 			case "a", "link":
-				if h := attr(n, "href"); h != "" && !seenLink[h] {
-					seenLink[h] = true
-					links = append(links, h)
+				if h := attr(n, "href"); h != "" {
+					if _, dup := seenLink[h]; !dup {
+						seenLink[h] = struct{}{}
+						totalUniqueLinks++
+						if len(links) < 100 {
+							links = append(links, h)
+						}
+					}
 				}
 			}
 		}
@@ -449,23 +501,27 @@ func extractRecon(doc *html.Node) string {
 	}
 	walk(doc)
 
+	if totalUniqueLinks > 100 {
+		links = append(links, fmt.Sprintf("… (%d more)", totalUniqueLinks-100))
+	}
+
 	var b strings.Builder
 	b.WriteString("=== RECON ===")
 	reconSection(&b, "COMMENTS", comments)
-	reconSection(&b, "SCRIPTS (src)", dedup(scriptSrcs))
-	reconSection(&b, "INLINE ENDPOINTS", dedup(inlineEndpoints))
+	reconSection(&b, "SCRIPTS (src)", scriptSrcs)
+	reconSection(&b, "INLINE ENDPOINTS", inlineEndpoints)
 	reconSection(&b, "FORMS", forms)
 	reconSection(&b, "META", metas)
-	reconSection(&b, "LINKS", capSlice(links, 100))
+	reconSection(&b, "LINKS", links)
 	if b.Len() == len("=== RECON ===") {
 		return "" // nothing worth reporting
 	}
 	return b.String()
 }
 
-// describeForm summarizes a <form> as "METHOD action → name(type[=value]) …".
+// describeFormBytes writes a <form> summary as "METHOD action → name(type[=value]) …" into *buf.
 // Hidden inputs keep their value (CSRF tokens, parameter defaults matter in recon).
-func describeForm(buf *[]byte, form *html.Node) string {
+func describeFormBytes(buf *[]byte, form *html.Node) {
 	*buf = (*buf)[:0]
 	method := attr(form, "method")
 	if method == "" {
@@ -507,7 +563,6 @@ func describeForm(buf *[]byte, form *html.Node) string {
 		}
 	}
 	walk(form)
-	return string(*buf)
 }
 
 func appendUpperASCII(b []byte, s string) []byte {
