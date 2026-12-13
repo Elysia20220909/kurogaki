@@ -459,24 +459,27 @@ class DockerCompatibilityTests(unittest.TestCase):
     def test_build_start_copies_webui_to_internal_core_server_embed_dir(self):
         # internal/core/server/webui_embed.go embeds all:webui/dist; copying into the
         # pre-reorg path server/webui/dist breaks fresh embedui builds.
-        out = self.repo / "web" / "out"
-        out.mkdir(parents=True)
-        (out / "index.html").write_text("<html>ok</html>", encoding="utf-8")
-        (self.repo / "internal" / "core" / "server" / "webui").mkdir(parents=True)
-        setup = m.Setup(self.repo)
-        setup.state.mkdir(parents=True, exist_ok=True)
-        with (
-            patch.object(m, "port_available"),
-            patch.object(m.shutil, "which", return_value="/usr/bin/fake"),
-            patch.object(m, "private_file"),
-            patch.object(setup, "run"),
-            patch.object(m.subprocess, "Popen", return_value=Mock()),
-        ):
-            setup.build_start()
-        expected = self.repo / "internal" / "core" / "server" / "webui" / "dist" / "index.html"
-        stale = self.repo / "server" / "webui" / "dist" / "index.html"
-        self.assertTrue(expected.is_file(), f"expected webui copy at {expected}")
-        self.assertFalse(stale.exists(), f"stale pre-reorg copy path still used: {stale}")
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
+            repo = Path(tmp)
+            out = repo / "web" / "out"
+            out.mkdir(parents=True)
+            (out / "index.html").write_text("<html>ok</html>", encoding="utf-8")
+            (repo / "internal" / "core" / "server" / "webui").mkdir(parents=True)
+            setup = m.Setup(repo)
+            setup.state.mkdir(parents=True, exist_ok=True)
+            setup.setup_token = "0" * 64
+            with (
+                patch.object(m, "port_available"),
+                patch.object(m.shutil, "which", return_value="/usr/bin/fake"),
+                patch.object(m, "private_file"),
+                patch.object(setup, "run"),
+                patch.object(m.subprocess, "Popen", return_value=Mock()),
+            ):
+                setup.build_start()
+            expected = repo / "internal" / "core" / "server" / "webui" / "dist" / "index.html"
+            stale = repo / "server" / "webui" / "dist" / "index.html"
+            self.assertTrue(expected.is_file(), f"expected webui copy at {expected}")
+            self.assertFalse(stale.exists(), f"stale pre-reorg copy path still used: {stale}")
 
 
 if __name__ == "__main__":

@@ -112,6 +112,12 @@ func TestLiminalLogSanitizesControlChars(t *testing.T) {
 	if !strings.Contains(logged, "[ice-liminal] DECOY_TRIPPED") || !strings.Contains(logged, "[ice-liminal] CANARY_REPLAY") {
 		t.Fatalf("expected both decoy and canary log lines, got: %q", logged)
 	}
+	if strings.Contains(logged, canary) {
+		t.Fatalf("log output must not echo raw canary credential: %q", logged)
+	}
+	if !strings.Contains(logged, "origin=env id_sha256=") {
+		t.Fatalf("expected hashed canary id and constant origin label in log, got: %q", logged)
+	}
 	_ = ice.SeverityHigh
 }
 

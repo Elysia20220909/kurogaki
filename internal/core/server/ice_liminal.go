@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"net/http"
@@ -124,17 +126,40 @@ func sanitizeLiminalLogValue(s string) string {
 	return b.String()
 }
 
+// canaryOriginLabel maps a verified canary DecoyKind to a fixed constant label
+// so substrings parsed from HTTP credential headers never flow verbatim into logs.
+func canaryOriginLabel(kind ice.DecoyKind) string {
+	switch kind {
+	case ice.DecoyKindEnv:
+		return "env"
+	case ice.DecoyKindGit:
+		return "git"
+	case ice.DecoyKindSQL:
+		return "sql"
+	case ice.DecoyKindSecrets:
+		return "secrets"
+	case ice.DecoyKindBypass:
+		return "bypass"
+	case ice.DecoyKindCorridor:
+		return "corridor"
+	default:
+		return "custom"
+	}
+}
+
 func (s *Server) handleCanaryReplay(w http.ResponseWriter, r *http.Request, lim *ice.Liminal, kind ice.DecoyKind, id string) {
 	clientKey := loginClientKey(r)
 	lim.RecordCanaryReplay()
 	hits := lim.RecordDecoyHit(clientKey, kind)
 	safeClient := sanitizeLiminalLogValue(clientKey)
-	safeID := sanitizeLiminalLogValue(id)
+	originLabel := canaryOriginLabel(kind)
+	idDigest := sha256.Sum256([]byte("ice-canary-log\x00" + id))
+	idTag := hex.EncodeToString(idDigest[:6])
 	safePath := sanitizeLiminalLogValue(r.URL.Path)
-	reason := "canary token replay detected (origin=" + string(kind) + ", id=" + safeID + ", path=" + safePath + ")"
+	reason := "canary token replay detected (origin=" + originLabel + ", id_sha256=" + idTag + ", path=" + safePath + ")"
 	s.ice.RecordSignal(ice.SeverityHigh, "canary_replay", "session", safeClient, reason, "ice-liminal")
 	s.revokeCallerSessionIntoShadow(r, lim, reason)
-	log.Printf("[ice-liminal] CANARY_REPLAY client=%s origin=%s id=%s path=%s", safeClient, kind, safeID, safePath)
+	log.Printf("[ice-liminal] CANARY_REPLAY client=%s origin=%s id_sha256=%s path=%s", safeClient, originLabel, idTag, safePath)
 
 	_, _ = lim.AcquireTarpit(r.Context(), hits)
 	writeJSON(w, http.StatusOK, lim.RenderLiminalMirror(r.URL.Path))
