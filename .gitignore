@@ -23,6 +23,9 @@
 # リリースビルド出力（連続クロスビルド時の vcs.modified=+dirty を防ぐ）
 /dist/
 
+# Rust ネイティブ SIMD 加速クレートのビルド生成物
+/rust/*/target/
+
 # Python のセットアップ補助と、その回帰テストのキャッシュ
 __pycache__/
 *.py[cod]
