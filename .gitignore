@@ -20,6 +20,9 @@
 # 日本語 UI を埋め込むビルド時に web/out から複製される生成物
 /internal/core/server/webui/dist/
 
+# リリースビルド出力（連続クロスビルド時の vcs.modified=+dirty を防ぐ）
+/dist/
+
 # Python のセットアップ補助と、その回帰テストのキャッシュ
 __pycache__/
 *.py[cod]

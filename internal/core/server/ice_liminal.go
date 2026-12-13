@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -100,14 +101,40 @@ func (s *Server) revokeCallerSessionIntoShadow(r *http.Request, lim *ice.Liminal
 	_, _ = s.ice.RevokeSession(claims.ID, reason, "ice-liminal", exp)
 }
 
+// sanitizeLiminalLogValue escapes ASCII C0/DEL and Unicode C1 control characters
+// (including LF, CR, ESC, and 0x9B CSI) and caps length so unauthenticated probes
+// cannot forge log lines or inject terminal escape sequences.
+func sanitizeLiminalLogValue(s string) string {
+	const maxRunes = 256
+	var b strings.Builder
+	b.Grow(min(len(s), maxRunes))
+	n := 0
+	for _, r := range s {
+		if n >= maxRunes {
+			b.WriteString("...")
+			break
+		}
+		n++
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
+			fmt.Fprintf(&b, `\x%02x`, r)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 func (s *Server) handleCanaryReplay(w http.ResponseWriter, r *http.Request, lim *ice.Liminal, kind ice.DecoyKind, id string) {
 	clientKey := loginClientKey(r)
 	lim.RecordCanaryReplay()
 	hits := lim.RecordDecoyHit(clientKey, kind)
-	reason := "canary token replay detected (origin=" + string(kind) + ", id=" + id + ", path=" + r.URL.Path + ")"
-	s.ice.RecordSignal(ice.SeverityHigh, "canary_replay", "session", clientKey, reason, "ice-liminal")
+	safeClient := sanitizeLiminalLogValue(clientKey)
+	safeID := sanitizeLiminalLogValue(id)
+	safePath := sanitizeLiminalLogValue(r.URL.Path)
+	reason := "canary token replay detected (origin=" + string(kind) + ", id=" + safeID + ", path=" + safePath + ")"
+	s.ice.RecordSignal(ice.SeverityHigh, "canary_replay", "session", safeClient, reason, "ice-liminal")
 	s.revokeCallerSessionIntoShadow(r, lim, reason)
-	log.Printf("[ice-liminal] CANARY_REPLAY client=%s origin=%s id=%s path=%s", clientKey, kind, id, r.URL.Path)
+	log.Printf("[ice-liminal] CANARY_REPLAY client=%s origin=%s id=%s path=%s", safeClient, kind, safeID, safePath)
 
 	_, _ = lim.AcquireTarpit(r.Context(), hits)
 	writeJSON(w, http.StatusOK, lim.RenderLiminalMirror(r.URL.Path))
@@ -116,7 +143,7 @@ func (s *Server) handleCanaryReplay(w http.ResponseWriter, r *http.Request, lim 
 func (s *Server) handleShadowMirror(w http.ResponseWriter, r *http.Request, lim *ice.Liminal, jti string) {
 	clientKey := loginClientKey(r)
 	hits := lim.RecordDecoyHit(clientKey, ice.DecoyKindCorridor)
-	s.ice.RecordSignal(ice.SeverityLow, "shadow_mirror_probe", "session", jti, r.Method+" "+r.URL.Path, "ice-liminal")
+	s.ice.RecordSignal(ice.SeverityLow, "shadow_mirror_probe", "session", sanitizeLiminalLogValue(jti), sanitizeLiminalLogValue(r.Method)+" "+sanitizeLiminalLogValue(r.URL.Path), "ice-liminal")
 	_, _ = lim.AcquireTarpit(r.Context(), hits)
 	writeJSON(w, http.StatusOK, lim.RenderLiminalMirror(r.URL.Path))
 }
@@ -129,11 +156,14 @@ func (s *Server) handleDecoyHit(w http.ResponseWriter, r *http.Request, lim *ice
 	if spec.Kind == ice.DecoyKindBypass || spec.Kind == ice.DecoyKindSecrets {
 		sev = ice.SeverityHigh
 	}
-	reason := "decoy tripped (" + string(spec.Kind) + "): " + r.Method + " " + r.URL.Path
-	s.ice.RecordSignal(sev, "decoy_tripped", "system", clientKey, reason, "ice-liminal")
+	safeClient := sanitizeLiminalLogValue(clientKey)
+	safeMethod := sanitizeLiminalLogValue(r.Method)
+	safePath := sanitizeLiminalLogValue(r.URL.Path)
+	reason := "decoy tripped (" + string(spec.Kind) + "): " + safeMethod + " " + safePath
+	s.ice.RecordSignal(sev, "decoy_tripped", "system", safeClient, reason, "ice-liminal")
 	// If an authenticated session touched a decoy, strip real privileges via RED ICE and trap it in Shadow Mode.
 	s.revokeCallerSessionIntoShadow(r, lim, reason)
-	log.Printf("[ice-liminal] DECOY_TRIPPED kind=%s client=%s path=%s hits=%d", spec.Kind, clientKey, r.URL.Path, hits)
+	log.Printf("[ice-liminal] DECOY_TRIPPED kind=%s client=%s path=%s hits=%d", spec.Kind, safeClient, safePath, hits)
 
 	_, _ = lim.AcquireTarpit(r.Context(), hits)
 

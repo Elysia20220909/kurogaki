@@ -34,6 +34,7 @@ type mcpClient interface {
 // （stdio/http/sse）と URL はワイヤー識別子なので原文を維持し、UI の mcpPage（転送方式・コマンド・
 // リモート URL）と表記を合わせる。
 var (
+	errMCPDisabled            = locale.T("無効な MCP サーバーには接続できません")
 	errMCPStdioNoCommand      = locale.T("stdio の転送方式にコマンドがありません")
 	errMCPHTTPNoURL           = locale.T("http の転送方式に URL がありません")
 	errMCPSSENoURL            = locale.T("sse の転送方式に URL がありません")
@@ -122,6 +123,9 @@ func mcpProcessEnvForCtx(ctx context.Context, m *db.MCPServer) map[string]string
 // discoverAndCacheMCP connects to one MCP, lists its tools, and persists the tool
 // names to mcp_tools_cache so the UI shows them without a live connection.
 func (s *Server) discoverAndCacheMCP(ctx context.Context, m *db.MCPServer) error {
+	if m == nil || !m.Enabled {
+		return errors.New(errMCPDisabled)
+	}
 	cl, err := connectMCP(ctx, m)
 	if err != nil {
 		return err

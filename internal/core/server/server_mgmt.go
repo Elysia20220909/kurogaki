@@ -59,7 +59,10 @@ func validSkillName(name string) bool {
 			return false
 		}
 	}
-	return !strings.Contains(name, "--")
+	if strings.Contains(name, "--") {
+		return false
+	}
+	return !isWindowsReservedDeviceName(name)
 }
 
 // reAgentKey mirrors the agents.key DB check: lowercase letter start, then
@@ -1077,6 +1080,10 @@ func (s *Server) pgRefreshMCP(w http.ResponseWriter, r *http.Request) {
 	}
 	if target == nil {
 		writeErr(w, 404, errMgmtMCPNotFound)
+		return
+	}
+	if !target.Enabled {
+		writeErr(w, 409, errMCPDisabled)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)

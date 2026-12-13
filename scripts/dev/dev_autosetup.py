@@ -284,7 +284,7 @@ class Setup:
         out = checked_path(self.repo / "web" / "out")
         if not (out / "index.html").is_file():
             raise SetupError("静的ビルド出力がありません。")
-        dist = checked_path(self.repo / "server" / "webui" / "dist")
+        dist = checked_path(self.repo / "internal" / "core" / "server" / "webui" / "dist")
         if dist.exists():
             shutil.rmtree(dist)
         shutil.copytree(out, dist)
