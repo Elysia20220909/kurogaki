@@ -31,9 +31,9 @@ Docker Desktop または Docker Engine と Compose v2、ホストの Python 3 �
 
 ```sh
 ./scripts/dev/local-start.sh
-./scripts/purple-lab.sh init
-./scripts/purple-lab.sh start --accept-splunk-terms
-./scripts/purple-lab.sh status
+./scripts/lab/purple-lab.sh init
+./scripts/lab/purple-lab.sh start --accept-splunk-terms
+./scripts/lab/purple-lab.sh status
 ```
 
 コマンドの `--accept-splunk-terms` は、[Splunk 一般約款](https://www.splunk.com/en_us/legal/splunk-general-terms.html) とイメージのライセンス条件に同意するという明示的な選択です。約款を確認し、同意する場合にだけ使います。`init` はローカルフォルダと認証情報だけを用意し、約款への同意やコンテナの起動はしません。一度同意を記録したあとは、`start` だけで再起動できます。
@@ -49,10 +49,10 @@ Splunk Enterprise の既定の Trial は 60 日です。Splunk Free にはアラ
 2026-10-10 のローカル環境で、実際の WAF と Splunk を動かし、三つの事例を確認しました。各事例の監査ログは 3 件、実際の Splunk アラートはそれぞれ 2 件・2 件・0 件で、合計 13 件です。Kurogaki の Splunk 収集関数でも同じ 5 件・5 件・3 件を読み、すべて照会完了、警告 0 件を確認しました。収集器・TLS・Splunk 構成の Python 単体テスト 42 件も通過しました。画面と検証範囲は [実際の演習検証記録](../evidence/purple-lab-2026-10-10.md)（韓国語）にまとめています。
 
 ```sh
-./scripts/purple-lab.sh check
+./scripts/lab/purple-lab.sh check
 
 # Splunk を除き、起動中の WAF と監査ログだけを確認
-./scripts/purple-lab.sh check --waf-only
+./scripts/lab/purple-lab.sh check --waf-only
 ```
 
 既定の `check` は、検知・未遮断、検知・遮断、アラートオフの三つの事例を、実際のリクエストと Splunk 検索で確認します。検査が終わると WAF を `DetectionOnly`、Splunk アラートを `on` に戻します。`--waf-only` はすでに起動している WAF の処理と監査ログだけを確認し、WAF を `DetectionOnly` に戻します。Splunk は起動せず、約款にも同意しません。
@@ -73,7 +73,7 @@ Splunk Enterprise の既定の Trial は 60 日です。Splunk Free にはアラ
 ## Kurogaki に接続して新しい診断を実行する
 
 ```sh
-./scripts/purple-lab.sh connect
+./scripts/lab/purple-lab.sh connect
 ```
 
 `connect` は、既定のローカル Kurogaki である `kurogaki-local-kurogaki-1` が `http://127.0.0.1:8787` で動いており、同じチェックアウトに `.local-runtime/jwt.key` が残っている構成を対象にします。既存のキーをメモリで使い短い API 認証を作り、パスワードの再設定や認証情報の出力はしません。演習用 Splunk 接続と新しい WAF 資産を追加し、Kurogaki コンテナの演習ネットワークへの到達を用意します。既存の Splunk 接続と、既存脆弱性のもとの対象アドレスは変えません。接続画面は **防御検証 → Splunk ログ接続** で確認でき、追加される接続名は **ローカル Purple 演習 Splunk** です。
@@ -114,22 +114,22 @@ Splunk のアラートルールは 1 分ごとに、直近 3 分の実際の WAF
 
 ```sh
 # 検知されるがリクエストは通過する基準実行
-./scripts/purple-lab.sh mode detection
-./scripts/purple-lab.sh alerts on
+./scripts/lab/purple-lab.sh mode detection
+./scripts/lab/purple-lab.sh alerts on
 
 # 基準実行と根拠収集が終わったあと遮断ポリシーを適用
-./scripts/purple-lab.sh mode blocking
-./scripts/purple-lab.sh alerts on
+./scripts/lab/purple-lab.sh mode blocking
+./scripts/lab/purple-lab.sh alerts on
 
 # 見逃しを確認する別実行
-./scripts/purple-lab.sh mode detection
-./scripts/purple-lab.sh alerts off
+./scripts/lab/purple-lab.sh mode detection
+./scripts/lab/purple-lab.sh alerts off
 ```
 
 `mode` は WAF コンテナを再作成するため、モードを変えたあと準備状態を確認し、新しい Kurogaki 再検証を開始します。次の HTTP 確認が成功するまで待ちます。この準備リクエストには実行 UUID を入れません。
 
 ```sh
-./scripts/purple-lab.sh status
+./scripts/lab/purple-lab.sh status
 curl --fail --silent --show-error \
   -H 'Host: purple-lab-target:8080' \
   http://localhost:18790/healthz
@@ -142,7 +142,7 @@ curl --fail --silent --show-error \
 ## ファイルでも同じ根拠を確認する
 
 ```sh
-./scripts/purple-lab.sh export \
+./scripts/lab/purple-lab.sh export \
   --uuid '画面に表示された実際の実行 UUID' \
   --start '2026-10-10T12:00:00+09:00' \
   --end '2026-10-10T12:05:00+09:00'
@@ -166,7 +166,7 @@ UUID と上の例の時刻を、実際の実行の値に置き換えます。開
 ## 演習環境の停止
 
 ```sh
-./scripts/purple-lab.sh stop
+./scripts/lab/purple-lab.sh stop
 ```
 
 演習環境だけを停止し、データは残します。Kurogaki と PostgreSQL は既存の実行構成で管理します。次の演習では再び `start` を実行し、状態・ポリシー・アラート設定を確認してください。

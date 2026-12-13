@@ -34,22 +34,23 @@ const (
 // JSON フィールド名（dimension・targets など）は原文のままにし、中国語の文言だけを日本語へ移す（BRIEF F3 の方針）。
 // UI（web/messages/ja.json の sync 名前空間）と「データソース」の表記を揃える。
 var (
-	errSSDataSourceMissingFmt = locale.T("データソース %s がありません。先に作成してください")
-	errSSDataSourceNoURLFmt   = locale.T("データソース %s に URL が設定されていません。先に設定してください")
-	errSSListProjectsPrefix   = locale.T("list_projects_data の呼び出しに失敗しました: ")
-	errSSParseProjectsPrefix  = locale.T("プロジェクトの一覧を解釈できませんでした: ")
-	errSSListTasksPrefix      = locale.T("list_tasks の呼び出しに失敗しました: ")
-	errSSParseTasksPrefix     = locale.T("タスクの一覧を解釈できませんでした: ")
-	errSSDimension            = locale.T("dimension の値は project または task のいずれかにしてください")
-	errSSTargetsEmpty         = locale.T("targets の項目は空にできません")
-	warnSSProjectMetaFmt      = locale.T("プロジェクト %s の詳細情報を取得できませんでした: %v")
-	warnSSCompanyCreateFmt    = locale.T("企業 %s の作成に失敗しました: %v")
-	warnSSUnknownAssetPrefix  = locale.T("不明な資産の種類のため、スキップしました: ")
-	errSSFetchFmt             = locale.T("%s(%s) の資産を取得できませんでした: %v")
-	warnSSTruncatedFmt        = locale.T("%s(%s) が %d 件の上限に達し、切り詰められました")
-	errSSParseSubdomainPrefix = locale.T("subdomain のレスポンスを解釈できませんでした: ")
-	errSSParseAppPrefix       = locale.T("app のレスポンスを解釈できませんでした: ")
-	errSSParseServicePrefix   = locale.T("service のレスポンスを解釈できませんでした: ")
+	errSSDataSourceMissingFmt  = locale.T("データソース %s がありません。先に作成してください")
+	errSSDataSourceDisabledFmt = locale.T("データソース %s は無効になっています。先に有効化してください")
+	errSSDataSourceNoURLFmt    = locale.T("データソース %s に URL が設定されていません。先に設定してください")
+	errSSListProjectsPrefix    = locale.T("list_projects_data の呼び出しに失敗しました: ")
+	errSSParseProjectsPrefix   = locale.T("プロジェクトの一覧を解釈できませんでした: ")
+	errSSListTasksPrefix       = locale.T("list_tasks の呼び出しに失敗しました: ")
+	errSSParseTasksPrefix      = locale.T("タスクの一覧を解釈できませんでした: ")
+	errSSDimension             = locale.T("dimension の値は project または task のいずれかにしてください")
+	errSSTargetsEmpty          = locale.T("targets の項目は空にできません")
+	warnSSProjectMetaFmt       = locale.T("プロジェクト %s の詳細情報を取得できませんでした: %v")
+	warnSSCompanyCreateFmt     = locale.T("企業 %s の作成に失敗しました: %v")
+	warnSSUnknownAssetPrefix   = locale.T("不明な資産の種類のため、スキップしました: ")
+	errSSFetchFmt              = locale.T("%s(%s) の資産を取得できませんでした: %v")
+	warnSSTruncatedFmt         = locale.T("%s(%s) が %d 件の上限に達し、切り詰められました")
+	errSSParseSubdomainPrefix  = locale.T("subdomain のレスポンスを解釈できませんでした: ")
+	errSSParseAppPrefix        = locale.T("app のレスポンスを解釈できませんでした: ")
+	errSSParseServicePrefix    = locale.T("service のレスポンスを解釈できませんでした: ")
 )
 
 // findMCPByName returns the MCP server row with the given name, or nil.
@@ -66,6 +67,22 @@ func (s *Server) findMCPByName(name string) (*db.MCPServer, error) {
 	return nil, nil
 }
 
+func checkScopeSentryMCPReady(m *db.MCPServer) error {
+	if m == nil {
+		return fmt.Errorf(errSSDataSourceMissingFmt, scopeSentryMCPName)
+	}
+	if !m.Enabled {
+		return fmt.Errorf(errSSDataSourceDisabledFmt, scopeSentryMCPName)
+	}
+	if m.URL == "" {
+		return fmt.Errorf(errSSDataSourceNoURLFmt, scopeSentryMCPName)
+	}
+	if m.EnvUnreadable {
+		return errors.New(errMCPEnvUnreadable)
+	}
+	return nil
+}
+
 // scopeSentryClient dials the configured ScopeSentry MCP (http transport). The env
 // map doubles as HTTP headers (X-API-Key). Callers must Close the client.
 func (s *Server) scopeSentryClient(ctx context.Context) (*mcphttp.Client, error) {
@@ -73,14 +90,8 @@ func (s *Server) scopeSentryClient(ctx context.Context) (*mcphttp.Client, error)
 	if err != nil {
 		return nil, err
 	}
-	if m == nil {
-		return nil, fmt.Errorf(errSSDataSourceMissingFmt, scopeSentryMCPName)
-	}
-	if m.URL == "" {
-		return nil, fmt.Errorf(errSSDataSourceNoURLFmt, scopeSentryMCPName)
-	}
-	if m.EnvUnreadable {
-		return nil, errors.New(errMCPEnvUnreadable)
+	if err := checkScopeSentryMCPReady(m); err != nil {
+		return nil, err
 	}
 	return mcphttp.New(ctx, m.Name, m.URL, jsonStrMap(m.Env), m.Insecure)
 }

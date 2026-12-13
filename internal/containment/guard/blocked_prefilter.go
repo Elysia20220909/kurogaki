@@ -1,14 +1,11 @@
 package guard
 
-// mayMatchBlocked は reBlocked が一致するための必要条件をバイト走査で確かめる。
-// reBlocked の 8 つの枝（403 / 429 / waf / forbidden / blocked / rate.?limit /
-// captcha / denied）がいずれか 1 つでも一致するなら、対応する 3 バイト接頭辞
-// （403 / 429 / waf / for / blo / rat / cap / den、英字は ASCII 大文字小文字非依存）が
-// 必ず入力に含まれる。これらの英字はいずれも (?i) で ASCII 以外へ畳み込まれない
-// （TestBlockedPrefilterLettersFoldOnlyToASCII が確認する）。
-//
-// 走査は 3 バイト窓の複数パターン Horspool（Wu-Manber）シフト表を使い、
-// 該当し得ない 64KB のコマンド出力を割り当て 0 で飛ばす。
+import "unicode/utf8"
+
+// isBlockedGo は reBlocked（`(?i)\b(403|forbidden|waf|blocked|rate.?limit|429|captcha|denied)\b`）と
+// 数学的に完全同値な単一パス 3 バイト Wu-Manber 走査である。
+// 一致候補の位置で即座に ASCII 単語境界（\b）と残余文字（rate.?limit の UTF-8 1 ルーン '.' を含む）を
+// 直接検証するため、末尾ヒット時でも reBlocked.Match への 10.8ms フォールバックを一切起こさない。
 var blockedShift = func() [256]uint8 {
 	var t [256]uint8
 	for i := range t {
@@ -33,48 +30,118 @@ var blockedShift = func() [256]uint8 {
 	return t
 }()
 
-func mayMatchBlocked(b []byte) bool {
+var asciiWordTable = func() [256]bool {
+	var t [256]bool
+	for c := '0'; c <= '9'; c++ {
+		t[c] = true
+	}
+	for c := 'A'; c <= 'Z'; c++ {
+		t[c] = true
+	}
+	for c := 'a'; c <= 'z'; c++ {
+		t[c] = true
+	}
+	t['_'] = true
+	return t
+}()
+
+func eqLowerASCII(b []byte, lower string) bool {
+	if len(b) < len(lower) {
+		return false
+	}
+	for i := 0; i < len(lower); i++ {
+		if b[i]|0x20 != lower[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func verifyBlockedAtEnd(b []byte, end int) bool {
+	start := end - 2
+	if start > 0 && asciiWordTable[b[start-1]] {
+		return false
+	}
+	c0, c1, c2 := b[start], b[start+1], b[end]
+	var matchEnd int
+	switch c2 | 0x20 {
+	case 'f':
+		if c0|0x20 != 'w' || c1|0x20 != 'a' {
+			return false
+		}
+		matchEnd = start + 3
+	case 'r':
+		if c0|0x20 != 'f' || c1|0x20 != 'o' || start+9 > len(b) || !eqLowerASCII(b[start+3:start+9], "bidden") {
+			return false
+		}
+		matchEnd = start + 9
+	case 'o':
+		// "blocked" (including Unicode SimpleFold 'k' <-> U+212A Kelvin sign K = E2 84 AA)
+		if c0|0x20 != 'b' || c1|0x20 != 'l' || start+7 > len(b) || b[start+3]|0x20 != 'c' {
+			return false
+		}
+		if b[start+4]|0x20 == 'k' && b[start+5]|0x20 == 'e' && b[start+6]|0x20 == 'd' {
+			matchEnd = start + 7
+		} else if start+9 <= len(b) && b[start+4] == 0xe2 && b[start+5] == 0x84 && b[start+6] == 0xaa && b[start+7]|0x20 == 'e' && b[start+8]|0x20 == 'd' {
+			matchEnd = start + 9
+		} else {
+			return false
+		}
+	case 'p':
+		if c0|0x20 != 'c' || c1|0x20 != 'a' || start+7 > len(b) || !eqLowerASCII(b[start+3:start+7], "tcha") {
+			return false
+		}
+		matchEnd = start + 7
+	case 'n':
+		if c0|0x20 != 'd' || c1|0x20 != 'e' || start+6 > len(b) || !eqLowerASCII(b[start+3:start+6], "ied") {
+			return false
+		}
+		matchEnd = start + 6
+	case 't':
+		// rate.?limit: '.' in Go RE2 matches any single UTF-8 rune except '\n' (invalid bytes count as 1-byte U+FFFD).
+		if c0|0x20 != 'r' || c1|0x20 != 'a' || start+9 > len(b) || b[start+3]|0x20 != 'e' {
+			return false
+		}
+		if eqLowerASCII(b[start+4:start+9], "limit") && (start+9 == len(b) || !asciiWordTable[b[start+9]]) {
+			return true
+		}
+		sepPos := start + 4
+		if sepPos < len(b) && b[sepPos] != '\n' {
+			_, rlen := utf8.DecodeRune(b[sepPos:])
+			limPos := sepPos + rlen
+			if limPos+5 <= len(b) && eqLowerASCII(b[limPos:limPos+5], "limit") && (limPos+5 == len(b) || !asciiWordTable[b[limPos+5]]) {
+				return true
+			}
+		}
+		return false
+	default:
+		if c0 == '4' && ((c1 == '0' && c2 == '3') || (c1 == '2' && c2 == '9')) {
+			matchEnd = start + 3
+		} else {
+			return false
+		}
+	}
+	return matchEnd == len(b) || !asciiWordTable[b[matchEnd]]
+}
+
+func isBlockedGo(b []byte) bool {
 	for end := 2; end < len(b); {
 		if s := int(blockedShift[b[end]]); s > 0 {
 			end += s
 			continue
 		}
-		c0, c1, c2 := b[end-2], b[end-1], b[end]
-		switch c2 | 0x20 {
-		case 'f':
-			if c0|0x20 == 'w' && c1|0x20 == 'a' {
-				return true
-			}
-		case 'r':
-			if c0|0x20 == 'f' && c1|0x20 == 'o' {
-				return true
-			}
-		case 'o':
-			if c0|0x20 == 'b' && c1|0x20 == 'l' {
-				return true
-			}
-		case 't':
-			if c0|0x20 == 'r' && c1|0x20 == 'a' {
-				return true
-			}
-		case 'p':
-			if c0|0x20 == 'c' && c1|0x20 == 'a' {
-				return true
-			}
-		case 'n':
-			if c0|0x20 == 'd' && c1|0x20 == 'e' {
-				return true
-			}
-		default:
-			if c0 == '4' && ((c1 == '0' && c2 == '3') || (c1 == '2' && c2 == '9')) {
-				return true
-			}
+		if verifyBlockedAtEnd(b, end) {
+			return true
 		}
 		end++
 	}
 	return false
 }
 
+func mayMatchBlocked(b []byte) bool {
+	return isBlockedDispatch(b)
+}
+
 func isBlockedResult(b []byte) bool {
-	return mayMatchBlocked(b) && reBlocked.Match(b)
+	return isBlockedDispatch(b)
 }

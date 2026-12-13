@@ -142,4 +142,4 @@ Kurogaki は対象のログ設定、収集器、検知ルールを自動では�
 
 実行の作成は `source_kind`（`file` または `splunk`）、`plan_revision`、`expected_evidence_version`、`expected_source_fingerprint` を検査します。ファイル方式は `source_id:"0"` と `file_config` を使い、Splunk 方式は既存の `source_id` を使います。以前のクライアントが `source_kind` を省略した場合は Splunk と解釈します。ファイルアップロードには `audit_file:{name,content}`、任意の `alert_file`、`no_alerts`、`coverage_start`、`coverage_end`、`coverage_complete` を渡します。改善実行は `baseline_id` と `remediation_note` を追加します。有効な再検証があれば、新しい実行を重複して開始しません。
 
-[ローカル開発の案内](../guides/local-development.md) の `./scripts/local-test.sh` は、別の一時 PostgreSQL とテスト用 HTTP 応答で動作を検査します。自動化テストの通過は、実際の対象で診断・検知・遮断を検証したという意味ではありません。実際の結果は、利用者が接続した環境で実行し収集した履歴で確認します。
+[ローカル開発の案内](../guides/local-development.md) の `./scripts/dev/local-test.sh` は、別の一時 PostgreSQL とテスト用 HTTP 応答で動作を検査します。自動化テストの通過は、実際の対象で診断・検知・遮断を検証したという意味ではありません。実際の結果は、利用者が接続した環境で実行し収集した履歴で確認します。

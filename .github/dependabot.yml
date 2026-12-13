@@ -79,10 +79,13 @@ updates:
     commit-message:
       prefix: "chore(deps)"
 
-  # 土台のイメージはダイジェストで固定している（Dockerfile*、docker-compose*.yml）。
+  # 土台のイメージはダイジェストで固定している（Dockerfile*、deploy/compose/*.yml）。
   # 新しいダイジェストは、ここから PR で受け取る。取り込まないと、土台の修正が入らない。
   - package-ecosystem: docker
-    directory: /
+    directories:
+      - /
+      - /deploy/docker
+      - /lab/purple/collector
     schedule:
       interval: weekly
     cooldown:
@@ -94,7 +97,9 @@ updates:
       prefix: "chore(deps)"
 
   - package-ecosystem: docker-compose
-    directory: /
+    directories:
+      - /
+      - /deploy/compose
     schedule:
       interval: weekly
     cooldown:

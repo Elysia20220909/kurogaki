@@ -42,11 +42,11 @@
 リポジトリのルートで実行します。
 
 ```sh
-./scripts/local-test.sh
+./scripts/dev/local-test.sh
 python3 -I scripts/ci/check-doc-links.py
 ```
 
-最初のコマンドは、別の `kurogaki-purple-test` Compose プロジェクトと一時 PostgreSQL を使います。同時に検証するときは、`KUROGAKI_TEST_PROJECT_NAME=kurogaki-clean-test ./scripts/local-test.sh` のように、別のテストプロジェクト名を指定できます。実サービスの DB・実際の LLM・実際の Splunk には触れず、拡張機能の統合テストを行ったあと、テストコンテナを片付けます。二つ目のコマンドは、Python 3 のあるホストで、文書内のパスとアンカーを検査します。
+最初のコマンドは、別の `kurogaki-purple-test` Compose プロジェクトと一時 PostgreSQL を使います。同時に検証するときは、`KUROGAKI_TEST_PROJECT_NAME=kurogaki-clean-test ./scripts/dev/local-test.sh` のように、別のテストプロジェクト名を指定できます。実サービスの DB・実際の LLM・実際の Splunk には触れず、拡張機能の統合テストを行ったあと、テストコンテナを片付けます。二つ目のコマンドは、Python 3 のあるホストで、文書内のパスとアンカーを検査します。
 
 `local-start.sh` のソースビルドには、フロントエンドの静的ビルドと Go のコンパイルが含まれます。テストの TLS 模擬 Splunk は、接続・検索範囲・認証情報の扱い・原文の保存を確認しますが、企業環境の実際のログ収集や検知品質を検証したわけではありません。モデル実行のテストも、模擬応答で実行制御を検証するものであり、実際のプロバイダ呼び出しの成功を保証しません。
 

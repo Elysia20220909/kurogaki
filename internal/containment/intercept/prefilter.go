@@ -2,29 +2,31 @@ package intercept
 
 import (
 	"regexp/syntax"
+	"sort"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
+	"unsafe"
 )
 
 // Before running a tool_input regex rule over a large input, Match checks whether the input
-// contains any of the literals every match of that regex must contain. Most calls contain none of
-// them for most rules, and a substring search is far cheaper than a regex scan of the same text.
+// contains all required literal groups that every match of that regex must contain. Most calls
+// miss at least one required group for most rules, and a byte/SIMD substring check is orders of
+// magnitude cheaper than running Go's RE2 engine across 64 KB of text.
 //
-// The check may only ever answer "cannot match" when the regex really cannot match: a wrong
-// answer would let a call past a deny rule. So the literals are compared after case folding both
-// sides with the same per-rune mapping, and any construct the derivation does not understand
-// gives no literals, which means "always run the regex".
+// Soundness invariant: mayMatchForm may only answer false when the regex truly cannot match that
+// form. Every literal is compared after identical simple case folding on both sides, and any
+// construct whose required literals cannot be proven yields nil (meaning "always run the regex").
 
-// maxRequiredLiterals bounds the literals kept for one rule; a rule with more alternatives than
-// this is not worth checking one by one, and runs its regex as before.
+// maxRequiredLiterals bounds the literals kept for one alternative group; a group with more
+// alternatives than this is not worth checking one by one, and falls back to running the regex.
 const maxRequiredLiterals = 32
 
-// requiredLiterals returns case-folded strings such that, whenever the regex pattern matches a
-// text s, foldText(s) contains at least one of them. It returns nil when it finds no such set, and
-// the rule is then always run.
+// requiredLiterals returns the single most selective case-folded literal set such that, whenever
+// pattern matches s, foldText(s) contains at least one of them. Kept as the primary API for unit
+// tests and callers inspecting the strongest group.
 func requiredLiterals(pattern string) []string {
-	// The same flags regexp.Compile uses, so the tree is the one the compiled regex runs.
 	re, err := syntax.Parse(pattern, syntax.Perl)
 	if err != nil {
 		return nil
@@ -36,14 +38,111 @@ func requiredLiterals(pattern string) []string {
 	return lits
 }
 
+// requiredLiteralGroups returns a conjunction of folded literal groups: whenever pattern matches
+// a text s, for EVERY group g in the returned slice, foldText(s) contains at least one literal
+// from g. Groups are deduplicated and sorted by selectivity (longest shortest-literal first, then
+// fewest alternatives) so the fastest rejector runs first.
+func requiredLiteralGroups(pattern string) [][]string {
+	re, err := syntax.Parse(pattern, syntax.Perl)
+	if err != nil {
+		return nil
+	}
+	groups := literalGroupsOf(re)
+	if len(groups) == 0 {
+		return nil
+	}
+	// Filter oversized groups, deduplicate identical groups, and order most selective first.
+	valid := make([][]string, 0, len(groups))
+	seen := make(map[string]bool, len(groups))
+	for _, g := range groups {
+		if len(g) == 0 || len(g) > maxRequiredLiterals {
+			continue
+		}
+		g = dedupLiterals(g)
+		key := strings.Join(g, "\x00")
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		valid = append(valid, g)
+	}
+	if len(valid) == 0 {
+		return nil
+	}
+	sort.SliceStable(valid, func(i, j int) bool {
+		return moreSelective(valid[i], valid[j])
+	})
+	return valid
+}
+
+func dedupLiterals(in []string) []string {
+	if len(in) <= 1 {
+		return in
+	}
+	out := make([]string, 0, len(in))
+	seen := make(map[string]bool, len(in))
+	for _, s := range in {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// literalGroupsOf returns sound conjunction groups required by every match of re.
+func literalGroupsOf(re *syntax.Regexp) [][]string {
+	switch re.Op {
+	case syntax.OpLiteral:
+		for _, r := range re.Rune {
+			if r == utf8.RuneError || !utf8.ValidRune(r) {
+				return nil
+			}
+		}
+		return [][]string{{foldText(string(re.Rune))}}
+	case syntax.OpCapture, syntax.OpPlus:
+		return literalGroupsOf(re.Sub[0])
+	case syntax.OpRepeat:
+		if re.Min >= 1 {
+			return literalGroupsOf(re.Sub[0])
+		}
+		return nil
+	case syntax.OpConcat:
+		var out [][]string
+		for _, sub := range re.Sub {
+			if gs := literalGroupsOf(sub); len(gs) > 0 {
+				out = append(out, gs...)
+			}
+		}
+		return out
+	case syntax.OpAlternate:
+		// A match takes one branch: pick the single most selective group from each branch and
+		// union them into one alternative group. If any branch has no required literal, nil.
+		var union []string
+		for _, sub := range re.Sub {
+			l := literalsOf(sub)
+			if l == nil {
+				return nil
+			}
+			union = append(union, l...)
+			if len(union) > maxRequiredLiterals {
+				return nil
+			}
+		}
+		if len(union) == 0 {
+			return nil
+		}
+		return [][]string{union}
+	default:
+		return nil
+	}
+}
+
 // literalsOf returns folded strings one of which every match of re contains, or nil.
 func literalsOf(re *syntax.Regexp) []string {
 	switch re.Op {
 	case syntax.OpLiteral:
-		// With or without (?i): a case-sensitive match is also equal after folding.
 		for _, r := range re.Rune {
-			// The regexp reads invalid UTF-8 as U+FFFD; leave such literals out instead of
-			// relying on the two readings agreeing.
 			if r == utf8.RuneError || !utf8.ValidRune(r) {
 				return nil
 			}
@@ -57,7 +156,6 @@ func literalsOf(re *syntax.Regexp) []string {
 		}
 		return nil
 	case syntax.OpConcat:
-		// Every part is in every match, so any one part's literals will do; keep the most selective.
 		var best []string
 		for _, sub := range re.Sub {
 			if l := literalsOf(sub); l != nil && moreSelective(l, best) {
@@ -66,8 +164,6 @@ func literalsOf(re *syntax.Regexp) []string {
 		}
 		return best
 	case syntax.OpAlternate:
-		// A match takes one branch, so it needs one literal from each branch's set; a branch
-		// without literals means there is no set.
 		var all []string
 		for _, sub := range re.Sub {
 			l := literalsOf(sub)
@@ -78,7 +174,6 @@ func literalsOf(re *syntax.Regexp) []string {
 		}
 		return all
 	default:
-		// Star, quest, classes, any-char, anchors, empty match: nothing is required.
 		return nil
 	}
 }
@@ -109,11 +204,36 @@ func shortest(lits []string) int {
 // the set of runes a (?i) regexp treats as equal (k, K and the Kelvin sign; s, S and ſ). It reads
 // s the way the regexp does, so invalid bytes become U+FFFD.
 func foldText(s string) string {
+	// Fast check: if pure ASCII with no lowercase letters, return s without allocating.
+	hasLower := false
+	pureASCII := true
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= utf8.RuneSelf {
+			pureASCII = false
+			break
+		}
+		if 'a' <= c && c <= 'z' {
+			hasLower = true
+		}
+	}
+	if pureASCII {
+		if !hasLower {
+			return s
+		}
+		buf := make([]byte, len(s))
+		if foldASCIIUpperDispatch(s, buf) {
+			return unsafe.String(unsafe.SliceData(buf), len(buf))
+		}
+	}
+	return foldTextUnicode(s)
+}
+
+func foldTextUnicode(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for i := 0; i < len(s); {
 		if c := s[i]; c < utf8.RuneSelf {
-			// For ASCII letters the smallest rune of the orbit is the upper case letter.
 			if 'a' <= c && c <= 'z' {
 				c -= 'a' - 'A'
 			}
@@ -136,38 +256,129 @@ func foldRune(r rune) rune {
 	return least
 }
 
+var foldBufPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, 0, 4096)
+		return &b
+	},
+}
+
 // judged is the input of one tool call as tool_input rules see it: its forms, and their folded
-// copies, made on first use and shared by every rule.
+// copies, made on first use and shared by every rule. Pooled ASCII scratch buffers are released
+// when Match finishes via release().
 type judged struct {
 	forms  []string
 	folded []string
 	made   []bool
+	pooled []*[]byte
 }
 
 func newJudged(forms []string) *judged {
 	return &judged{forms: forms, folded: make([]string, len(forms)), made: make([]bool, len(forms))}
 }
 
+func (j *judged) release() {
+	for _, bp := range j.pooled {
+		if cap(*bp) <= 256*1024 {
+			*bp = (*bp)[:0]
+			foldBufPool.Put(bp)
+		}
+	}
+	j.pooled = nil
+}
+
 func (j *judged) fold(i int) string {
 	if !j.made[i] {
-		j.folded[i] = foldText(j.forms[i])
+		s := j.forms[i]
+		if len(s) == 0 {
+			j.folded[i] = ""
+			j.made[i] = true
+			return ""
+		}
+		bp := foldBufPool.Get().(*[]byte)
+		if cap(*bp) < len(s) {
+			*bp = make([]byte, len(s))
+		} else {
+			*bp = (*bp)[:len(s)]
+		}
+		if foldASCIIUpperDispatch(s, *bp) {
+			j.pooled = append(j.pooled, bp)
+			j.folded[i] = unsafe.String(unsafe.SliceData(*bp), len(s))
+		} else {
+			// Non-ASCII input: return pooled buffer immediately and do full Unicode simple folding.
+			*bp = (*bp)[:0]
+			foldBufPool.Put(bp)
+			j.folded[i] = foldTextUnicode(s)
+		}
 		j.made[i] = true
 	}
 	return j.folded[i]
 }
 
-// mayMatch is false only when r cannot match the call: r is a tool_input regex rule and no form of
-// the input contains any of its required literals. Otherwise ruleMatches decides.
+type packedLiteralGroup struct {
+	lits     []string
+	buf      []byte
+	offs     []uint32
+	lens     []uint32
+	hasEmpty bool
+}
+
+func packLiteralGroups(groups [][]string) []packedLiteralGroup {
+	if len(groups) == 0 {
+		return nil
+	}
+	out := make([]packedLiteralGroup, len(groups))
+	for gi, grp := range groups {
+		total := 0
+		hasEmpty := false
+		for _, lit := range grp {
+			if len(lit) == 0 {
+				hasEmpty = true
+			}
+			total += len(lit)
+		}
+		buf := make([]byte, 0, total)
+		offs := make([]uint32, len(grp))
+		lens := make([]uint32, len(grp))
+		for i, lit := range grp {
+			offs[i] = uint32(len(buf))
+			lens[i] = uint32(len(lit))
+			buf = append(buf, lit...)
+		}
+		out[gi] = packedLiteralGroup{
+			lits:     grp,
+			buf:      buf,
+			offs:     offs,
+			lens:     lens,
+			hasEmpty: hasEmpty,
+		}
+	}
+	return out
+}
+
+// mayMatchForm is false only when r cannot match in.forms[formIdx]: every required literal group
+// must have at least one literal present in the folded form.
+func (r compiledRule) mayMatchForm(in *judged, formIdx int) bool {
+	if len(r.packedGroups) == 0 || r.MatchTarget != "tool_input" {
+		return true
+	}
+	f := in.fold(formIdx)
+	for i := range r.packedGroups {
+		if !containsAnyLiteralDispatch(f, &r.packedGroups[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// mayMatch is false only when r cannot match any form of the call.
 func (r compiledRule) mayMatch(in *judged) bool {
-	if r.need == nil || r.MatchTarget != "tool_input" {
+	if len(r.packedGroups) == 0 || r.MatchTarget != "tool_input" {
 		return true
 	}
 	for i := range in.forms {
-		f := in.fold(i)
-		for _, lit := range r.need {
-			if strings.Contains(f, lit) {
-				return true
-			}
+		if r.mayMatchForm(in, i) {
+			return true
 		}
 	}
 	return false

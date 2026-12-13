@@ -229,7 +229,7 @@ If you do not have Go locally, you can run the same thing under Docker.
 ```bash
 docker run --rm -v "$PWD":/src -w /src \
   -v kurogaki-gomod:/go/pkg/mod -v kurogaki-gocache:/root/.cache/go-build \
-  golang:1.26 sh -c 'pkgs=$(./scripts/go-packages.sh) && go build $pkgs && go vet $pkgs && go test -count=1 $pkgs'
+  golang:1.26 sh -c 'pkgs=$(./scripts/ci/go-packages.sh) && go build $pkgs && go vet $pkgs && go test -count=1 $pkgs'
 ```
 
 When you translate a user-facing string, add a regression test (`*_localized_test.go`) that asserts
@@ -390,7 +390,7 @@ This workflow does not publish a Docker image. Self-update uses the Release asse
 The pipeline runs on the following assumptions in [`scripts/release/build.sh`](../../scripts/release/build.sh).
 
 - **Frontend embed.** `scripts/release/build.sh --release` statically exports the frontend and syncs it to
-  `server/webui/dist`. `//go:embed all:webui/dist` in `server/webui_embed.go` embeds that location.
+  `internal/core/server/webui/dist`. `//go:embed all:webui/dist` in `internal/core/server/webui_embed.go` embeds that location.
   To reuse an export that already exists, call the same script with `KUROGAKI_SKIP_FRONTEND=1`.
 - **Binary and package paths.** `scripts/release/build.sh --target <os>/<arch>` produces the `dist/kurogaki-<os>-<arch>/kurogaki`
   binary and a zip package under `dist/`. The zip contains the binary together with a start script
@@ -414,7 +414,7 @@ locally. If you do not have Go locally, you can run the same thing under Docker.
 # 1) Static frontend export (the same stage release.yml runs inside scripts/release/build.sh)
 cd web && npm ci && npm run build:static && cd ..
 # 2) Place it where the binary embeds it (release.yml lets scripts/release/build.sh do this sync)
-rm -rf server/webui/dist && mkdir -p server/webui/dist && cp -a web/out/. server/webui/dist/
+rm -rf internal/core/server/webui/dist && mkdir -p internal/core/server/webui/dist && cp -a web/out/. internal/core/server/webui/dist/
 # 3) Package one target the same way the release does
 docker run --rm -v "$PWD":/app -w /app \
   -e KUROGAKI_SKIP_FRONTEND=1 -e KUROGAKI_SKIP_NPM_CI=1 \
@@ -426,5 +426,5 @@ docker run --rm -v "$PWD":/app -w /app \
 
 `dist/kurogaki-linux-amd64/kurogaki` is a statically linked ELF, and given `-h` it prints usage and exits
 with code 0. This is the behavior the release workflow's smoke test confirms. Build outputs
-(`dist/`, `server/webui/dist/`) are not committed to the repository (they are excluded by
+(`dist/`, `internal/core/server/webui/dist/`) are not committed to the repository (they are excluded by
 `.gitignore`).

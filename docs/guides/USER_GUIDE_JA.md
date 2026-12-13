@@ -81,14 +81,14 @@ WAF のポリシーや検知ルールを実際のシステムに適用してか�
 改善前の実行を準備するとき：
 
 ```sh
-./scripts/purple-lab.sh mode detection
-./scripts/purple-lab.sh alerts on
+./scripts/lab/purple-lab.sh mode detection
+./scripts/lab/purple-lab.sh alerts on
 ```
 
 改善前の結果を保存したあと、改善後の実行を準備するとき：
 
 ```sh
-./scripts/purple-lab.sh mode blocking
+./scripts/lab/purple-lab.sh mode blocking
 ```
 
 1. **改善前の基準となる実行** を選び、**適用した改善策** を書きます。

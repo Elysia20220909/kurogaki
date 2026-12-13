@@ -17,7 +17,7 @@
 
   ```bash
   cd web && npm ci && npm run build:static && cd ..   # 1) フロントエンドの静的ビルド
-  rm -rf server/webui/dist && mkdir -p server/webui/dist && cp -a web/out/. server/webui/dist/   # 2) 内蔵ディレクトリーへ同期（再ビルド時の入れ子を防ぐ）
+  rm -rf internal/core/server/webui/dist && mkdir -p internal/core/server/webui/dist && cp -a web/out/. internal/core/server/webui/dist/   # 2) 内蔵ディレクトリーへ同期（再ビルド時の入れ子を防ぐ）
   CGO_ENABLED=0 go build -tags embedui -o kurogaki ./cmd/kurogaki   # 3) フロントエンドを内蔵してコンパイル
   ./start.sh                                          # → http://localhost:8787
   ```

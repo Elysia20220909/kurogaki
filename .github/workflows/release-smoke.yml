@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "検証する公開リリースタグ（例: v0.1.0）"
+        description: "検証する公開リリースタグ（例: v0.1.1）"
         required: true
-        default: "v0.1.0"
+        default: "v0.1.1"
         type: string
 
 permissions:

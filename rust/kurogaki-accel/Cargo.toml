@@ -1,0 +1,18 @@
+[package]
+name = "kurogaki-accel"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-dependency Rust SIMD (AVX2/SSE2) accelerator for Kurogaki hot paths"
+license = "Apache-2.0"
+
+[lib]
+name = "kurogaki_accel"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
