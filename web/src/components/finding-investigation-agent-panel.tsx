@@ -20,6 +20,7 @@ import {
   type InvestigationAgentRunSummary,
   type InvestigationAgentStatus,
   investigationAgentApi,
+  isKnownLiminwallObservation,
 } from "@/lib/investigation-agent-api";
 import type { InvestigationCollection, InvestigationEvent, InvestigationEvidenceRecord } from "@/lib/investigation-api";
 import { downloadSecurityJSON } from "@/lib/security-api";
@@ -109,7 +110,7 @@ function ObservationGroup({
       {items.map((item) => (
         <div key={item.id} className="space-y-2 border-t pt-3 text-sm first-of-type:border-t-0 first-of-type:pt-0">
           <p className="whitespace-pre-wrap leading-relaxed">{item.summary}</p>
-          {item.known_liminwall ? <Badge variant="secondary">{t("knownLiminwall")}</Badge> : null}
+          {isKnownLiminwallObservation(item) ? <Badge variant="secondary">{t("knownLiminwall")}</Badge> : null}
           <Citations refs={item.evidence_refs} evidence={evidence} onSelect={onSelect} />
           {item.alternatives?.length ? (
             <div className="space-y-1 text-muted-foreground">

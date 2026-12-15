@@ -37,7 +37,15 @@ export interface InvestigationAgentObservation {
   evidence_refs: string[] | null;
   alternatives: string[] | null;
   next_steps: string[] | null;
-  known_liminwall: boolean;
+  known_liminwall?: boolean;
+  /** Legacy field preserved for historical runs persisted before the Kurogaki -> Liminwall rename. */
+  known_kurogaki?: boolean;
+}
+
+export function isKnownLiminwallObservation(
+  item: Pick<InvestigationAgentObservation, "known_liminwall" | "known_kurogaki">,
+): boolean {
+  return item.known_liminwall ?? item.known_kurogaki ?? false;
 }
 
 export interface InvestigationAgentDecision {

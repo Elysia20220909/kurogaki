@@ -225,21 +225,56 @@ func TestDefensiveCaseRegisteredVerificationWindowsAcrossFindings(t *testing.T) 
 	}
 }
 
+func rewriteLegacyKurogakiKeys(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, val := range x {
+			switch k {
+			case "known_liminwall_count":
+				out["known_kurogaki_count"] = 3
+			case "known_liminwall":
+				if _, isBool := val.(bool); isBool {
+					out["known_kurogaki"] = true
+				} else {
+					out["known_kurogaki"] = 3
+				}
+			default:
+				out[k] = rewriteLegacyKurogakiKeys(val)
+			}
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = rewriteLegacyKurogakiKeys(item)
+		}
+		return out
+	default:
+		return v
+	}
+}
+
 func TestDefensiveCaseLegacyKurogakiPayloadCompat(t *testing.T) {
 	d := defensiveDB(t)
 	c := saveDefensiveCaseForTest(t, d)
 
-	var raw string
-	if err := d.QueryRow(`SELECT payload::text FROM defensive_cases WHERE id=$1`, c.ID).Scan(&raw); err != nil {
+	var raw []byte
+	if err := d.QueryRow(`SELECT payload FROM defensive_cases WHERE id=$1`, c.ID).Scan(&raw); err != nil {
 		t.Fatal(err)
 	}
-	legacy := strings.ReplaceAll(raw, `"known_liminwall_count":0`, `"known_kurogaki_count":3`)
-	legacy = strings.ReplaceAll(legacy, `"known_liminwall":0`, `"known_kurogaki":3`)
-	legacy = strings.ReplaceAll(legacy, `"known_liminwall":false`, `"known_kurogaki":true`)
-	if strings.Contains(legacy, `"known_liminwall`) {
-		t.Fatalf("test fixture still contains new key: %s", legacy)
+	var doc any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := d.Exec(`UPDATE defensive_cases SET payload=$1::jsonb WHERE id=$2`, legacy, c.ID); err != nil {
+	legacyBytes, err := json.Marshal(rewriteLegacyKurogakiKeys(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(legacyBytes), `"known_liminwall`) {
+		t.Fatalf("test fixture still contains new key: %s", legacyBytes)
+	}
+	if _, err := d.Exec(`UPDATE defensive_cases SET payload=$1::jsonb WHERE id=$2`, legacyBytes, c.ID); err != nil {
 		t.Fatal(err)
 	}
 
