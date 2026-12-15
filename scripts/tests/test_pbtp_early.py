@@ -106,7 +106,7 @@ class TestPBTP65DevAutosetupProperties(unittest.TestCase):
                     "PGBIN": str(bindir),
                     "PGPORT": pgport,
                     "HTTP_ADDR": f"127.0.0.1:{http_port}",
-                    "KUROGAKI_ADMIN_PASSWORD": pw,
+                    "LIMINWALL_ADMIN_PASSWORD": pw,
                 }
 
                 # Execute a random sequence of 2..4 runs, randomly interrupting init/postgres mid-way.
@@ -151,7 +151,7 @@ class TestPBTP65DevAutosetupProperties(unittest.TestCase):
                             setup.pg = fake_pg
                             setup.sql = Mock(side_effect=[
                                 f"{setup.pgdata}\t{setup.state / 'pg_hba.conf'}\t127.0.0.1",
-                                "0", "", "", "", "kurogaki",
+                                "0", "", "", "", "liminwall",
                             ])
                             with patch.object(m, "port_available"):
                                 setup.postgres()
@@ -204,7 +204,7 @@ class TestPBTP65DevAutosetupProperties(unittest.TestCase):
                 length = rng.randint(0, 7)
                 pool = rng.choice(pools)
                 pw = "".join(rng.choice(pool) for _ in range(length))
-                with patch.dict(os.environ, {"KUROGAKI_ADMIN_PASSWORD": pw}, clear=True):
+                with patch.dict(os.environ, {"LIMINWALL_ADMIN_PASSWORD": pw}, clear=True):
                     setup = m.Setup(repo)
                     setup.state.mkdir(parents=True, exist_ok=True)
                     setup.state.chmod(0o700)
@@ -238,7 +238,7 @@ class TestPBTP65DevAutosetupProperties(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# PR #72 (4b0258a): install.sh / update.sh KUROGAKI_IMAGE gate & workflow pinning
+# PR #72 (4b0258a): install.sh / update.sh LIMINWALL_IMAGE gate & workflow pinning
 # ---------------------------------------------------------------------------
 class TestPBTP72InstallUpdateAndWorkflowPinning(unittest.TestCase):
     def _run_script_docker_path(self, script_name: str, env_image: str | None, dotenv_body: str | None):
@@ -276,7 +276,7 @@ class TestPBTP72InstallUpdateAndWorkflowPinning(unittest.TestCase):
                 "LC_ALL": "C",
             }
             if env_image is not None:
-                env["KUROGAKI_IMAGE"] = env_image
+                env["LIMINWALL_IMAGE"] = env_image
 
             # Menu choice 1 = Docker mode; for update.sh sync_repo is skipped because no .git exists.
             stdin_data = "1\n\n\n"
@@ -292,8 +292,8 @@ class TestPBTP72InstallUpdateAndWorkflowPinning(unittest.TestCase):
             calls = calls_file.read_text(encoding="utf-8").splitlines() if calls_file.exists() else []
             return proc.returncode, proc.stdout + proc.stderr, calls
 
-    def test_pbtp72_empty_or_unset_kurogaki_image_never_calls_docker_pull(self):
-        """With KUROGAKI_IMAGE unset/empty (in env and .env), neither install.sh nor update.sh may call docker compose pull."""
+    def test_pbtp72_empty_or_unset_liminwall_image_never_calls_docker_pull(self):
+        """With LIMINWALL_IMAGE unset/empty (in env and .env), neither install.sh nor update.sh may call docker compose pull."""
         rng = random.Random(72001)
         alpha = "abcdefghijklmnopqrstuvwxyz0123456789"
 
@@ -302,9 +302,9 @@ class TestPBTP72InstallUpdateAndWorkflowPinning(unittest.TestCase):
             pw = "".join(rng.choice(alpha) for _ in range(16))
             extra_lines = [f"POSTGRES_PASSWORD={pw}"]
             if rng.random() < 0.5:
-                extra_lines.append("# KUROGAKI_IMAGE=ghcr.io/elysia20220909/kurogaki:latest")
+                extra_lines.append("# LIMINWALL_IMAGE=ghcr.io/elysia20220909/liminwall:latest")
             if rng.random() < 0.5:
-                extra_lines.append("KUROGAKI_IMAGE=")
+                extra_lines.append("LIMINWALL_IMAGE=")
             if rng.random() < 0.5:
                 extra_lines.append(f"OTHER_VAR_{trial}={rng.randint(1, 999)}")
             rng.shuffle(extra_lines)
@@ -314,22 +314,22 @@ class TestPBTP72InstallUpdateAndWorkflowPinning(unittest.TestCase):
             rc, out, calls = self._run_script_docker_path(script_name, env_image, dotenv)
             pulled = any("pull" in c.split() for c in calls)
             self.assertNotEqual(rc, 0, f"{script_name} trial {trial}: expected nonzero exit, got 0\n{out}")
-            self.assertFalse(pulled, f"{script_name} trial {trial}: docker pull called without KUROGAKI_IMAGE: {calls}\n{out}")
+            self.assertFalse(pulled, f"{script_name} trial {trial}: docker pull called without LIMINWALL_IMAGE: {calls}\n{out}")
 
     @unittest.skip(
-        "counterexample: install.sh:34 and update.sh:74 only check `[ -z \"${KUROGAKI_IMAGE:-}\" ] && ! grep -qs '^KUROGAKI_IMAGE=.' .env` "
-        "and do NOT validate `@sha256:[0-9a-f]{64}`; setting KUROGAKI_IMAGE=ghcr.io/elysia20220909/kurogaki:latest still invokes `docker compose pull`"
+        "counterexample: install.sh:34 and update.sh:74 only check `[ -z \"${LIMINWALL_IMAGE:-}\" ] && ! grep -qs '^LIMINWALL_IMAGE=.' .env` "
+        "and do NOT validate `@sha256:[0-9a-f]{64}`; setting LIMINWALL_IMAGE=ghcr.io/elysia20220909/liminwall:latest still invokes `docker compose pull`"
     )
-    def test_pbtp72_unpinned_nonempty_kurogaki_image_counterexample(self):
+    def test_pbtp72_unpinned_nonempty_liminwall_image_counterexample(self):
         for script_name in ("install.sh", "update.sh"):
             rc, out, calls = self._run_script_docker_path(
                 script_name,
-                "ghcr.io/elysia20220909/kurogaki:latest",
+                "ghcr.io/elysia20220909/liminwall:latest",
                 "POSTGRES_PASSWORD=testpass\n",
             )
             pulled = any("pull" in c.split() for c in calls)
-            self.assertFalse(pulled, f"{script_name} pulled unpinned KUROGAKI_IMAGE: {calls}\n{out}")
-            self.assertNotEqual(rc, 0, f"{script_name} should refuse unpinned KUROGAKI_IMAGE")
+            self.assertFalse(pulled, f"{script_name} pulled unpinned LIMINWALL_IMAGE: {calls}\n{out}")
+            self.assertNotEqual(rc, 0, f"{script_name} should refuse unpinned LIMINWALL_IMAGE")
 
     def test_pbtp72_all_workflow_uses_pinned_to_40_hex_sha(self):
         """Every external `uses:` across all .github/workflows/*.yml must be pinned to a 40-char lowercase hex commit SHA."""

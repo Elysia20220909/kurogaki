@@ -7,8 +7,8 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // notification_channels.config at rest (RFC 0006). The whole config is sealed, not

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/llmrec"
+	"github.com/Elysia20220909/liminwall/internal/ai/llmrec"
 )
 
 // The transport is the only layer that still sees the wire bodies: norma builds

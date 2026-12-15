@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
-	"github.com/Elysia20220909/kurogaki/internal/security/pqarchive"
+	"github.com/Elysia20220909/liminwall/internal/containment/ice"
+	"github.com/Elysia20220909/liminwall/internal/security/pqarchive"
 )
 
 func newICEEvidenceTestServer(t *testing.T) (*Server, http.Handler, string) {
@@ -42,7 +42,7 @@ func newICEEvidenceTestServer(t *testing.T) (*Server, http.Handler, string) {
 func TestICEEvidencePreservationPlaintextAndPQ(t *testing.T) {
 	s, handler, keyDir := newICEEvidenceTestServer(t)
 
-	// 1. Plaintext preservation when KUROGAKI_ARCHIVE_PQ_PUBKEY is unset.
+	// 1. Plaintext preservation when LIMINWALL_ARCHIVE_PQ_PUBKEY is unset.
 	t.Setenv(archivePQPubKeyVar, "")
 	rec, err := s.preserveICEEvidence(ice.LevelBlack, "BLACK_ICE", "task", "77", "forbidden command")
 	if err != nil {

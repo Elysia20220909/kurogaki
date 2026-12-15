@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/security/selfupdate"
+	"github.com/Elysia20220909/liminwall/internal/security/selfupdate"
 )
 
 // releaseCache 是保护 GitHub 配额的那一层：未认证的 API 只有 60 次/小时/IP，
@@ -140,7 +140,7 @@ func TestUpdateCheckSeparatesNoReleaseFromNetwork(t *testing.T) {
 	if body["repo"] != selfupdate.Repo {
 		t.Fatalf("repo = %v, want %s", body["repo"], selfupdate.Repo)
 	}
-	if body["repo"] != "Elysia20220909/kurogaki" {
+	if body["repo"] != "Elysia20220909/liminwall" {
 		t.Fatalf("repo = %v", body["repo"])
 	}
 	if body["error_kind"] != selfupdate.KindNoRelease {

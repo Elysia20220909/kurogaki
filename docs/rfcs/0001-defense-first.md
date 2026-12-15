@@ -7,13 +7,13 @@
 
 ## 概要
 
-AegisLoop は、Kurogaki の脆弱性診断（攻撃）を土台に、インシデント調査（防御）と検知ルールの改善評価（Closed-loop）を加えたプロジェクトです。現在の画面と文書は攻撃を入口にしていますが、このプロジェクトの価値は防御の側にあります。
+AegisLoop は、Liminwall の脆弱性診断（攻撃）を土台に、インシデント調査（防御）と検知ルールの改善評価（Closed-loop）を加えたプロジェクトです。現在の画面と文書は攻撃を入口にしていますが、このプロジェクトの価値は防御の側にあります。
 
 この RFC は、**防御を主役に据え直す**ための方針と段階を定めます。書き直しはせず、既存の機能をそのまま残したまま、導線・文書・品質の保証を組み直します。
 
 ## 動機
 
-- **入口が攻撃になっている。** サイドバーは Overview → Offensive → Defensive → Closed-loop の順で、サイドバー上部の説明も「Kurogaki ベースの攻撃・防御プラットフォーム」です。防御を目的に使う人が、最初に攻撃の画面を通ることになります。
+- **入口が攻撃になっている。** サイドバーは Overview → Offensive → Defensive → Closed-loop の順で、サイドバー上部の説明も「Liminwall ベースの攻撃・防御プラットフォーム」です。防御を目的に使う人が、最初に攻撃の画面を通ることになります。
 - **防御の中核に品質の保証がない。** `detections/` には Sigma・Suricata のルールと 8 つの再現テスト（`detections/tests/run-all.sh`）がありますが、それを動かす `.github/workflows/detections.yml` と `.pre-commit-config.yaml` がこのフォークにはありません。検知ルールが壊れても、どこでも検出されません。
 - **文書が実態と食い違っている。** `CONTRIBUTING.md` と `MAINTAINING.md` は、存在しない CI（`go-db` ジョブ、`web.yml`、`docs` ワークフローなど）を前提にしています。
 
@@ -50,7 +50,7 @@ AegisLoop は、Kurogaki の脆弱性診断（攻撃）を土台に、インシ�
 | 変更点 | 現在 | 変更後 |
 |---|---|---|
 | サイドバーの順序 | Overview → Offensive → Defensive → Closed-loop | Overview → Defensive → Closed-loop → 攻撃シミュレーション（現 Offensive） |
-| サイドバー上部の説明 | Kurogaki ベースの攻撃・防御プラットフォーム | 防御を中心にした表現 |
+| サイドバー上部の説明 | Liminwall ベースの攻撃・防御プラットフォーム | 防御を中心にした表現 |
 | Overview の並び | 攻撃 → 防御 → Closed-loop の順のカード | 防御 → Closed-loop → 攻撃シミュレーションの順。最近の調査案件を上に置く |
 | 攻撃の呼び方 | Offensive | 「防御を検証するための攻撃シミュレーション」と分かる表示名 |
 

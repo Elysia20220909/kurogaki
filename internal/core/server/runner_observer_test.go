@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/containment"
-	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/containment/containment"
+	"github.com/Elysia20220909/liminwall/internal/containment/ice"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
 )
 
 func TestRunnerObserverFeedsDeduplicatedEventsInto5bContainment(t *testing.T) {

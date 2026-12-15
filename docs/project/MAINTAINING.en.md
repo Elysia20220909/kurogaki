@@ -10,7 +10,7 @@ This document therefore focuses solely on **how that policy is actually enforced
 
 The core goal of the localization can be summed up in one sentence: **preserve the original's
 judgment performance exactly, while making Japanese the default for user-facing output**. The Korean
-catalog was removed; `KUROGAKI_LOCALE=ko` and `NEXT_PUBLIC_LOCALE=ko` fall back to Japanese. That
+catalog was removed; `LIMINWALL_LOCALE=ko` and `NEXT_PUBLIC_LOCALE=ko` fall back to Japanese. That
 boundary is easy to blur every time upstream updates, so the procedures and checks below prevent
 translation drift.
 
@@ -18,7 +18,7 @@ translation drift.
 
 ## 1. The localization structure at a glance
 
-This repository is the independent **Kurogaki** project, evolved from `Autumn-27/artex` (no longer publicly accessible on GitHub as of 2026-12) and `jiwoochris/artex-ko`. Because Kurogaki begins from a clean initial commit, upstream `main`'s historical commits are not contained in this repository's Git history. The notes below define the boundary between preserved internal reasoning prompts and localized user-facing text, along with reference diffing practices.
+This repository is the independent **Liminwall** project, evolved from `Autumn-27/artex` (no longer publicly accessible on GitHub as of 2026-12) and `jiwoochris/artex-ko`. Because Liminwall begins from a clean initial commit, upstream `main`'s historical commits are not contained in this repository's Git history. The notes below define the boundary between preserved internal reasoning prompts and localized user-facing text, along with reference diffing practices.
 
 The deliverables fall into three groups.
 
@@ -121,8 +121,8 @@ The classification criteria are as follows.
 - If **upstream indicators pinned by the detection rules** changed (the prober User-Agent in
   `enrich/enrich.go`, the self-update User-Agent in `selfupdate/`, the audit marker in
   `guard/guard.go`, the destructive-command deny list in `db/db.go`, the default listen and
-  recording-proxy ports in `cmd/kurogaki/main.go`) → bring the Sigma/Suricata rules and the ATT&CK layer
-  in `detections/`, as well as the values in `detections/indicators/kurogaki_indicators.csv`, in line
+  recording-proxy ports in `cmd/liminwall/main.go`) → bring the Sigma/Suricata rules and the ATT&CK layer
+  in `detections/`, as well as the values in `detections/indicators/liminwall_indicators.csv`, in line
   with the new values. These indicators are not translation targets but the **basis of detection**,
   so when upstream changes a value, the rules silently go stale. The indicator-match test in 5.4
   catches that mismatch automatically.
@@ -199,7 +199,7 @@ the last classification criterion of 4.2. This test also runs automatically in t
 the rule tree or the upstream source files above, catching re-sync drift at the merge gate.
 
 If you add a new indicator and in doing so **pin a new upstream source file** (as when adding the port
-indicator from `cmd/kurogaki/main.go`, for example), you must also add that file to the `push` and
+indicator from `cmd/liminwall/main.go`, for example), you must also add that file to the `push` and
 `pull_request` `paths` filters of the workflow above. If you miss it, a PR that changes only that
 source will not trigger the indicator test, and the drift will silently pass the merge gate. The
 indicator test checks this synchronization itself (its fifth check, "CI triggers this test when any
@@ -228,7 +228,7 @@ If you do not have Go locally, you can run the same thing under Docker.
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src \
-  -v kurogaki-gomod:/go/pkg/mod -v kurogaki-gocache:/root/.cache/go-build \
+  -v liminwall-gomod:/go/pkg/mod -v liminwall-gocache:/root/.cache/go-build \
   golang:1.26 sh -c 'pkgs=$(./scripts/ci/go-packages.sh) && go build $pkgs && go vet $pkgs && go test -count=1 $pkgs'
 ```
 
@@ -267,7 +267,7 @@ reverts.
 ### 8.1 Check the repository's CI status by specifying the repository
 
 When a local checkout tracks upstream ARTEX alongside `origin`, `git remote` has both `origin`
-(Elysia20220909/kurogaki) and `upstream` (Autumn-27/artex) registered (see section 3). In this state, if
+(Elysia20220909/liminwall) and `upstream` (Autumn-27/artex) registered (see section 3). In this state, if
 you do not specify a repository in a `gh` command, `gh` **picks the upstream repository as the
 default** and shows you run results from upstream, which does not have our workflows. You can then see
 upstream CI green and **mistakenly think our CI passed**, or judge our workflows (`ci.yml`, `ci-go.yml`,
@@ -276,11 +276,11 @@ upstream CI green and **mistakenly think our CI passed**, or judge our workflows
 So when checking CI, always name the repository explicitly.
 
 ```bash
-gh run list -R Elysia20220909/kurogaki --workflow ci.yml --limit 5
-gh run list -R Elysia20220909/kurogaki --workflow ci-go.yml --limit 5
-gh run list -R Elysia20220909/kurogaki --workflow ci-web.yml --limit 5
-gh run list -R Elysia20220909/kurogaki --workflow detections.yml --limit 5
-gh run list -R Elysia20220909/kurogaki --workflow runner-isolation.yml --limit 5
+gh run list -R Elysia20220909/liminwall --workflow ci.yml --limit 5
+gh run list -R Elysia20220909/liminwall --workflow ci-go.yml --limit 5
+gh run list -R Elysia20220909/liminwall --workflow ci-web.yml --limit 5
+gh run list -R Elysia20220909/liminwall --workflow detections.yml --limit 5
+gh run list -R Elysia20220909/liminwall --workflow runner-isolation.yml --limit 5
 ```
 
 `ci.yml` runs on every pull request and every push to `main`, with one job, `docs-and-scripts`: the documentation link check and
@@ -297,8 +297,8 @@ this setting is a **local gh setting** and is not committed to the repository, s
 again on a new machine or a new checkout.
 
 ```bash
-gh repo set-default Elysia20220909/kurogaki
-gh repo set-default --view   # check that Elysia20220909/kurogaki shows up
+gh repo set-default Elysia20220909/liminwall
+gh repo set-default --view   # check that Elysia20220909/liminwall shows up
 ```
 
 ### 8.2 Check external links in documents with GET, like a browser
@@ -348,10 +348,10 @@ External-link liveness is flaky, so it is **not a merge gate**. Run `--strict` m
 
 Pushing a signed version tag (`v*`) makes [`.github/workflows/release.yml`](../../.github/workflows/release.yml)
 create a **draft** GitHub Release on
-[Elysia20220909/kurogaki](https://github.com/Elysia20220909/kurogaki) containing the zips,
+[Elysia20220909/liminwall](https://github.com/Elysia20220909/liminwall) containing the zips,
 SBOMs (`sbom-go.json`, `sbom-web.cdx.json`), `SHA256SUMS`, and build provenance attestations
 ([RFC 0010](../rfcs/0010-supply-chain.md)).
-Self-update (`selfupdate.Repo`) reads only this repository (`Elysia20220909/kurogaki`), and only publishes
+Self-update (`selfupdate.Repo`) reads only this repository (`Elysia20220909/liminwall`), and only publishes
 after a maintainer attaches offline Ed25519 + ML-DSA-87 signatures via `scripts/release/sign-release.sh`.
 
 ### 9.1 How to cut a release
@@ -374,13 +374,13 @@ embeds the frontend, then cross-compiles these targets into zips:
 - darwin/arm64
 - windows/amd64
 
-Archive names are `kurogaki-<version>-<os>-<arch>.zip`, with the leading `v` removed from the version
-(tag `v1.2.3` produces `kurogaki-1.2.3-linux-amd64.zip`). `selfupdate.AssetName` looks up that same name.
+Archive names are `liminwall-<version>-<os>-<arch>.zip`, with the leading `v` removed from the version
+(tag `v1.2.3` produces `liminwall-1.2.3-linux-amd64.zip`). `selfupdate.AssetName` looks up that same name.
 It then writes `dist/SHA256SUMS` in `sha256sum` form (64 hex digits, whitespace, filename) covering
-every zip. The linux/amd64 binary gets an `kurogaki -h` smoke test.
+every zip. The linux/amd64 binary gets an `liminwall -h` smoke test.
 
 Finally it creates a **draft** GitHub Release on this repository and attaches every zip, `sbom-go.json`, `sbom-web.cdx.json`, and `SHA256SUMS`. The in-app updater calls
-`GET /repos/Elysia20220909/kurogaki/releases/latest`, so a prerelease or draft alone is reported
+`GET /repos/Elysia20220909/liminwall/releases/latest`, so a prerelease or draft alone is reported
 as "no official release yet". A zip missing from the checksum file is refused.
 
 This workflow does not publish a Docker image. Self-update uses the Release assets above.
@@ -391,16 +391,16 @@ The pipeline runs on the following assumptions in [`scripts/release/build.sh`](.
 
 - **Frontend embed.** `scripts/release/build.sh --release` statically exports the frontend and syncs it to
   `internal/core/server/webui/dist`. `//go:embed all:webui/dist` in `internal/core/server/webui_embed.go` embeds that location.
-  To reuse an export that already exists, call the same script with `KUROGAKI_SKIP_FRONTEND=1`.
-- **Binary and package paths.** `scripts/release/build.sh --target <os>/<arch>` produces the `dist/kurogaki-<os>-<arch>/kurogaki`
+  To reuse an export that already exists, call the same script with `LIMINWALL_SKIP_FRONTEND=1`.
+- **Binary and package paths.** `scripts/release/build.sh --target <os>/<arch>` produces the `dist/liminwall-<os>-<arch>/liminwall`
   binary and a zip package under `dist/`. The zip contains the binary together with a start script
   (`start.sh` on Linux/macOS, `start.bat` on Windows), `skills/`, `config.example.json`, and
-  `README.md`. The zip name is `kurogaki-<version>-<os>-<arch>.zip`, and that filename is the key in
+  `README.md`. The zip name is `liminwall-<version>-<os>-<arch>.zip`, and that filename is the key in
   `SHA256SUMS`.
 
 ### 9.4 Docker images are outside self-update
 
-`docker-compose.yml` no longer names an image by default; it pulls only what `KUROGAKI_IMAGE` names (pinned by
+`docker-compose.yml` no longer names an image by default; it pulls only what `LIMINWALL_IMAGE` names (pinned by
 digest). Upstream's `autumn27/artex` is published by a third party and is not pulled by default. Which namespace this fork
 should publish images under is undecided, and the release workflow does not push an image. The in-app
 updater does not use Docker Hub; it uses the GitHub Release assets above.
@@ -417,14 +417,14 @@ cd web && npm ci && npm run build:static && cd ..
 rm -rf internal/core/server/webui/dist && mkdir -p internal/core/server/webui/dist && cp -a web/out/. internal/core/server/webui/dist/
 # 3) Package one target the same way the release does
 docker run --rm -v "$PWD":/app -w /app \
-  -e KUROGAKI_SKIP_FRONTEND=1 -e KUROGAKI_SKIP_NPM_CI=1 \
-  -e KUROGAKI_COMPRESS=0 -e KUROGAKI_PACKAGE=1 -e KUROGAKI_PACKAGE_DIR=dist \
-  -e KUROGAKI_BUILD_VERSION=v0.0.0-local \
+  -e LIMINWALL_SKIP_FRONTEND=1 -e LIMINWALL_SKIP_NPM_CI=1 \
+  -e LIMINWALL_COMPRESS=0 -e LIMINWALL_PACKAGE=1 -e LIMINWALL_PACKAGE_DIR=dist \
+  -e LIMINWALL_BUILD_VERSION=v0.0.0-local \
   golang:1.26 bash -c 'apt-get update && apt-get install -y zip && ./scripts/release/build.sh --target linux/amd64'
-# 4) Confirm the outputs: dist/kurogaki-linux-amd64/kurogaki · dist/*.zip · dist/SHA256SUMS
+# 4) Confirm the outputs: dist/liminwall-linux-amd64/liminwall · dist/*.zip · dist/SHA256SUMS
 ```
 
-`dist/kurogaki-linux-amd64/kurogaki` is a statically linked ELF, and given `-h` it prints usage and exits
+`dist/liminwall-linux-amd64/liminwall` is a statically linked ELF, and given `-h` it prints usage and exits
 with code 0. This is the behavior the release workflow's smoke test confirms. Build outputs
 (`dist/`, `internal/core/server/webui/dist/`) are not committed to the repository (they are excluded by
 `.gitignore`).

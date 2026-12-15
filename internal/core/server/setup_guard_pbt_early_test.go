@@ -12,8 +12,8 @@ import (
 
 // PR #64 (1642a6b):
 // 1. setupTokenMatches(want, got) is true iff want != "" && want == got;
-//    newSetupToken rejects trimmed KUROGAKI_SETUP_TOKEN < 16 chars and generates unique tokens when empty.
-// 2. HostGuard allows /api/* iff normalized Host is IP, localhost, *.localhost, or in KUROGAKI_ALLOWED_HOSTS;
+//    newSetupToken rejects trimmed LIMINWALL_SETUP_TOKEN < 16 chars and generates unique tokens when empty.
+// 2. HostGuard allows /api/* iff normalized Host is IP, localhost, *.localhost, or in LIMINWALL_ALLOWED_HOSTS;
 //    normalization is invariant to case, port, IPv6 brackets, and trailing dot;
 //    non-/api/* paths are unaffected; X-Forwarded-Host never changes the decision.
 
@@ -57,7 +57,7 @@ func TestSetupTokenMatchesAndNewSetupTokenProperty(t *testing.T) {
 		envVal := pad + trimmed + pad
 
 		tok, fromEnv, err := newSetupToken(func(k string) string {
-			if k == "KUROGAKI_SETUP_TOKEN" {
+			if k == "LIMINWALL_SETUP_TOKEN" {
 				return envVal
 			}
 			return ""
@@ -87,7 +87,7 @@ func TestSetupTokenMatchesAndNewSetupTokenProperty(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Part 3: Unset KUROGAKI_SETUP_TOKEN yields distinct random tokens every time.
+	// Part 3: Unset LIMINWALL_SETUP_TOKEN yields distinct random tokens every time.
 	seen := make(map[string]struct{}, 200)
 	for range 200 {
 		tok, fromEnv, err := newSetupToken(func(string) string { return "" })
@@ -134,7 +134,7 @@ func TestHostGuardAndNormalizationProperty(t *testing.T) {
 		case 3: // *.localhost
 			baseHost = fmt.Sprintf("sub%d.app%d.localhost", rng.Intn(100), rng.Intn(100))
 			wantAllowed = true
-		case 4: // Configured in KUROGAKI_ALLOWED_HOSTS
+		case 4: // Configured in LIMINWALL_ALLOWED_HOSTS
 			if rng.Intn(2) == 0 {
 				baseHost = "panel.example.com"
 			} else {

@@ -224,7 +224,7 @@ export default function ICEConsolePage() {
                 variant="outline"
                 className="shrink-0 font-mono text-xs"
                 onClick={() =>
-                  void handleCopy(`KUROGAKI_TRUSTED_PROXIES=${status.untrusted_proxy_peer}`, t("copiedProxyEnv"))
+                  void handleCopy(`LIMINWALL_TRUSTED_PROXIES=${status.untrusted_proxy_peer}`, t("copiedProxyEnv"))
                 }
               >
                 <Copy className="mr-1.5 size-3.5" />
@@ -264,7 +264,7 @@ export default function ICEConsolePage() {
           <CardContent className="text-muted-foreground text-xs">
             {status?.trusted_proxies_configured
               ? t("proxyConfigured", { count: status.trusted_proxy_count })
-              : "KUROGAKI_TRUSTED_PROXIES: —"}
+              : "LIMINWALL_TRUSTED_PROXIES: —"}
           </CardContent>
         </Card>
 
@@ -296,7 +296,7 @@ export default function ICEConsolePage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="text-muted-foreground text-xs">
-            {status?.runner_resync_active ? t("runnerResyncOn") : "KUROGAKI_RUNNER_ADDR"}
+            {status?.runner_resync_active ? t("runnerResyncOn") : "LIMINWALL_RUNNER_ADDR"}
           </CardContent>
         </Card>
 

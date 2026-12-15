@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 func TestInvestigatorInventoryUsesActualKindsAndRareVerificationSamples(t *testing.T) {
@@ -21,8 +21,8 @@ func TestInvestigatorInventoryUsesActualKindsAndRareVerificationSamples(t *testi
 		e.Ref, e.ID = fmt.Sprintf("ref-%d", i), fmt.Sprintf("id-%d", i)
 		e.Raw = "private-full-log-" + strings.Repeat("x", 5000)
 		e.EventKind, e.Action = "audit", "allowed"
-		e.KnownKurogaki = i >= 887
-		if i%2 == 1 && e.KnownKurogaki {
+		e.KnownLiminwall = i >= 887
+		if i%2 == 1 && e.KnownLiminwall {
 			e.EventKind = "alert"
 		}
 		if i >= 889 {
@@ -35,7 +35,7 @@ func TestInvestigatorInventoryUsesActualKindsAndRareVerificationSamples(t *testi
 		Title     string `json:"case_title"`
 		Inventory struct {
 			Total   int                   `json:"total_events"`
-			Known   int                   `json:"known_kurogaki_events"`
+			Known   int                   `json:"known_liminwall_events"`
 			Other   int                   `json:"other_events"`
 			Mapping investigation.Mapping `json:"source_field_mapping"`
 			Samples []investigation.Event `json:"samples"`
@@ -53,8 +53,8 @@ func TestInvestigatorInventoryUsesActualKindsAndRareVerificationSamples(t *testi
 	}
 	knownBlocked, knownAllowed, alert := false, false, false
 	for _, e := range payload.Inventory.Samples {
-		knownBlocked = knownBlocked || e.KnownKurogaki && e.Action == "blocked"
-		knownAllowed = knownAllowed || e.KnownKurogaki && e.Action == "allowed"
+		knownBlocked = knownBlocked || e.KnownLiminwall && e.Action == "blocked"
+		knownAllowed = knownAllowed || e.KnownLiminwall && e.Action == "allowed"
 		alert = alert || e.EventKind == "alert"
 		if !r.seen[e.Ref] || r.rawSeen[e.Ref] {
 			t.Fatal("normalized samples confused with raw reads")

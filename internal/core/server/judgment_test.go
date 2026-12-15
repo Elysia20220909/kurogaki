@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/judgment"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/ai/judgment"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 	"github.com/google/uuid"
 )
 

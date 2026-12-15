@@ -35,7 +35,7 @@ func FuzzForwardEnvNeverSendsForeignProxy(f *testing.F) {
 	f.Add("SECRET", "x")
 	f.Fuzz(func(t *testing.T, k, v string) {
 		kv := k + "=" + v
-		out := forwardEnv([]string{kv, "PATH=/bin", "KUROGAKI_SECRET=s"})
+		out := forwardEnv([]string{kv, "PATH=/bin", "LIMINWALL_SECRET=s"})
 		for _, o := range out {
 			if o != kv {
 				t.Fatalf("forwarded something not given or not allowed: %q", o)
@@ -83,7 +83,7 @@ func FuzzInSandboxFailsClosed(f *testing.F) {
 
 // Invariant: commandEnv with a run home emits exactly one HOME and TMPDIR and strips homeRedirects.
 func FuzzCommandEnvOneHome(f *testing.F) {
-	f.Add("HOME=/root", "XDG_CONFIG_HOME=/x", "/data/tasks/1/.kurogaki-home")
+	f.Add("HOME=/root", "XDG_CONFIG_HOME=/x", "/data/tasks/1/.liminwall-home")
 	f.Fuzz(func(t *testing.T, a, b, home string) {
 		if home == "" {
 			return

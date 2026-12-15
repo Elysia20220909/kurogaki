@@ -2,19 +2,19 @@
 const fs = require('node:fs');
 const { chromium } = require('playwright');
 
-const pageURL = 'http://kurogaki-local-page.invalid:18080/index.html';
+const pageURL = 'http://liminwall-local-page.invalid:18080/index.html';
 
 async function verify() {
   const { username, password, marker } = JSON.parse(fs.readFileSync(0, 'utf8'));
   // Background requests use a closed loopback port. Only the fixed page gets the real proxy.
   const pac = `function FindProxyForURL(url, host) {
-    return host === "kurogaki-local-page.invalid" ? "PROXY ${process.argv[1]}:18788" : "PROXY 127.0.0.1:1";
+    return host === "liminwall-local-page.invalid" ? "PROXY ${process.argv[1]}:18788" : "PROXY 127.0.0.1:1";
   }`;
   const browser = await chromium.launch({
     executablePath: chromium.executablePath(),
     args: [
       '--proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64,' + Buffer.from(pac).toString('base64'),
-      '--host-resolver-rules=MAP kurogaki-local-page.invalid ~NOTFOUND',
+      '--host-resolver-rules=MAP liminwall-local-page.invalid ~NOTFOUND',
     ],
   });
   try {
@@ -31,11 +31,11 @@ async function verify() {
     const response = await page.goto(pageURL, { waitUntil: 'load', timeout: 15000 });
     const h1 = page.locator('h1');
     if (!response || response.status() !== 200 || page.url() !== pageURL ||
-        response.request().redirectedFrom() || await h1.textContent() !== 'kurogaki-check-target-ok' ||
+        response.request().redirectedFrom() || await h1.textContent() !== 'liminwall-check-target-ok' ||
         await h1.getAttribute('data-run') !== marker) {
       throw new Error('unexpected page response');
     }
-    console.log('browser=Chromium navigations=1 status=200 h1=kurogaki-check-target-ok run_marker=matched');
+    console.log('browser=Chromium navigations=1 status=200 h1=liminwall-check-target-ok run_marker=matched');
   } finally {
     await browser.close();
   }

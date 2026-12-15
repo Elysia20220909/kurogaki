@@ -133,7 +133,7 @@ const allItems: NavGroup[] = [
       { id: "asset-intercept", title: "Asset interception", url: "/system/intercept/assets", icon: Ban },
       { id: "target-ownership", title: "Target ownership", url: "/system/intercept/ownership", icon: BadgeCheck },
       { id: "approvals", title: "Approvals", url: "/system/intercept/approvals", icon: ClipboardList },
-      { id: "ice", title: "Kurogaki ICE", url: "/system/ice", icon: Shield },
+      { id: "ice", title: "Liminwall ICE", url: "/system/ice", icon: Shield },
       { id: "logs", title: "Logs", url: "/system/logs", icon: ScrollText },
       { id: "settings", title: "Settings", url: "/system/settings", icon: Settings2 },
     ],

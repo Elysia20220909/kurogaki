@@ -5,7 +5,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // webuiHandler is the no-embed stub (default build). The frontend is NOT bundled
@@ -14,7 +14,7 @@ import (
 //
 //	cd web && npm run build:static     # produces web/out
 //	cp -r web/out server/webui/dist    # (or use the build script)
-//	go build -tags embedui ./cmd/kurogaki
+//	go build -tags embedui ./cmd/liminwall
 func (s *Server) webuiHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, locale.T("このバイナリにはフロントエンドが組み込まれていません(開発時は next dev で実行し、配布用は -tags embedui でビルドしてください)。"), http.StatusNotFound)

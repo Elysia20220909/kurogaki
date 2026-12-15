@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/closedloop"
+	"github.com/Elysia20220909/liminwall/internal/defense/closedloop"
 )
 
 func closedLoopFixture() closedloop.Input {

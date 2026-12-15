@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // llm_profiles.api_key at rest (RFC 0006). The column holds either a sealed value

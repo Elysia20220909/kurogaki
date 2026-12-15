@@ -32,7 +32,7 @@ func TestFetchSumsRejectsUnsignedOrUntrustedProperty(t *testing.T) {
 		r := rand.New(rand.NewSource(seed))
 		sum := sha256.Sum256(payload)
 		ver := fmt.Sprintf("%d.%d.%d", r.Intn(20), r.Intn(20), r.Intn(20))
-		sums := fmt.Sprintf("%s  kurogaki-%s-linux-amd64.zip\n", hex.EncodeToString(sum[:]), ver)
+		sums := fmt.Sprintf("%s  liminwall-%s-linux-amd64.zip\n", hex.EncodeToString(sum[:]), ver)
 
 		base := "https://github.com/" + Repo + "/releases/download/v" + ver + "/"
 		files := map[string]string{base + sumsAsset: sums}

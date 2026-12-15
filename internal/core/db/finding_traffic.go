@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
 )
 
 // 下の三つの値と NormalizeTrafficRefs のエラーは、画面（server の evidenceError・investigationError）と

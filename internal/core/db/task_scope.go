@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/torpolicy"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/containment/torpolicy"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // TaskScope is one row of a task's test scope — the coverage denominator and the

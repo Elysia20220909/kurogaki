@@ -52,7 +52,7 @@ jobs:
               --pattern "internal/containment/ice/**" \
               --pattern "internal/containment/runner/**" \
               --pattern "internal/core/server/ice*.go" \
-              --pattern "cmd/kurogaki/**" \
+              --pattern "cmd/liminwall/**" \
               --pattern ".github/workflows/runner-isolation.yml" \
               --pattern "scripts/ci/check-paths-changed.py"
           fi

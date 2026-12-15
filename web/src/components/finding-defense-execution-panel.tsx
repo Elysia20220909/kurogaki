@@ -37,7 +37,7 @@ const formatTime = (value: string) => new Date(value).toLocaleString();
 const DEFAULT_FILE_CONFIG: DefenseFileConfig = {
   label: "",
   timestamp_field: "timestamp",
-  correlation_field: "kurogaki_verification_id",
+  correlation_field: "liminwall_verification_id",
   action_field: "action",
   event_id_field: "id",
 };
@@ -459,7 +459,7 @@ export function FindingDefenseExecutionPanel({
     try {
       downloadSecurityJSON(
         await securityApi.exportExecution(findingId, selected.id),
-        `kurogaki-defense-execution-${findingId}-${selected.id}.json`,
+        `liminwall-defense-execution-${findingId}-${selected.id}.json`,
       );
     } catch (e) {
       setError((e as Error).message);
@@ -570,7 +570,7 @@ export function FindingDefenseExecutionPanel({
                     <p className="mt-3 text-xs text-muted-foreground">{tu("formatExampleHelp")}</p>
                     <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words rounded-md bg-background p-3 font-mono text-xs">
                       {
-                        '{"timestamp":"<ISO8601>","kurogaki_verification_id":"<execution UUID>","action":"<blocked|allowed>","id":"<event ID>"}'
+                        '{"timestamp":"<ISO8601>","liminwall_verification_id":"<execution UUID>","action":"<blocked|allowed>","id":"<event ID>"}'
                       }
                     </pre>
                   </details>

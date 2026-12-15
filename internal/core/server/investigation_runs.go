@@ -15,12 +15,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/Autumn-27/norma/transcript"
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/ai/llmrec"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/ai/llmrec"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 )
 
 func (s *Server) registerInvestigationRuns(mux *http.ServeMux) {

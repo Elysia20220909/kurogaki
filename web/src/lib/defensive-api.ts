@@ -15,7 +15,7 @@ export interface DefensiveCaseSummary {
   scope: InvestigationScope;
   summary: string;
   observed_count: number;
-  known_kurogaki_count: number;
+  known_liminwall_count: number;
   complete: boolean;
   created_at: string;
 }

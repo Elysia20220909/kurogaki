@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 )
 
 func investigationAPIInput(t *testing.T, s *Server, id int64) investigationRequest {
@@ -105,7 +105,7 @@ func TestInvestigationSplunkAPIReadOnlyPreviewAndExport(t *testing.T) {
 	}))
 	defer endpoint.Close()
 	pin := sha256.Sum256(endpoint.Certificate().Raw)
-	cfg := securitysource.Config{BaseURL: endpoint.URL, Index: "test_index", AuditSourcetype: "web", AlertSourcetype: "alerts", CorrelationField: "kurogaki_verification_id", ActionField: "action", TLSFingerprint: hex.EncodeToString(pin[:])}
+	cfg := securitysource.Config{BaseURL: endpoint.URL, Index: "test_index", AuditSourcetype: "web", AlertSourcetype: "alerts", CorrelationField: "liminwall_verification_id", ActionField: "action", TLSFingerprint: hex.EncodeToString(pin[:])}
 	encrypted, err := s.encryptSourceCredentials(securitysource.Credentials{Token: "test-only-token"})
 	if err != nil {
 		t.Fatal(err)
@@ -152,21 +152,21 @@ func TestInvestigationMarkerWindow(t *testing.T) {
 	const marker = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 	collection := investigation.Collection{
 		Events: []investigation.Event{
-			{ID: "at-start", Timestamp: start, VerificationID: strings.ToUpper(marker), KnownKurogaki: true, Raw: "source-at-start"},
-			{ID: "before", Timestamp: start.Add(-time.Nanosecond), VerificationID: marker, KnownKurogaki: true, Raw: "source-before"},
-			{ID: "at-end", Timestamp: end, VerificationID: marker, KnownKurogaki: true, Raw: "source-at-end"},
-			{ID: "after", Timestamp: end.Add(time.Hour), VerificationID: marker, KnownKurogaki: true, Raw: "source-after"},
-			{ID: "untrusted", Timestamp: start.Add(time.Second), VerificationID: marker, KnownKurogaki: false, Raw: "source-untrusted"},
+			{ID: "at-start", Timestamp: start, VerificationID: strings.ToUpper(marker), KnownLiminwall: true, Raw: "source-at-start"},
+			{ID: "before", Timestamp: start.Add(-time.Nanosecond), VerificationID: marker, KnownLiminwall: true, Raw: "source-before"},
+			{ID: "at-end", Timestamp: end, VerificationID: marker, KnownLiminwall: true, Raw: "source-at-end"},
+			{ID: "after", Timestamp: end.Add(time.Hour), VerificationID: marker, KnownLiminwall: true, Raw: "source-after"},
+			{ID: "untrusted", Timestamp: start.Add(time.Second), VerificationID: marker, KnownLiminwall: false, Raw: "source-untrusted"},
 		},
-		Stats:    investigation.Stats{KnownKurogaki: 4, UnrecognizedMarkers: 1},
+		Stats:    investigation.Stats{KnownLiminwall: 4, UnrecognizedMarkers: 1},
 		Warnings: []string{"existing source limitation"},
 	}
 	boundInvestigationMarkers(&collection, []db.InvestigationVerification{{ID: marker, Start: start, End: end}})
-	if !collection.Events[0].KnownKurogaki || collection.Stats.KnownKurogaki != 1 || collection.Stats.UnrecognizedMarkers != 4 {
+	if !collection.Events[0].KnownLiminwall || collection.Stats.KnownLiminwall != 1 || collection.Stats.UnrecognizedMarkers != 4 {
 		t.Fatalf("registered interval was not applied: %+v", collection)
 	}
 	for _, event := range collection.Events[1:] {
-		if event.KnownKurogaki {
+		if event.KnownLiminwall {
 			t.Errorf("outside or previously untrusted event was excluded: %s", event.ID)
 		}
 	}
@@ -183,9 +183,9 @@ func TestInvestigationMarkerWindow(t *testing.T) {
 	if empty.Events != nil || empty.Files != nil || empty.Warnings != nil || empty.Stats != (investigation.Stats{}) {
 		t.Fatalf("empty collection mutated: %+v", empty)
 	}
-	withoutRuns := investigation.Collection{Events: []investigation.Event{{VerificationID: marker, KnownKurogaki: true}}, Stats: investigation.Stats{KnownKurogaki: 1}}
+	withoutRuns := investigation.Collection{Events: []investigation.Event{{VerificationID: marker, KnownLiminwall: true}}, Stats: investigation.Stats{KnownLiminwall: 1}}
 	boundInvestigationMarkers(&withoutRuns, nil)
-	if withoutRuns.Events[0].KnownKurogaki || withoutRuns.Stats.KnownKurogaki != 0 || withoutRuns.Stats.UnrecognizedMarkers != 1 {
+	if withoutRuns.Events[0].KnownLiminwall || withoutRuns.Stats.KnownLiminwall != 0 || withoutRuns.Stats.UnrecognizedMarkers != 1 {
 		t.Fatal("marker remained excluded without an actual registered run window")
 	}
 }

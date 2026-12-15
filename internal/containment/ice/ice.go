@@ -1,4 +1,4 @@
-// Package ice implements Kurogaki ICE (Intrusion Countermeasures Electronics, RFC 0009):
+// Package ice implements Liminwall ICE (Intrusion Countermeasures Electronics, RFC 0009):
 // a deterministic, LLM-free active intrusion containment and ejection engine.
 //
 // Defense levels:
@@ -28,7 +28,7 @@ import (
 	"time"
 )
 
-// Level represents the 5-tier Kurogaki ICE defense posture.
+// Level represents the 5-tier Liminwall ICE defense posture.
 type Level int
 
 const (
@@ -40,7 +40,7 @@ const (
 	LevelAbsolute Level = 5
 )
 
-// String returns the canonical Kurogaki ICE level label.
+// String returns the canonical Liminwall ICE level label.
 func (l Level) String() string {
 	switch l {
 	case LevelWhite:
@@ -95,10 +95,10 @@ const (
 
 	// LockMirrorFileVar optionally points to a second lockdown marker file
 	// outside keyDir (for example, a dedicated directory mounted read-only into
-	// the runner container at /run/kurogaki-ice/ice-lockdown.json) so the runner
+	// the runner container at /run/liminwall-ice/ice-lockdown.json) so the runner
 	// enforces ABSOLUTE ICE with a zero-millisecond window across restarts
 	// without ever gaining access to keyDir or jwt.key.
-	LockMirrorFileVar = "KUROGAKI_ICE_LOCK_MIRROR"
+	LockMirrorFileVar = "LIMINWALL_ICE_LOCK_MIRROR"
 )
 
 var (
@@ -186,7 +186,7 @@ type Snapshot struct {
 	RecentEvents        []Event          `json:"recent_events"`
 }
 
-// Engine is the deterministic Kurogaki ICE state machine.
+// Engine is the deterministic Liminwall ICE state machine.
 type Engine struct {
 	mu           sync.Mutex
 	stateDir     string
@@ -597,13 +597,13 @@ func (e *Engine) persistRevocationsLocked() error {
 }
 
 // ReadLockdownFile inspects the persistent ABSOLUTE ICE lockdown file in stateDir
-// for offline CLI tools (`kurogaki ice status`).
+// for offline CLI tools (`liminwall ice status`).
 func ReadLockdownFile(stateDir string) (info LockdownInfo, exists bool, err error) {
 	return readLockdownFile(stateDir)
 }
 
 // WriteLockdownFile writes a persistent ABSOLUTE ICE lockdown marker in stateDir
-// for offline CLI tools (`kurogaki ice lockdown`).
+// for offline CLI tools (`liminwall ice lockdown`).
 func WriteLockdownFile(stateDir, reason, actor string) error {
 	if strings.TrimSpace(reason) == "" {
 		reason = "cli emergency lockdown"
@@ -620,7 +620,7 @@ func WriteLockdownFile(stateDir, reason, actor string) error {
 }
 
 // RemoveLockdownFile removes the persistent ABSOLUTE ICE lockdown marker in stateDir
-// (and any configured LockMirrorFileVar mirror) for offline CLI recovery (`kurogaki ice recover -confirm`).
+// (and any configured LockMirrorFileVar mirror) for offline CLI recovery (`liminwall ice recover -confirm`).
 func RemoveLockdownFile(stateDir string) error {
 	err := os.Remove(filepath.Join(stateDir, lockdownFilename))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -688,7 +688,7 @@ func writeFileAtomic(path string, data []byte, perm fs.FileMode) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".kurogaki-ice-*")
+	tmp, err := os.CreateTemp(dir, ".liminwall-ice-*")
 	if err != nil {
 		return err
 	}

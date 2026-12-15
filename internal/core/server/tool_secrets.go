@@ -12,11 +12,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/traffic"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/containment/traffic"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // RFC 0006 stage 3 completion:

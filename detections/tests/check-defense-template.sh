@@ -7,7 +7,7 @@
 # on splunk/eql/loki, and lucene/kusto reject it with "Backend does not support
 # correlation rules" — and that the two languages carry a byte-identical Sigma rule
 # body. The template lives as prose outside detections/sigma/ on purpose (it is a
-# generic behavioural rule, not grounded in Kurogaki source), so no suite re-ran those
+# generic behavioural rule, not grounded in Liminwall source), so no suite re-ran those
 # claims; an upstream sigma-cli or backend change could make the prose silently
 # false. This gate closes that gap.
 #
@@ -37,7 +37,7 @@ SIGMA_CLI_VERSION="${SIGMA_CLI_VERSION:-3.1.0}"
 # Install the pinned sigma-cli plus the same four backends the sigma_backends suite
 # uses (elasticsearch ships both the lucene and eql targets), then run the checker.
 docker run --rm \
-  -e KUROGAKI_DOCS_DIR=/docs \
+  -e LIMINWALL_DOCS_DIR=/docs \
   -e SIGMA_CLI_VERSION="$SIGMA_CLI_VERSION" \
   -v "$REPO/docs/security:/docs:ro" \
   -v "$HERE:/src:ro" \

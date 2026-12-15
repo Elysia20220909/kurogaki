@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 // InvestigationFilters contains literal evidence pivots, never executable SPL.
@@ -81,10 +81,10 @@ func FetchInvestigationFiltered(ctx context.Context, c Config, auth Credentials,
 	}
 	out.Events = selected
 	out.Stats.Selected = len(selected)
-	out.Stats.KnownKurogaki = 0
+	out.Stats.KnownLiminwall = 0
 	for _, event := range selected {
-		if event.KnownKurogaki {
-			out.Stats.KnownKurogaki++
+		if event.KnownLiminwall {
+			out.Stats.KnownLiminwall++
 		}
 	}
 	return out, nil

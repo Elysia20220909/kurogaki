@@ -22,22 +22,22 @@ import (
 	"github.com/Autumn-27/norma/llm"
 	actool "github.com/Autumn-27/norma/tool"
 	"github.com/Autumn-27/norma/transcript"
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/ai/llmpool"
-	"github.com/Elysia20220909/kurogaki/internal/ai/llmrec"
-	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/containment/ownercheck"
-	"github.com/Elysia20220909/kurogaki/internal/containment/torpolicy"
-	"github.com/Elysia20220909/kurogaki/internal/containment/traffic"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/report"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/ai/llmpool"
+	"github.com/Elysia20220909/liminwall/internal/ai/llmrec"
+	"github.com/Elysia20220909/liminwall/internal/containment/ice"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/containment/ownercheck"
+	"github.com/Elysia20220909/liminwall/internal/containment/torpolicy"
+	"github.com/Elysia20220909/liminwall/internal/containment/traffic"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/report"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
-// BuildVersion is the backend application version, injected from cmd/kurogaki at
+// BuildVersion is the backend application version, injected from cmd/liminwall at
 // startup (which in turn gets it from -ldflags "-X main.version=<tag>").
 // Defaults to "dev" for local builds. Exposed to the frontend via GET /api/health.
 var BuildVersion = "dev"
@@ -107,7 +107,7 @@ var (
 	fallbackChatStatus     = locale.T("(ルールモード、LLM 未設定) 現在の状況: 資産%d件、待機中の意図%d件、確認済みの脆弱性%d件。\n使えるコマンド: \"意図 ...\"で意図を投入し、\"ヒント ...\"でプランナーにヒントを伝えます。")
 )
 
-// Server exposes the Kurogaki backend over a JSON HTTP API for the shadcn/ui
+// Server exposes the Liminwall backend over a JSON HTTP API for the shadcn/ui
 // frontend.
 type Server struct {
 	m      *Manager
@@ -214,7 +214,7 @@ type Server struct {
 	gameMemMu    sync.Mutex
 	gameMem      *memGameStore
 
-	// Tracks forwarding headers observed while KUROGAKI_TRUSTED_PROXIES is empty so
+	// Tracks forwarding headers observed while LIMINWALL_TRUSTED_PROXIES is empty so
 	// operators behind a reverse proxy get an immediate actionable warning.
 	proxyWarnMu               sync.Mutex
 	untrustedProxyHeadersSeen uint64
@@ -274,7 +274,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	s.ice.SetLiminal(ice.NewLiminal(key))
 	s.ice.SetOnLockdown(s.haltAllTasksForLockdown)
 	if s.ice.IsLockedDown() {
-		log.Print(locale.T("[ice] 起動時に LEVEL 5 ABSOLUTE ICE 緊急封鎖を検出しました。管理者の復旧承認（kurogaki ice recover -confirm または /api/ice/recover）まで全操作を遮断します"))
+		log.Print(locale.T("[ice] 起動時に LEVEL 5 ABSOLUTE ICE 緊急封鎖を検出しました。管理者の復旧承認（liminwall ice recover -confirm または /api/ice/recover）まで全操作を遮断します"))
 	}
 	s.startRunnerLockdownResync(ctx)
 	s.startRunnerObserver(ctx)
@@ -1111,7 +1111,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/intercept/judge", s.interceptGetJudgeConfig)
 	mux.HandleFunc("PUT /api/intercept/judge", s.interceptSetJudgeConfig)
 
-	// Kurogaki ICE (RFC 0009): active intrusion containment & ejection control plane.
+	// Liminwall ICE (RFC 0009): active intrusion containment & ejection control plane.
 	mux.HandleFunc("GET /api/ice/status", s.iceStatus)
 	mux.HandleFunc("GET /api/ice/decoys", s.iceDecoys)
 	mux.HandleFunc("GET /api/ice/evidence", s.iceEvidence)
@@ -1119,7 +1119,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/ice/lockdown", s.iceLockdown)
 	mux.HandleFunc("POST /api/ice/recover", s.iceRecover)
 
-	// KUROGAKI // CONTAINMENT OPS (RFC 0011): isolated simulation game mode.
+	// LIMINWALL // CONTAINMENT OPS (RFC 0011): isolated simulation game mode.
 	mux.HandleFunc("GET /api/game/catalog", s.gameCatalog)
 	mux.HandleFunc("POST /api/game/runs", s.gameCreateRun)
 	mux.HandleFunc("GET /api/game/runs/{id}", s.gameGetRun)
@@ -1131,7 +1131,7 @@ func (s *Server) Handler() http.Handler {
 	// /api/* goes through CORS + JWT; everything else is served by the embedded
 	// frontend (public — auth is enforced client-side and on the API). With the
 	// no-embed build the webui handler just 404s (run `next dev` separately).
-	// The kurogaki_token cookie also reaches us from pages on other localhost ports, so writes from
+	// The liminwall_token cookie also reaches us from pages on other localhost ports, so writes from
 	// another origin are refused before auth (Sec-Fetch-Site / Origin vs Host; reads pass).
 	// Any non-read API request can mutate task status, findings, goals, or activity
 	// (including on a completed task). Invalidating before and after prevents both
@@ -1156,7 +1156,7 @@ func (s *Server) Handler() http.Handler {
 // --- handlers ---
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	out := map[string]any{"ok": true, "service": "kurogaki", "version": BuildVersion}
+	out := map[string]any{"ok": true, "service": "liminwall", "version": BuildVersion}
 	if s.ice != nil && s.ice.IsLockedDown() {
 		out["ice_lockdown"] = true
 	}
@@ -2445,7 +2445,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	stage, err := os.MkdirTemp("", "kurogaki-finding-export-")
+	stage, err := os.MkdirTemp("", "liminwall-finding-export-")
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return

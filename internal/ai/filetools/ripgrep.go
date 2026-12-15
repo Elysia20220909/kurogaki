@@ -1,7 +1,7 @@
 package filetools
 
 // norma v0.4.4 の tool/ripgrep.go から写したもの（Copyright 2026 Autumn-27、Apache License 2.0。全文は
-// LICENSE-APACHE-2.0）。kurogaki で変えたのは、次の所だけ（#230）。
+// LICENSE-APACHE-2.0）。liminwall で変えたのは、次の所だけ（#230）。
 //
 //   - パッケージの名前と、norma の Text・Result・Capture を actool から呼ぶこと。
 //   - rg の場所を決めること（PATH から探し、なければ npm で入れる）は写さず、norma の RipgrepPath を

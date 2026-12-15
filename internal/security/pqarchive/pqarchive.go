@@ -1,12 +1,12 @@
 // Package pqarchive provides streaming hybrid post-quantum public-key encryption
-// for Kurogaki task archives and evidence bundles using Go 1.26's standard library
+// for Liminwall task archives and evidence bundles using Go 1.26's standard library
 // RFC 9180 HPKE implementation (RFC 0008).
 //
 // Supported hybrid suites (zero external dependencies):
 //   - mlkem1024-p384 (default, NIST Category 5): MLKEM1024-P384 + HKDF-SHA512 + AES-256-GCM
 //   - mlkem768-x25519 (NIST Category 3):         MLKEM768-X25519 + HKDF-SHA256 + AES-256-GCM
 //
-// Wire format ("KUROPQ01"):
+// Wire format ("LIMWPQ01"):
 //
 //	header := magic[8] || version[1]=1 || suiteID[1] || chunkSize[4 BE] || encLen[2 BE] || enc[encLen]
 //	chunk  := ctLen[4 BE] || flags[1] || aead_ct[ctLen]
@@ -51,13 +51,13 @@ const (
 	flagMore       = 0
 	flagFinal      = 1
 
-	pemTypePublic  = "KUROGAKI PQ ARCHIVE PUBLIC KEY"
-	pemTypePrivate = "KUROGAKI PQ ARCHIVE PRIVATE KEY"
+	pemTypePublic  = "LIMINWALL PQ ARCHIVE PUBLIC KEY"
+	pemTypePrivate = "LIMINWALL PQ ARCHIVE PRIVATE KEY"
 )
 
 var (
 	magicHeader = [8]byte{'K', 'U', 'R', 'O', 'P', 'Q', '0', '1'}
-	hpkeInfo    = []byte("kurogaki/pqarchive/v1")
+	hpkeInfo    = []byte("liminwall/pqarchive/v1")
 
 	ErrUnsupportedSuite = errors.New("pqarchive: unsupported ciphersuite")
 	ErrInvalidKey       = errors.New("pqarchive: invalid PEM key")
@@ -303,7 +303,7 @@ func EncryptStream(dst io.Writer, src io.Reader, pub *PublicKey, chunkSize int) 
 	}
 }
 
-// DecryptStream decrypts and authenticates an KUROPQ01 stream from src to dst
+// DecryptStream decrypts and authenticates an LIMWPQ01 stream from src to dst
 // using recipient priv. Callers writing to disk should write to a temporary file
 // and rename only after DecryptStream returns nil so tampered/truncated streams
 // never leave partial plaintext behind.

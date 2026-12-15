@@ -6,7 +6,7 @@
 # 落ちたパッケージがあっても全部を動かし、最後に一覧を出して 1 で終わる。
 #
 # 使い方: PGHOST・PGUSER（createdb と dropdb が使う）を設定して ./scripts/ci-go-test-packages.sh
-#   KUROGAKI_TEST_JOBS  同時に動かすパッケージの数（既定は CPU の数）
+#   LIMINWALL_TEST_JOBS  同時に動かすパッケージの数（既定は CPU の数）
 set -eu
 
 # パッケージ 1 つ分。xargs がこのスクリプト自身を `--one <パッケージ> <出力先>` で呼ぶ。
@@ -15,9 +15,9 @@ if [ "${1:-}" = --one ]; then
   db="ci_$(printf '%s' "$pkg" | sha256sum | cut -c1-16)"
   started=$(date +%s)
   createdb "$db"
-  dsn="postgres://kurogaki@localhost:5432/${db}?sslmode=disable"
+  dsn="postgres://liminwall@localhost:5432/${db}?sslmode=disable"
   status=0
-  KUROGAKI_PG_DSN="$dsn" KUROGAKI_AUTH_TEST_PG_DSN="$dsn" go test -count=1 -timeout 10m "$pkg" >"$out/$db.log" 2>&1 || status=$?
+  LIMINWALL_PG_DSN="$dsn" LIMINWALL_AUTH_TEST_PG_DSN="$dsn" go test -count=1 -timeout 10m "$pkg" >"$out/$db.log" 2>&1 || status=$?
   dropdb "$db"
   printf '%s\n' "$status" >"$out/$db.status"
   if [ "$status" -eq 0 ]; then result=ok; else result=FAIL; fi
@@ -25,7 +25,7 @@ if [ "${1:-}" = --one ]; then
   exit 0
 fi
 
-jobs=${KUROGAKI_TEST_JOBS:-$(nproc)}
+jobs=${LIMINWALL_TEST_JOBS:-$(nproc)}
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/traffic"
+	"github.com/Elysia20220909/liminwall/internal/containment/traffic"
 )
 
 // #207, the parts the existing table test leaves at one point each:

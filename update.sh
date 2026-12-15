@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Kurogaki 更新スクリプト: ① Docker 更新（新しいイメージを取得して再構成）  ② ローカルコンパイル更新（バイナリを再ビルド）
+# Liminwall 更新スクリプト: ① Docker 更新（新しいイメージを取得して再構成）  ② ローカルコンパイル更新（バイナリを再ビルド）
 # install.sh と対です。install は初回インストール、update は新しい版へのアップグレードを担当します。
-# DB マイグレーションを別に実行する必要はありません。kurogaki は起動のたびに schema.sql を冪等に再適用するので
+# DB マイグレーションを別に実行する必要はありません。liminwall は起動のたびに schema.sql を冪等に再適用するので
 # （ADD COLUMN/CREATE INDEX IF NOT EXISTS を含む）、「再起動がそのままマイグレーション」です。
-# データ（pgdata ボリューム、./data、jwt.key の kurogaki-keys ボリューム、./skills）は影響を受けません。
+# データ（pgdata ボリューム、./data、jwt.key の liminwall-keys ボリューム、./skills）は影響を受けません。
 set -euo pipefail
 cd "$(cd "$(dirname "$0")" && pwd)"
 
@@ -24,7 +24,7 @@ sync_repo(){
 
 # ── jwt.key を、鍵のボリュームへ引き継ぐ（RFC 0006） ───────────────────────────────
 # jwt.key は、保存した API キーなどの暗号化に使う。以前の構成では、鍵はコンテナの中（/app/jwt.key）だけに
-# あり、コンテナを作り直すと消えた。作り直す前に、コンテナから鍵のボリューム（kurogaki-keys）へ写す。
+# あり、コンテナを作り直すと消えた。作り直す前に、コンテナから鍵のボリューム（liminwall-keys）へ写す。
 # 止まっているコンテナ（クラッシュループ中を含む）の書き込み層にも鍵は残っているので、docker cp で取り出す。
 # 鍵はホストのディスクに置かず、メモリとパイプで渡す。写せなかったときは、作り直す前に止まる。
 
@@ -37,19 +37,19 @@ JWT_KEY_PUT='umask 077; if [ -e /app/keys/jwt.key ]; then cmp -s - /app/keys/jwt
 carry_jwt_key(){
   local cid mounts key len
   local manual="docs/rfcs/0006-secrets-at-rest.md の「コンテナで動かすとき」"
-  cid="$(docker compose ps -aq kurogaki)" || die "kurogaki のコンテナを調べられませんでした。コンテナは作り直していません"
+  cid="$(docker compose ps -aq liminwall)" || die "liminwall のコンテナを調べられませんでした。コンテナは作り直していません"
   # コンテナがなければ、引き継ぐ鍵もない（初回）。
-  if [ -z "$cid" ]; then info "kurogaki のコンテナがないため、jwt.key の引き継ぎは要りません"; return 0; fi
-  case "$cid" in *[[:space:]]*) die "kurogaki のコンテナが複数あります。コンテナは作り直していません。$manual を見て、手で引き継いでください" ;; esac
+  if [ -z "$cid" ]; then info "liminwall のコンテナがないため、jwt.key の引き継ぎは要りません"; return 0; fi
+  case "$cid" in *[[:space:]]*) die "liminwall のコンテナが複数あります。コンテナは作り直していません。$manual を見て、手で引き継いでください" ;; esac
   # すでに鍵のボリュームを使っているコンテナなら、鍵はボリュームにある。何もしない。
   mounts="$(docker inspect --format '{{range .Mounts}}{{println .Destination}}{{end}}' "$cid")" \
-    || die "kurogaki のコンテナを調べられませんでした。コンテナは作り直していません"
+    || die "liminwall のコンテナを調べられませんでした。コンテナは作り直していません"
   if printf '%s\n' "$mounts" | grep -qx /app/keys; then
-    info "kurogaki のコンテナは鍵のボリューム（kurogaki-keys）を使っているので、jwt.key の引き継ぎは要りません（上流のイメージでは鍵はボリュームに残らず、作り直すと新しくなります。$manual）"
+    info "liminwall のコンテナは鍵のボリューム（liminwall-keys）を使っているので、jwt.key の引き継ぎは要りません（上流のイメージでは鍵はボリュームに残らず、作り直すと新しくなります。$manual）"
     return 0
   fi
 
-  info "jwt.key を、鍵のボリューム（kurogaki-keys）へ引き継ぎます…"
+  info "jwt.key を、鍵のボリューム（liminwall-keys）へ引き継ぎます…"
   # 取り出せないときは止まる。このコンテナが API キーを暗号化していれば、作り直すと開けなくなる。
   # bash の変数は NUL を持てないので、base64 で持ってから戻す（手で作ったバイナリの鍵もそのまま保つ）。
   if ! key="$(docker cp "$cid:/app/jwt.key" - | tar -xOf - jwt.key | base64)"; then
@@ -58,25 +58,25 @@ carry_jwt_key(){
   [ -n "$key" ] || die "コンテナの jwt.key が空です。コンテナは作り直していません。$manual を見てください"
   len=$(( $(printf '%s\n' "$key" | base64 -d | wc -c) ))
   [ "$len" -gt 0 ] || die "コンテナの jwt.key が空です。コンテナは作り直していません。$manual を見てください"
-  if ! printf '%s\n' "$key" | base64 -d | docker compose run --rm --no-deps -T --entrypoint sh kurogaki -c "$JWT_KEY_PUT" sh "$len"; then
+  if ! printf '%s\n' "$key" | base64 -d | docker compose run --rm --no-deps -T --entrypoint sh liminwall -c "$JWT_KEY_PUT" sh "$len"; then
     die "jwt.key を鍵のボリュームへ引き継げませんでした。コンテナは作り直していません。$manual を見て、手で引き継いでから、もう一度実行してください"
   fi
   ok "jwt.key を引き継ぎました"
 }
 
-# 環境変数 KUROGAKI_IMAGE または .env の KUROGAKI_IMAGE=... から使用するイメージ名を取り出す。
-resolve_kurogaki_image(){
+# 環境変数 LIMINWALL_IMAGE または .env の LIMINWALL_IMAGE=... から使用するイメージ名を取り出す。
+resolve_liminwall_image(){
   local val=""
-  if [ -n "${KUROGAKI_IMAGE:-}" ]; then
-    val="$KUROGAKI_IMAGE"
+  if [ -n "${LIMINWALL_IMAGE:-}" ]; then
+    val="$LIMINWALL_IMAGE"
   elif [ -f .env ]; then
     local line
     while IFS= read -r line || [ -n "$line" ]; do
       line="${line%$'\r'}"
       line="${line#"${line%%[![:space:]]*}"}"
       case "$line" in
-        KUROGAKI_IMAGE=*)
-          val="${line#KUROGAKI_IMAGE=}"
+        LIMINWALL_IMAGE=*)
+          val="${line#LIMINWALL_IMAGE=}"
           ;;
       esac
     done < .env
@@ -92,14 +92,14 @@ resolve_kurogaki_image(){
   printf '%s' "$val"
 }
 
-require_pinned_kurogaki_image(){
+require_pinned_liminwall_image(){
   local image
-  image="$(resolve_kurogaki_image)"
+  image="$(resolve_liminwall_image)"
   if [ -z "$image" ]; then
-    die "上流の Docker イメージは既定では取得しません。日本語版は ./scripts/dev/local-start.sh で起動してください。上流のイメージを使う場合は、KUROGAKI_IMAGE に名前とダイジェスト（name@sha256:…）を指定してください"
+    die "上流の Docker イメージは既定では取得しません。日本語版は ./scripts/dev/local-start.sh で起動してください。上流のイメージを使う場合は、LIMINWALL_IMAGE に名前とダイジェスト（name@sha256:…）を指定してください"
   fi
   if [[ ! "$image" =~ ^[^[:space:]@]+@sha256:[0123456789abcdef]{64}$ ]]; then
-    die "KUROGAKI_IMAGE はダイジェスト付き（name@sha256:<64桁の16進数>）で指定してください（現在: ${image}）"
+    die "LIMINWALL_IMAGE はダイジェスト付き（name@sha256:<64桁の16進数>）で指定してください（現在: ${image}）"
   fi
 }
 
@@ -110,20 +110,20 @@ update_docker(){
   [ -f .env ] || die ".env が見つかりません。先に ./install.sh で初回デプロイを完了してください"
   # 上流のイメージは第三者が配るもので、DB の接続情報と LLM の API キーを受け取る。
   # 既定では取得しない。運用者が名前をダイジェスト付きで指定したときだけ使う（.env でもよい）。
-  require_pinned_kurogaki_image
+  require_pinned_liminwall_image
 
-  # kurogaki だけを更新する。postgres は 16-alpine 固定なので追従しない（取得しても帯域の無駄で、
-  # メジャー版が変わると互換性のリスクもある）。kurogaki は depends_on postgres を宣言しているので、
+  # liminwall だけを更新する。postgres は 16-alpine 固定なので追従しない（取得しても帯域の無駄で、
+  # メジャー版が変わると互換性のリスクもある）。liminwall は depends_on postgres を宣言しているので、
   # サービス名を付けて up すると、pg が止まっていれば自動で起動し、既に動いていれば再構成しない。
-  info "新しいイメージを取得します（kurogaki のみ）…"
-  if ! docker compose pull kurogaki; then
+  info "新しいイメージを取得します（liminwall のみ）…"
+  if ! docker compose pull liminwall; then
     die "指定したイメージを取得できません。日本語版は「2) ローカル更新（go で再コンパイル）」でビルドしてください"
   fi
   carry_jwt_key
-  info "再構成して起動します（kurogaki は再起動時に schema を自動でマイグレーションします）…"
-  docker compose up -d kurogaki
+  info "再構成して起動します（liminwall は再起動時に schema を自動でマイグレーションします）…"
+  docker compose up -d liminwall
   ok "更新完了 → http://localhost:8787"
-  info "ログ: docker compose logs -f kurogaki"
+  info "ログ: docker compose logs -f liminwall"
   info "古いイメージの整理（任意）: docker image prune -f"
 }
 
@@ -138,13 +138,13 @@ update_local(){
     ( cd web && npm ci --ignore-scripts && npm run build:static )
     rm -rf internal/core/server/webui/dist && cp -r web/out internal/core/server/webui/dist
     info "フロントエンドを埋め込んだ単一バイナリを再コンパイルします…"
-    CGO_ENABLED=0 go build -tags embedui -trimpath -o kurogaki ./cmd/kurogaki
+    CGO_ENABLED=0 go build -tags embedui -trimpath -o liminwall ./cmd/liminwall
   else
     warn "npm が見つかりません。フロントエンドを埋め込まないバックエンドだけをコンパイルします（フロントエンドは npm run dev で別途実行してください）"
-    CGO_ENABLED=0 go build -o kurogaki ./cmd/kurogaki
+    CGO_ENABLED=0 go build -o liminwall ./cmd/liminwall
   fi
-  ok "コンパイル完了 → ./kurogaki"
-  warn "変更を適用するには、実行中の kurogaki プロセスを再起動してください（再起動時に schema を自動でマイグレーションします）"
+  ok "コンパイル完了 → ./liminwall"
+  warn "変更を適用するには、実行中の liminwall プロセスを再起動してください（再起動時に schema を自動でマイグレーションします）"
 }
 
 # 読み込まれた（source）ときは、ここで戻る。試験は関数だけを使う（scripts/tests/test_update_sh.py）。
@@ -152,7 +152,7 @@ update_local(){
 if (return 0 2>/dev/null); then return 0; fi
 
 echo "=============================="
-echo "  Kurogaki 更新"
+echo "  Liminwall 更新"
 echo "  1) Docker 更新（新しいイメージを取得して再構成）"
 echo "  2) ローカル更新（go で再コンパイル）"
 echo "=============================="

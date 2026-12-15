@@ -6,7 +6,7 @@ web/out
 web/tsconfig.tsbuildinfo
 internal/core/server/webui/dist
 dist
-kurogaki
+liminwall
 data
 demo-data
 transcripts

@@ -34,7 +34,7 @@ export const DEFAULT_INVESTIGATION_MAPPING: InvestigationMapping = {
   action: "action",
   status: "status",
   bytes: "bytes",
-  verification_id: "kurogaki_verification_id",
+  verification_id: "liminwall_verification_id",
   event_kind: "event_kind",
   response_complete: "response_complete",
 };
@@ -74,7 +74,7 @@ export interface InvestigationEvent {
   status?: string;
   bytes?: number;
   verification_id?: string;
-  known_kurogaki: boolean;
+  known_liminwall: boolean;
   event_kind?: string;
   response_complete?: boolean;
   file_name: string;
@@ -101,7 +101,7 @@ export interface InvestigationCollection {
     unrelated_path: number;
     invalid_events: number;
     missing_target: number;
-    known_kurogaki: number;
+    known_liminwall: number;
     unrecognized_markers: number;
     truncated: number;
   };
@@ -121,13 +121,13 @@ export interface InvestigationAnalysis {
       }[]
     | null;
   timeline:
-    | { timestamp: string; evidence_ref: string; event_id: string; summary: string; known_kurogaki: boolean }[]
+    | { timestamp: string; evidence_ref: string; event_id: string; summary: string; known_liminwall: boolean }[]
     | null;
   signals: { kind: string; key: string; summary: string; evidence_refs: string[] | null }[] | null;
   limitations: string[] | null;
   next_steps: string[] | null;
   observed_count: number;
-  known_kurogaki_count: number;
+  known_liminwall_count: number;
 }
 
 export interface InvestigationRecord {

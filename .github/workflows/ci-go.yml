@@ -63,20 +63,20 @@ jobs:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_USER: kurogaki
+          POSTGRES_USER: liminwall
           # ジョブの間だけ使う DB なので、パスワードの代わりに trust 認証にする。
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
         options: >-
           --tmpfs /var/lib/postgresql:rw,size=1g
-          --health-cmd "pg_isready -U kurogaki"
+          --health-cmd "pg_isready -U liminwall"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 20
     env:
       PGHOST: localhost
-      PGUSER: kurogaki
+      PGUSER: liminwall
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -143,7 +143,7 @@ jobs:
       # 手元で ./... の代わりに使う scripts/ci/go-packages.sh が、./... と同じパッケージを並べること。
       - name: Test the package list script
         env:
-          KUROGAKI_GO_TESTS: "1"
+          LIMINWALL_GO_TESTS: "1"
         run: python3 -m unittest discover -s scripts/tests -p test_go_packages.py -v
 
   go-gate:

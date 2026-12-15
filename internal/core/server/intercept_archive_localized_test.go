@@ -1,7 +1,7 @@
 package server
 
 import (
-	"github.com/Elysia20220909/kurogaki/internal/core/locale/localetest"
+	"github.com/Elysia20220909/liminwall/internal/core/locale/localetest"
 	"net/url"
 	"testing"
 )
@@ -79,12 +79,12 @@ func TestInterceptArchiveErrorsLocalized(t *testing.T) {
 	}
 
 	// task_archives.go: validateArchivePath — package path validation.
-	if err := validateArchivePath("/tmp/kurogaki-data", ""); err == nil {
+	if err := validateArchivePath("/tmp/liminwall-data", ""); err == nil {
 		t.Fatal("空の保管パスの検証が通ってはいけません")
 	} else {
 		assertJapaneseError(t, "archive_path.empty", err.Error())
 	}
-	if err := validateArchivePath("/tmp/kurogaki-data", "/etc/passwd"); err == nil {
+	if err := validateArchivePath("/tmp/liminwall-data", "/etc/passwd"); err == nil {
 		t.Fatal("管理ディレクトリ外のパスの検証が通ってはいけません")
 	} else {
 		assertJapaneseError(t, "archive_path.outside", err.Error())

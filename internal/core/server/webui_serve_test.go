@@ -77,7 +77,7 @@ func webUIFixture() fstest.MapFS {
 		// Text formats the gzip list covers but Go's built-in MIME table may not
 		// know: their type is sniffed, and must be sniffed from the plain bytes.
 		"_next/static/chunks/app-3f9a1c.js.map": {Data: []byte("{\"version\":3,\"mappings\":\"" + strings.Repeat("AAAA,CAAC;", 200) + "\"}")},
-		"site.webmanifest":                      {Data: []byte("{\"name\":\"Kurogaki\",\"icons\":[" + strings.Repeat("{\"src\":\"/i.png\"},", 80) + "{}]}")},
+		"site.webmanifest":                      {Data: []byte("{\"name\":\"Liminwall\",\"icons\":[" + strings.Repeat("{\"src\":\"/i.png\"},", 80) + "{}]}")},
 	}
 }
 

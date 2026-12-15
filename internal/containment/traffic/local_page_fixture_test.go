@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	localPageHost      = "kurogaki-local-page.invalid"
+	localPageHost      = "liminwall-local-page.invalid"
 	localPageAuthority = localPageHost + ":18080"
 	localPageURL       = "http://" + localPageAuthority + "/index.html"
 )
@@ -46,7 +46,7 @@ func (w *challengeWriter) WriteHeader(status int) {
 // scripts/verify-local-page.py runs just this fixture in a disposable container.
 // Its origin is loopback-only. Only the fixture's hosts file maps localPageHost.
 func TestLocalPageProxyFixture(t *testing.T) {
-	runner, err := netip.ParseAddr(os.Getenv("KUROGAKI_VERIFY_RUNNER_IP"))
+	runner, err := netip.ParseAddr(os.Getenv("LIMINWALL_VERIFY_RUNNER_IP"))
 	if err != nil || !runner.Is4() || !runner.IsPrivate() {
 		t.Fatal("run this fixture with scripts/verify-local-page.py")
 	}
@@ -66,7 +66,7 @@ func TestLocalPageProxyFixture(t *testing.T) {
 			hits.Add(1)
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
-			fmt.Fprintf(w, `<!doctype html><link rel="icon" href="data:,"><h1 data-run="%s">kurogaki-check-target-ok</h1>`, marker)
+			fmt.Fprintf(w, `<!doctype html><link rel="icon" href="data:,"><h1 data-run="%s">liminwall-check-target-ok</h1>`, marker)
 		}),
 	}
 	ln, err := net.Listen("tcp4", "127.0.0.1:18080")
@@ -107,7 +107,7 @@ func TestLocalPageProxyFixture(t *testing.T) {
 				invalid.Store(true)
 			}
 			admitted.Add(1)
-		} else if observed.status == http.StatusProxyAuthRequired && observed.realm == `Basic realm="kurogaki"` && hits.Load() == 0 {
+		} else if observed.status == http.StatusProxyAuthRequired && observed.realm == `Basic realm="liminwall"` && hits.Load() == 0 {
 			challenges.Add(1)
 		} else {
 			invalid.Store(true)
@@ -168,5 +168,5 @@ func TestLocalPageProxyFixture(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].URL != localPageURL || rows[0].Method != "GET" || rows[0].Status != 200 {
 		t.Fatal("expected one recorded 200 for the fixed URL")
 	}
-	fmt.Printf("runner=%s challenge=407 realm=kurogaki origin_before_auth=0 admitted=1 origin_after_auth=1 outside=0 captured=200 capture_id=%s\n", runner, rows[0].ID)
+	fmt.Printf("runner=%s challenge=407 realm=liminwall origin_before_auth=0 admitted=1 origin_after_auth=1 outside=0 captured=200 capture_id=%s\n", runner, rows[0].ID)
 }

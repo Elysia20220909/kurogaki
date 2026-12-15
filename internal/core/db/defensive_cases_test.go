@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 func defensiveDB(t *testing.T) *DB {
 	t.Helper()
-	dsn := os.Getenv("KUROGAKI_PG_DSN")
+	dsn := os.Getenv("LIMINWALL_PG_DSN")
 	if dsn == "" {
-		t.Skip("KUROGAKI_PG_DSN is required for isolated PostgreSQL integration tests")
+		t.Skip("LIMINWALL_PG_DSN is required for isolated PostgreSQL integration tests")
 	}
 	d, err := Open(dsn)
 	if err != nil {
@@ -222,5 +222,87 @@ func TestDefensiveCaseRegisteredVerificationWindowsAcrossFindings(t *testing.T) 
 		if run.ID == execution.CorrelationID {
 			t.Fatal("unrelated execution window leaked into known markers")
 		}
+	}
+}
+
+func rewriteLegacyKurogakiKeys(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, val := range x {
+			switch k {
+			case "known_liminwall_count":
+				out["known_kurogaki_count"] = 3
+			case "known_liminwall":
+				if _, isBool := val.(bool); isBool {
+					out["known_kurogaki"] = true
+				} else {
+					out["known_kurogaki"] = 3
+				}
+			default:
+				out[k] = rewriteLegacyKurogakiKeys(val)
+			}
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = rewriteLegacyKurogakiKeys(item)
+		}
+		return out
+	default:
+		return v
+	}
+}
+
+func TestDefensiveCaseLegacyKurogakiPayloadCompat(t *testing.T) {
+	d := defensiveDB(t)
+	c := saveDefensiveCaseForTest(t, d)
+
+	var raw []byte
+	if err := d.QueryRow(`SELECT payload FROM defensive_cases WHERE id=$1`, c.ID).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	var doc any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	legacyBytes, err := json.Marshal(rewriteLegacyKurogakiKeys(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(legacyBytes), `"known_liminwall`) {
+		t.Fatalf("test fixture still contains new key: %s", legacyBytes)
+	}
+	if _, err := d.Exec(`UPDATE defensive_cases SET payload=$1::jsonb WHERE id=$2`, legacyBytes, c.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	overview, err := d.ListDefensiveCases(t.Context())
+	if err != nil {
+		t.Fatalf("ListDefensiveCases failed on legacy payload: %v", err)
+	}
+	found := false
+	for _, item := range overview.Cases {
+		if item.ID == c.ID {
+			found = true
+			if item.KnownLiminwallCount != 3 {
+				t.Fatalf("ListDefensiveCases KnownLiminwallCount = %d, want 3", item.KnownLiminwallCount)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("legacy case %d missing from overview", c.ID)
+	}
+
+	restored, err := d.GetDefensiveCase(t.Context(), c.ID)
+	if err != nil {
+		t.Fatalf("GetDefensiveCase failed on legacy payload: %v", err)
+	}
+	if restored.Analysis.KnownLiminwallCount != 3 || restored.Collection.Stats.KnownLiminwall != 3 {
+		t.Fatalf("restored legacy counts: analysis=%d stats=%d, want 3", restored.Analysis.KnownLiminwallCount, restored.Collection.Stats.KnownLiminwall)
+	}
+	if len(restored.Collection.Events) == 0 || !restored.Collection.Events[0].KnownLiminwall {
+		t.Fatalf("restored legacy event known flag lost")
 	}
 }

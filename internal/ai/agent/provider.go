@@ -1,5 +1,5 @@
 // Package agent wires real LLM-driven planner and work agents (on top of the
-// agent-core SDK) to the dual SQLite graph. See docs/Kurogaki-架构设计.md
+// agent-core SDK) to the dual SQLite graph. See docs/Liminwall-架构设计.md
 // §4.3 (planner) and §4.4 (work agent).
 //
 // Provider configuration is read from the environment so the system runs with
@@ -25,7 +25,7 @@ import (
 	"github.com/Autumn-27/norma/llm"
 	acperm "github.com/Autumn-27/norma/permission"
 	"github.com/Autumn-27/norma/transcript"
-	"github.com/Elysia20220909/kurogaki/internal/ai/llmrec"
+	"github.com/Elysia20220909/liminwall/internal/ai/llmrec"
 )
 
 // Config describes the LLM backend resolved from the environment.
@@ -137,17 +137,17 @@ func compactionConfig(windowTokens int) *compaction.Config {
 
 // FromEnv resolves the LLM provider config:
 //
-//	KUROGAKI_LLM_PROVIDER = anthropic|openai|openai-responses (default: inferred from keys)
-//	KUROGAKI_LLM_MODEL    = model id        (default: per provider)
-//	KUROGAKI_LLM_BASE_URL = endpoint        (optional)
-//	KUROGAKI_LLM_PROXY    = proxy URL        (optional; http/https/socks5)
+//	LIMINWALL_LLM_PROVIDER = anthropic|openai|openai-responses (default: inferred from keys)
+//	LIMINWALL_LLM_MODEL    = model id        (default: per provider)
+//	LIMINWALL_LLM_BASE_URL = endpoint        (optional)
+//	LIMINWALL_LLM_PROXY    = proxy URL        (optional; http/https/socks5)
 //	ANTHROPIC_API_KEY / OPENAI_API_KEY         = credentials
 //
-// KUROGAKI_LLM_PROVIDER は、前後の空白を取り、小文字にそろえてから比べる。知らない値は
-// Anthropic に倒さず、設定なしにする。倒すと、ANTHROPIC_API_KEY が KUROGAKI_LLM_BASE_URL の
+// LIMINWALL_LLM_PROVIDER は、前後の空白を取り、小文字にそろえてから比べる。知らない値は
+// Anthropic に倒さず、設定なしにする。倒すと、ANTHROPIC_API_KEY が LIMINWALL_LLM_BASE_URL の
 // 宛先（別のプロバイダーの互換エンドポイントなど）へ送られてしまう。
 func FromEnv() (Config, bool) {
-	prov := strings.ToLower(strings.TrimSpace(os.Getenv("KUROGAKI_LLM_PROVIDER")))
+	prov := strings.ToLower(strings.TrimSpace(os.Getenv("LIMINWALL_LLM_PROVIDER")))
 	anthKey := os.Getenv("ANTHROPIC_API_KEY")
 	oaiKey := os.Getenv("OPENAI_API_KEY")
 
@@ -165,16 +165,16 @@ func FromEnv() (Config, bool) {
 	switch prov {
 	case "anthropic", "openai", "openai-responses":
 	default:
-		log.Printf("[engine] KUROGAKI_LLM_PROVIDER=%q is not a known provider (anthropic, openai, openai-responses); no API key is used", prov)
+		log.Printf("[engine] LIMINWALL_LLM_PROVIDER=%q is not a known provider (anthropic, openai, openai-responses); no API key is used", prov)
 		return Config{}, false
 	}
 
 	c := Config{
-		BaseURL: os.Getenv("KUROGAKI_LLM_BASE_URL"),
-		Model:   os.Getenv("KUROGAKI_LLM_MODEL"),
-		Proxy:   strings.TrimSpace(os.Getenv("KUROGAKI_LLM_PROXY")),
-		// 默认流式;KUROGAKI_LLM_STREAM=false/0/off 显式关闭走非流式。
-		Stream: !isFalsy(os.Getenv("KUROGAKI_LLM_STREAM")),
+		BaseURL: os.Getenv("LIMINWALL_LLM_BASE_URL"),
+		Model:   os.Getenv("LIMINWALL_LLM_MODEL"),
+		Proxy:   strings.TrimSpace(os.Getenv("LIMINWALL_LLM_PROXY")),
+		// 默认流式;LIMINWALL_LLM_STREAM=false/0/off 显式关闭走非流式。
+		Stream: !isFalsy(os.Getenv("LIMINWALL_LLM_STREAM")),
 	}
 	switch prov {
 	case "openai":

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
 )
 
 func TestRenderTemplateCommand(t *testing.T) {
@@ -219,9 +219,9 @@ func TestHTTPToolTruncatesLargeBody(t *testing.T) {
 // 利用者定義のスクリプトは、サーバー自身の秘密（DB の接続文字列など）を環境変数で受け取らない。
 func TestExecPythonDoesNotInheritServerSecrets(t *testing.T) {
 	interp := testPython3(t)
-	t.Setenv("KUROGAKI_PG_DSN", "review-marker-not-a-real-dsn")
+	t.Setenv("LIMINWALL_PG_DSN", "review-marker-not-a-real-dsn")
 	code := `import os
-print("dsn=[" + os.environ.get("KUROGAKI_PG_DSN","") + "] path_set=" + str(bool(os.environ.get("PATH"))))
+print("dsn=[" + os.environ.get("LIMINWALL_PG_DSN","") + "] path_set=" + str(bool(os.environ.get("PATH"))))
 `
 	dataDir := t.TempDir()
 	out, err := execPython(context.Background(), interp, dataDir, "test", code, nil, dataDir, nil, 10*time.Second)
@@ -229,6 +229,6 @@ print("dsn=[" + os.environ.get("KUROGAKI_PG_DSN","") + "] path_set=" + str(bool(
 		t.Fatalf("execPython error: %v", err)
 	}
 	if !strings.Contains(out, "dsn=[] path_set=True") {
-		t.Errorf("the script must see PATH but not KUROGAKI_PG_DSN:\n%s", out)
+		t.Errorf("the script must see PATH but not LIMINWALL_PG_DSN:\n%s", out)
 	}
 }

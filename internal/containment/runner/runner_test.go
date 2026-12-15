@@ -67,7 +67,7 @@ func TestRelayCarriesStdioExitCodeAndDir(t *testing.T) {
 func TestRelayDoesNotSendServerEnvironment(t *testing.T) {
 	addr := startRunner(t)
 	env := []string{
-		"KUROGAKI_PG_DSN=postgres://kurogaki:hunter2@postgres/kurogaki",
+		"LIMINWALL_PG_DSN=postgres://liminwall:hunter2@postgres/liminwall",
 		"OPENAI_API_KEY=sk-secret",
 		"SOME_UNRELATED=value",
 		"HTTPS_PROXY=http://corp:pw@proxy.example.test:3128",
@@ -159,7 +159,7 @@ func TestRunnerDoesNotRunACommandWhoseHomeIsALink(t *testing.T) {
 		t.Fatal(err)
 	}
 	stdout, stderr, code := run(t, startRunnerIn(t, dataDir), task, nil, "", "bash", "-c", `touch ran; echo "$HOME"`)
-	if code == 0 || !strings.Contains(stderr, "Kurogaki") {
+	if code == 0 || !strings.Contains(stderr, "Liminwall") {
 		t.Errorf("exit code = %d, stdout = %q, stderr = %q; want a failure that says why", code, stdout, stderr)
 	}
 	if _, err := os.Stat(filepath.Join(task, "ran")); err == nil {
@@ -195,7 +195,7 @@ func TestRelayedCommandIsNotRunThroughALinkedRunFolder(t *testing.T) {
 			t.Setenv("HOME", "/home/of-the-runner")
 
 			stdout, stderr, code := run(t, startRunnerIn(t, dataDir), workDir(), nil, "", "bash", "-c", `touch ran; printf '%s' "$HOME"`)
-			if code == 0 || !strings.Contains(stderr, "Kurogaki") {
+			if code == 0 || !strings.Contains(stderr, "Liminwall") {
 				t.Errorf("exit code = %d, HOME = %q, stderr = %q; want the command refused", code, stdout, stderr)
 			}
 			for _, dir := range []string{other, link} {

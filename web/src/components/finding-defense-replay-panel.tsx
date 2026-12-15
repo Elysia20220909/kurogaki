@@ -263,7 +263,7 @@ export function FindingDefenseReplayPanel({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `kurogaki-defense-replay-${findingId}-${runId}.json`;
+      link.download = `liminwall-defense-replay-${findingId}-${runId}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {

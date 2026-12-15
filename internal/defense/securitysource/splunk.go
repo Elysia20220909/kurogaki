@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 var ErrInvalid = errors.New(locale.T("セキュリティログの接続設定が正しくありません"))
@@ -232,7 +232,7 @@ func Fetch(ctx context.Context, c Config, auth Credentials, q Query) (*Evidence,
 	out := &Evidence{Events: []Event{}, Complete: true, Warnings: []string{}, WindowStart: q.Start.UTC(), WindowEnd: q.End.UTC()}
 	for _, s := range []struct{ kind, st string }{{"audit", c.AuditSourcetype}, {"alert", c.AlertSourcetype}} {
 		// Names have restrictive allowlists, and the correlation ID is generated
-		// by Kurogaki. No free-form query or state-changing command is accepted.
+		// by Liminwall. No free-form query or state-changing command is accepted.
 		search := fmt.Sprintf(`search index="%s" sourcetype="%s" | spath%s | where '%s' = "%s" | head %d`, c.Index, s.st, splunkDeduplicateFields(c.CorrelationField, c.ActionField), c.CorrelationField, q.CorrelationID, maxRows+1)
 		b, e := request(ctx, c, auth, "/services/search/v2/jobs/export", url.Values{"search": {search}, "output_mode": {"json"}, "output_time_format": {splunkOutputTimeFormat}, "earliest_time": {strconv.FormatFloat(float64(q.Start.UnixNano())/1e9, 'f', 6, 64)}, "latest_time": {strconv.FormatFloat(float64(q.End.UnixNano())/1e9, 'f', 6, 64)}, "preview": {"false"}})
 		if e != nil {

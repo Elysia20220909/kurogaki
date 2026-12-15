@@ -12,7 +12,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
 )
 
 type invFixture struct {

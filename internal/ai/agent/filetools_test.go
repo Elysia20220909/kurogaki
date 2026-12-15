@@ -11,7 +11,7 @@ import (
 
 	actool "github.com/Autumn-27/norma/tool"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/guard"
+	"github.com/Elysia20220909/liminwall/internal/containment/guard"
 )
 
 // エージェントが実際に使うファイルの道具（defaultTools）は、guard の判定と同じ根の中でだけ開く

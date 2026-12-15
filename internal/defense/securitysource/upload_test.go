@@ -17,7 +17,7 @@ func uploadQuery() Query {
 }
 
 func uploadEvent(q Query, id, action string) string {
-	return fmt.Sprintf(`{"id":%q,"timestamp":%q,"kurogaki_verification_id":%q,"action":%q}`, id, q.Start.Add(time.Second).Format(time.RFC3339Nano), q.CorrelationID, action)
+	return fmt.Sprintf(`{"id":%q,"timestamp":%q,"liminwall_verification_id":%q,"action":%q}`, id, q.Start.Add(time.Second).Format(time.RFC3339Nano), q.CorrelationID, action)
 }
 
 func uploadInput(q Query, audit string) FileUpload {
@@ -55,7 +55,7 @@ func TestPurpleUploadCorrelatedAuditAndAlertPreserveOriginals(t *testing.T) {
 	if out.Upload.Files[0].Content != raw || out.Upload.Files[0].SHA256 != hex.EncodeToString(sum[:]) || out.Upload.Files[0].Bytes != len(raw) || out.Upload.Files[0].Rows != 1 {
 		t.Fatal("original bytes/BOM/CRLF were modified")
 	}
-	if out.Upload.Config.CorrelationField != "kurogaki_verification_id" || out.Upload.Config.TimestampField != "timestamp" {
+	if out.Upload.Config.CorrelationField != "liminwall_verification_id" || out.Upload.Config.TimestampField != "timestamp" {
 		t.Fatal("defaults missing")
 	}
 	if !out.WindowStart.Equal(in.CoverageStart) || !out.WindowEnd.Equal(in.CoverageEnd) {
@@ -92,7 +92,7 @@ func TestPurpleUploadDottedPrecedenceAndExactNumbers(t *testing.T) {
 	q := uploadQuery()
 	c := uploadConfig()
 	c.ActionField = "policy.action"
-	raw := fmt.Sprintf(`{"id":9007199254740993,"timestamp":%q,"kurogaki_verification_id":%q,"policy.action":"blocked","policy":{"action":"allowed"},"sequence":123456789012345678901234567890}`, q.Start.Add(time.Second).Format(time.RFC3339Nano), q.CorrelationID)
+	raw := fmt.Sprintf(`{"id":9007199254740993,"timestamp":%q,"liminwall_verification_id":%q,"policy.action":"blocked","policy":{"action":"allowed"},"sequence":123456789012345678901234567890}`, q.Start.Add(time.Second).Format(time.RFC3339Nano), q.CorrelationID)
 	out, err := ParseUpload(c, uploadInput(q, raw), q)
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestPurpleUploadFiltersUnrelatedAndOutOfWindowEvents(t *testing.T) {
 
 func TestPurpleUploadMissingFieldsAndUnknownActions(t *testing.T) {
 	q := uploadQuery()
-	raw := uploadEvent(q, "status-only", "403") + "\n{}\n" + fmt.Sprintf(`{"id":"bad-time","kurogaki_verification_id":%q,"timestamp":"not-a-date"}`, q.CorrelationID)
+	raw := uploadEvent(q, "status-only", "403") + "\n{}\n" + fmt.Sprintf(`{"id":"bad-time","liminwall_verification_id":%q,"timestamp":"not-a-date"}`, q.CorrelationID)
 	out, err := ParseUpload(uploadConfig(), uploadInput(q, raw), q)
 	if err != nil {
 		t.Fatal(err)
@@ -264,7 +264,7 @@ func TestPurpleUploadLimitsAndSafeConfig(t *testing.T) {
 	if _, err := ParseUpload(uploadConfig(), in, q); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("byte cap: %v", err)
 	}
-	for _, c := range []FileConfig{{}, {Label: strings.Repeat("あ", 121)}, {Label: "x", ActionField: "action; exec"}, {Label: "x", EventIDField: strings.Repeat("x", 129)}, {Label: "x", TimestampField: "kurogaki_verification_id"}} {
+	for _, c := range []FileConfig{{}, {Label: strings.Repeat("あ", 121)}, {Label: "x", ActionField: "action; exec"}, {Label: "x", EventIDField: strings.Repeat("x", 129)}, {Label: "x", TimestampField: "liminwall_verification_id"}} {
 		if _, err := ValidateFileConfig(c); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("unsafe config accepted: %+v %v", c, err)
 		}
@@ -278,7 +278,7 @@ func TestPurpleUploadLimitsAndSafeConfig(t *testing.T) {
 
 func TestPurpleUploadArrayReportsPhysicalLinesAndCapsDetails(t *testing.T) {
 	q := uploadQuery()
-	raw := "[\n  " + uploadEvent(q, "first", "allowed") + ",\n\n  {\n    \"kurogaki_verification_id\":\"" + q.CorrelationID + "\",\n    \"timestamp\":\"invalid\"\n  },\n  " + uploadEvent(q, "last", "blocked") + "\n]"
+	raw := "[\n  " + uploadEvent(q, "first", "allowed") + ",\n\n  {\n    \"liminwall_verification_id\":\"" + q.CorrelationID + "\",\n    \"timestamp\":\"invalid\"\n  },\n  " + uploadEvent(q, "last", "blocked") + "\n]"
 	in := uploadInput(q, raw)
 	in.AuditFile.Name = "multiline.json"
 	out, err := ParseUpload(uploadConfig(), in, q)
@@ -318,7 +318,7 @@ func TestPurpleUploadArrayReportsPhysicalLinesAndCapsDetails(t *testing.T) {
 func TestPurpleUploadArrayCSVAndJSONLAreEquivalent(t *testing.T) {
 	q := uploadQuery()
 	event := uploadEvent(q, "one", "allow")
-	inputs := []UploadFile{{Name: "a.json", Content: "[" + event + "]"}, {Name: "a.ndjson", Content: event}, {Name: "a.txt", Content: fmt.Sprintf("id,timestamp,kurogaki_verification_id,action\none,%s,%s,allow\n", q.Start.Add(time.Second).Format(time.RFC3339Nano), q.CorrelationID)}}
+	inputs := []UploadFile{{Name: "a.json", Content: "[" + event + "]"}, {Name: "a.ndjson", Content: event}, {Name: "a.txt", Content: fmt.Sprintf("id,timestamp,liminwall_verification_id,action\none,%s,%s,allow\n", q.Start.Add(time.Second).Format(time.RFC3339Nano), q.CorrelationID)}}
 	for _, file := range inputs {
 		in := uploadInput(q, "")
 		in.AuditFile = file

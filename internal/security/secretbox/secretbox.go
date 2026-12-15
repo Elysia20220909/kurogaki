@@ -9,9 +9,9 @@
 // Stored forms, text and self-describing so a column can hold a legacy plaintext
 // value, an enc:v1: value, or an enc:v2: value during migration:
 //
-//   - enc:v2: (current, RFC 0008): HKDF-SHA3-512 subkey ("kurogaki/secretbox/v2/" + purpose) + AES-256-GCM
+//   - enc:v2: (current, RFC 0008): HKDF-SHA3-512 subkey ("liminwall/secretbox/v2/" + purpose) + AES-256-GCM
 //     "enc:v2:" + base64url-nopad( nonce[12] || ciphertext || tag[16] )
-//   - enc:v1: (legacy, RFC 0006): HKDF-SHA256 subkey ("kurogaki/secretbox/v1/" + purpose) + AES-256-GCM
+//   - enc:v1: (legacy, RFC 0006): HKDF-SHA256 subkey ("liminwall/secretbox/v1/" + purpose) + AES-256-GCM
 //     "enc:v1:" + base64url-nopad( nonce[12] || ciphertext || tag[16] )
 //
 // Errors never carry the plaintext, the stored value, or key material.
@@ -40,8 +40,8 @@ const (
 	// MinMasterLen is the shortest master key New accepts.
 	MinMasterLen = 32
 	// subkeyInfoV1 and subkeyInfoV2 are domain-separated HKDF info prefixes.
-	subkeyInfoV1 = "kurogaki/secretbox/v1/"
-	subkeyInfoV2 = "kurogaki/secretbox/v2/"
+	subkeyInfoV1 = "liminwall/secretbox/v1/"
+	subkeyInfoV2 = "liminwall/secretbox/v2/"
 )
 
 var (

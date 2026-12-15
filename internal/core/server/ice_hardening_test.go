@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
-	"github.com/Elysia20220909/kurogaki/internal/security/pqarchive"
+	"github.com/Elysia20220909/liminwall/internal/containment/ice"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/security/pqarchive"
 )
 
 // TestICERunnerLockdownResyncAcrossRunnerRestart verifies that when the server
@@ -109,8 +109,8 @@ func TestICERunnerLockdownResyncAcrossRunnerRestart(t *testing.T) {
 }
 
 // TestICEEvidenceKeyDirAutoDiscoveryAndStrictPQFailClosed verifies:
-//  1. <keyDir>/archive-pq.pub.pem is auto-discovered when KUROGAKI_ARCHIVE_PQ_PUBKEY is unset.
-//  2. KUROGAKI_ICE_REQUIRE_PQ_EVIDENCE=1 fails closed and refuses plaintext .json output
+//  1. <keyDir>/archive-pq.pub.pem is auto-discovered when LIMINWALL_ARCHIVE_PQ_PUBKEY is unset.
+//  2. LIMINWALL_ICE_REQUIRE_PQ_EVIDENCE=1 fails closed and refuses plaintext .json output
 //     when no valid PQ public key is available.
 func TestICEEvidenceKeyDirAutoDiscoveryAndStrictPQFailClosed(t *testing.T) {
 	s, handler, keyDir := newICEEvidenceTestServer(t)
@@ -181,16 +181,16 @@ func TestICEEvidenceKeyDirAutoDiscoveryAndStrictPQFailClosed(t *testing.T) {
 }
 
 // TestICELiminalReverseProxyClientSeparationAndUntrustedHeaderWarning verifies:
-//  1. When KUROGAKI_TRUSTED_PROXIES is unset and forwarding headers arrive, ICE
+//  1. When LIMINWALL_TRUSTED_PROXIES is unset and forwarding headers arrive, ICE
 //     reports untrusted_proxy_headers_seen + untrusted_proxy_peer so operators
 //     immediately notice misconfiguration.
-//  2. When KUROGAKI_TRUSTED_PROXIES includes the proxy IP, decoy hits behind the
+//  2. When LIMINWALL_TRUSTED_PROXIES includes the proxy IP, decoy hits behind the
 //     same proxy are cleanly attributed to distinct client IPs from X-Forwarded-For.
 func TestICELiminalReverseProxyClientSeparationAndUntrustedHeaderWarning(t *testing.T) {
 	prev := TrustedProxies
 	t.Cleanup(func() { TrustedProxies = prev })
 
-	// Scenario A: Proxy headers arrive while KUROGAKI_TRUSTED_PROXIES is empty.
+	// Scenario A: Proxy headers arrive while LIMINWALL_TRUSTED_PROXIES is empty.
 	TrustedProxies = nil
 	s1, baseHandler1, _ := newICEEvidenceTestServer(t)
 	h1 := s1.iceLiminalGate(baseHandler1)
@@ -211,7 +211,7 @@ func TestICELiminalReverseProxyClientSeparationAndUntrustedHeaderWarning(t *test
 			st1.UntrustedProxyHeadersSeen, st1.UntrustedProxyPeer)
 	}
 
-	// Scenario B: KUROGAKI_TRUSTED_PROXIES configured with proxy IP 10.0.0.5/32.
+	// Scenario B: LIMINWALL_TRUSTED_PROXIES configured with proxy IP 10.0.0.5/32.
 	TrustedProxies = []netip.Prefix{netip.MustParsePrefix("10.0.0.5/32")}
 	s2, baseHandler2, _ := newICEEvidenceTestServer(t)
 	h2 := s2.iceLiminalGate(baseHandler2)
@@ -248,9 +248,9 @@ func TestICELiminalReverseProxyClientSeparationAndUntrustedHeaderWarning(t *test
 	}
 }
 
-// TestValidateICEStartupConfigFailFast verifies that KUROGAKI_ICE_REQUIRE_PQ_EVIDENCE=1
+// TestValidateICEStartupConfigFailFast verifies that LIMINWALL_ICE_REQUIRE_PQ_EVIDENCE=1
 // refuses server startup immediately when no valid PQ public key is configured,
-// and succeeds when either <keyDir>/archive-pq.pub.pem or KUROGAKI_ARCHIVE_PQ_PUBKEY is valid.
+// and succeeds when either <keyDir>/archive-pq.pub.pem or LIMINWALL_ARCHIVE_PQ_PUBKEY is valid.
 func TestValidateICEStartupConfigFailFast(t *testing.T) {
 	keyDir := t.TempDir()
 	t.Setenv(archivePQPubKeyVar, "")

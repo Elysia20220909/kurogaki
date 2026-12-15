@@ -1,7 +1,7 @@
 """update.sh の carry_jwt_key（jwt.key を鍵のボリュームへ引き継ぐ）の試験。
 
 本物の docker は呼ばない。PATH の先頭に偽の docker を置き、コンテナの /app と
-鍵のボリューム（kurogaki-keys）を一時フォルダーで表す。鍵のボリュームへ書く側の
+鍵のボリューム（liminwall-keys）を一時フォルダーで表す。鍵のボリュームへ書く側の
 シェル（`docker compose run ... sh -c`）は、パスを一時フォルダーへ置き換えて、
 この機械の sh でそのまま動かす。標準ライブラリだけを使い、ネットワークには接続しない。
 """
@@ -52,9 +52,9 @@ FAKE_DOCKER = textwrap.dedent(r"""
           exit 0 ;;
         exec)
           [ "${1:-}" = -T ] && shift
-          [ "${1:-}" = kurogaki ] || exit 99
+          [ "${1:-}" = liminwall ] || exit 99
           shift
-          flag running || { echo "service \"kurogaki\" is not running" >&2; exit 1; }
+          flag running || { echo "service \"liminwall\" is not running" >&2; exit 1; }
           cmd=("$1"); shift
           for a in "$@"; do cmd+=("$(map "$a")"); done
           if [ "${cmd[0]}" = cat ] && flag send_partial; then half "${cmd[1]}"; exit 1; fi
@@ -119,7 +119,7 @@ def find_bash():
 
 class CarryJWTKeyTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="kurogaki-update-sh-")
+        self.temp = tempfile.TemporaryDirectory(prefix="liminwall-update-sh-")
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
         self.state = root / "state"
@@ -304,7 +304,7 @@ class JWTKeyPutTests(unittest.TestCase):
     """
 
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="kurogaki-update-sh-put-")
+        self.temp = tempfile.TemporaryDirectory(prefix="liminwall-update-sh-put-")
         self.addCleanup(self.temp.cleanup)
         self.volume = Path(self.temp.name) / "volume"
         self.volume.mkdir()

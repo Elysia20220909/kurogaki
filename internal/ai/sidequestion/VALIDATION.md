@@ -36,7 +36,7 @@
 - TypeScript とプロダクションビルド: 通過（根拠 `npx tsc --noEmit`、`npm run build`）。
 - 新しく追加したフロントエンドモジュールの Biome 検査: 通過（根拠 `biome check`、新しいモジュール 3 つ）。
 
-別に捨ててよいデータベースに `KUROGAKI_PG_DSN` を設定すると、自動検査を再現できます（運用 DB を指さないでください）:
+別に捨ててよいデータベースに `LIMINWALL_PG_DSN` を設定すると、自動検査を再現できます（運用 DB を指さないでください）:
 
 ```sh
 go test -race ./agent ./db ./server ./sidequestion ./llmrec ./llmpool \

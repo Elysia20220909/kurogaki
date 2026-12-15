@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Reproducible consistency test for the Kurogaki ATT&CK coverage layer
-# (../../attack/kurogaki_navigator_layer.json). A coverage layer that drifts from the
+# Reproducible consistency test for the Liminwall ATT&CK coverage layer
+# (../../attack/liminwall_navigator_layer.json). A coverage layer that drifts from the
 # rules it claims to cover is worse than none, so this turns "these rules cover
 # these ATT&CK techniques" from a claim into something a reviewer can re-run from
 # source. It catches the realistic regression: a rule is added, removed, or

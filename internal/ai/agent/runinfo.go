@@ -3,7 +3,7 @@ package agent
 import (
 	"context"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // RunInfo identifies WHICH run a tool call belongs to. Tool assembly only receives

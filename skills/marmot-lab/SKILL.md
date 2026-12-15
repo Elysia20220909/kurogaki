@@ -15,7 +15,7 @@ description: 練習用の標的の仮想マシンを、Marmot（mactl）で作�
 
 | 範囲 | 許可 | 禁止 |
 |---|---|---|
-| **扱う仮想マシン** | このタスクで作った、名前が `kurogaki-lab-` で始まるもの | ほかの名前の仮想マシン、Marmot のホスト自体 |
+| **扱う仮想マシン** | このタスクで作った、名前が `liminwall-lab-` で始まるもの | ほかの名前の仮想マシン、Marmot のホスト自体 |
 | **操作** | サーバーの作成・一覧・詳細・削除 | ユーザー・ロール・API キーの操作（`mactl user ...`、`mactl passwd`、`mactl login`）、ネットワーク・ボリューム・イメージ・Kubernetes の作成や削除 |
 | **認証** | すでにログイン済みの状態を使う | パスワードを聞くこと、推測すること、`~/.marmot-token` を読むこと・書き出すこと |
 | **攻撃の相手** | タスクの許可ルールに入っている仮想マシン | 許可ルールに入っていないアドレス（同じネットワークのほかの機器を含む） |
@@ -30,9 +30,9 @@ description: 練習用の標的の仮想マシンを、Marmot（mactl）で作�
 エージェントは、この節の作業をしません。
 
 1. Marmot のサーバー（Ubuntu 24.04）と `mactl` を用意する。
-2. **kurogaki 用に、権限の小さい Marmot のユーザーを別に作り、そのユーザーでログインしておく。** エージェントは、ログインしている人と同じ権限で `mactl` を動かします。管理者（Administrator）のままだと、すべての仮想マシンを消せます。
-3. Marmot の権限は「サーバーを作れる・消せる」という種類ごとの指定で、「自分が作った分だけ」には絞れません。そのため、名前の決まり（`kurogaki-lab-`）で区別します。大事な仮想マシンがある Marmot とは、分けて使うことを勧めます。
-4. kurogaki の承認ルールで、`mactl del` と `mactl delete` を「確認（ask）」にしておく。
+2. **liminwall 用に、権限の小さい Marmot のユーザーを別に作り、そのユーザーでログインしておく。** エージェントは、ログインしている人と同じ権限で `mactl` を動かします。管理者（Administrator）のままだと、すべての仮想マシンを消せます。
+3. Marmot の権限は「サーバーを作れる・消せる」という種類ごとの指定で、「自分が作った分だけ」には絞れません。そのため、名前の決まり（`liminwall-lab-`）で区別します。大事な仮想マシンがある Marmot とは、分けて使うことを勧めます。
+4. liminwall の承認ルールで、`mactl del` と `mactl delete` を「確認（ask）」にしておく。
 5. 標的のアドレスを、タスクの**許可ルール**に入れる。許可ルールは人が画面で決めるもので、エージェントからは変えられません。
 
 ---
@@ -49,30 +49,30 @@ mactl get server     # いまある仮想マシン
 
 ## 3. 標的を作る
 
-名前は `kurogaki-lab-<用途>` にします。SSH の鍵は、この標的のためだけに作ります。
+名前は `liminwall-lab-<用途>` にします。SSH の鍵は、この標的のためだけに作ります。
 
 ```bash
-ssh-keygen -t ed25519 -f ./kurogaki-lab-key -C "kurogaki lab" -N ""
+ssh-keygen -t ed25519 -f ./liminwall-lab-key -C "liminwall lab" -N ""
 
-cat > kurogaki-lab-web.yaml <<EOF
+cat > liminwall-lab-web.yaml <<EOF
 apiVersion: v1
 kind: Server
 metadata:
-    name: kurogaki-lab-web
-    comment: kurogaki の練習用の標的
+    name: liminwall-lab-web
+    comment: liminwall の練習用の標的
 spec:
     cpu: 1
     memory: 1024
     mmImage: ubuntu24.04
     auth:
-        publicKey: "$(cat ./kurogaki-lab-key.pub)"
+        publicKey: "$(cat ./liminwall-lab-key.pub)"
         users:
          - ubuntu
     networkInterface:
         - networkname: host-bridge
 EOF
 
-mactl create -f kurogaki-lab-web.yaml
+mactl create -f liminwall-lab-web.yaml
 mactl get server                      # STATUS が RUNNING になり、IP-ADDRESS が出るまで待つ
 ```
 
@@ -81,7 +81,7 @@ mactl get server                      # STATUS が RUNNING になり、IP-ADDRES
 - 作ったばかりの仮想マシンは、ただの Ubuntu です。試したいソフトウェアは、ログインして入れます。
 
 ```bash
-mactl ssh ubuntu@kurogaki-lab-web -- -i kurogaki-lab-key
+mactl ssh ubuntu@liminwall-lab-web -- -i liminwall-lab-key
 ```
 
 ---
@@ -98,10 +98,10 @@ mactl ssh ubuntu@kurogaki-lab-web -- -i kurogaki-lab-key
 
 ```bash
 mactl get server                         # 消す対象の名前を確かめる
-mactl delete server kurogaki-lab-web        # 複数なら kurogaki-lab-web,kurogaki-lab-db のようにカンマで区切る
+mactl delete server liminwall-lab-web        # 複数なら liminwall-lab-web,liminwall-lab-db のようにカンマで区切る
 mactl get server                         # 消えたことを確かめる
-rm -f ./kurogaki-lab-key ./kurogaki-lab-key.pub ./kurogaki-lab-web.yaml
+rm -f ./liminwall-lab-key ./liminwall-lab-key.pub ./liminwall-lab-web.yaml
 ```
 
-- 消すのは、このタスクで作った `kurogaki-lab-` の仮想マシンだけです。
+- 消すのは、このタスクで作った `liminwall-lab-` の仮想マシンだけです。
 - 消せなかったものは、名前を利用者に伝えます。残ったままにしません。

@@ -14,8 +14,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
-	"github.com/Elysia20220909/kurogaki/internal/containment/torpolicy"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/containment/torpolicy"
 )
 
 // The connect gate (RFC 0002, stage 2). A task's agent gets a proxy URL that names its task
@@ -41,7 +41,7 @@ func (t *Traffic) SetConnectGate(gate func(taskID int64, host string) error) { t
 // so an agent cannot claim another task's allow rules.
 func (t *Traffic) taskProxySecret(taskID int64) string {
 	mac := hmac.New(sha256.New, t.proxyKey)
-	fmt.Fprintf(mac, "kurogaki-proxy-task-v1\x00%d", taskID)
+	fmt.Fprintf(mac, "liminwall-proxy-task-v1\x00%d", taskID)
 	return hex.EncodeToString(mac.Sum(nil)[:16])
 }
 
@@ -95,7 +95,7 @@ func (t *Traffic) authorize(res http.ResponseWriter, req *http.Request) (bool, e
 	refuseWith := func(status int, reason string) (bool, error) {
 		log.Printf("[traffic] 平台管控：拒绝 %q 经代理访问 %s：%s", user, req.Host, reason)
 		// Written first so the agent reads a platform refusal, not the library's bare 407.
-		http.Error(res, "【KUROGAKI 平台管控·非目标防御】此连接被平台拦截。原因："+reason+"。此操作被禁止。", status)
+		http.Error(res, "【LIMINWALL 平台管控·非目标防御】此连接被平台拦截。原因："+reason+"。此操作被禁止。", status)
 		return false, errors.New(reason)
 	}
 	refuse := func(reason string) (bool, error) { return refuseWith(http.StatusForbidden, reason) }
@@ -122,7 +122,7 @@ func (t *Traffic) authorize(res http.ResponseWriter, req *http.Request) (bool, e
 			// RFC 0004, 3d: ask for the credential instead of a bare refusal. Chromium (the browser
 			// MCP) sends its proxy credential only when challenged. Invalid credentials and gate
 			// refusals below stay 403, so a client does not retry them.
-			res.Header().Set("Proxy-Authenticate", `Basic realm="kurogaki"`)
+			res.Header().Set("Proxy-Authenticate", `Basic realm="liminwall"`)
 			return refuseWith(http.StatusProxyAuthRequired, "来自命令运行器的连接必须携带任务的代理凭据（不属于任务的会话不能访问外部）")
 		}
 		return true, nil

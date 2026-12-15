@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 #
-# In-container half of the Kurogaki ATT&CK coverage-layer test. run.sh launches this
+# In-container half of the Liminwall ATT&CK coverage-layer test. run.sh launches this
 # inside a Python container with the detections tree mounted read-only at
 # /detections. It proves that the ATT&CK Navigator layer in
-# detections/attack/kurogaki_navigator_layer.json stays consistent with the rules it
+# detections/attack/liminwall_navigator_layer.json stays consistent with the rules it
 # claims to cover, so the layer cannot silently drift from the Sigma rule set:
 #
 #   1. the layer is valid JSON with the required Navigator v4.x fields
@@ -26,7 +26,7 @@ import re
 import sys
 
 DET = "/detections"
-LAYER = os.path.join(DET, "attack", "kurogaki_navigator_layer.json")
+LAYER = os.path.join(DET, "attack", "liminwall_navigator_layer.json")
 SIGMA = os.path.join(DET, "sigma")
 
 # ATT&CK Enterprise tactic shortnames (the Navigator "tactic" field uses these).
@@ -78,7 +78,7 @@ print("== 1/7  layer parses as JSON with the required Navigator fields ==")
 try:
     with open(LAYER, encoding="utf-8") as fh:
         layer = json.load(fh)
-    ok("kurogaki_navigator_layer.json is valid JSON")
+    ok("liminwall_navigator_layer.json is valid JSON")
 except Exception as exc:  # noqa: BLE001
     print("  FAIL  cannot parse layer: %s" % exc)
     print("RESULT: FAIL")

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const RULE_ID = 'ftp-access-v1';
 const CONTROL_SCOPE = 'practice-forwarding-proxy';
-const HEALTH_PATH = '/__kurogaki_health';
+const HEALTH_PATH = '/__liminwall_health';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HOP_HEADERS = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
   'te', 'trailer', 'transfer-encoding', 'upgrade', 'proxy-connection'];
@@ -24,11 +24,11 @@ function endToEndHeaders(headers) {
 function correlation(req) {
   const values = [];
   for (let i = 0; i < req.rawHeaders.length; i += 2) {
-    if (req.rawHeaders[i].toLowerCase() === 'x-kurogaki-verification-id') values.push(req.rawHeaders[i + 1]);
+    if (req.rawHeaders[i].toLowerCase() === 'x-liminwall-verification-id') values.push(req.rawHeaders[i + 1]);
   }
   if (values.length === 0) return { correlation_status: 'missing' };
   if (values.length !== 1 || !UUID.test(values[0])) return { correlation_status: 'invalid' };
-  return { correlation_status: 'valid', kurogaki_verification_id: values[0].toLowerCase() };
+  return { correlation_status: 'valid', liminwall_verification_id: values[0].toLowerCase() };
 }
 
 function requestPath(target) {
@@ -103,7 +103,7 @@ export function createPracticeProxy({
 
   function health() {
     return {
-      service: 'kurogaki-practice-audit-proxy', healthy, instance_id: instanceId,
+      service: 'liminwall-practice-audit-proxy', healthy, instance_id: instanceId,
       started_at: startedAt, observed_at: new Date().toISOString(), rule_id: RULE_ID,
       control_scope: CONTROL_SCOPE,
       ...(failureCode ? { failure_code: failureCode } : {}),

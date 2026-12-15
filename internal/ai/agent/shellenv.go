@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
 )
 
-// エージェントのシェルに渡さない環境変数の決め方。サーバー自身の設定（KUROGAKI_*）と、
+// エージェントのシェルに渡さない環境変数の決め方。サーバー自身の設定（LIMINWALL_*）と、
 // 名前から秘密と分かるものを対象にする。
 //
 // shortcut: これは「env の出力に秘密が混ざって LLM の文脈や記録へ流れる」ことを防ぐだけで、
@@ -21,15 +21,15 @@ var (
 )
 
 // agentEnvKeepVar は、運用者が診断ツール用に置いたキー（SHODAN_API_KEY など）を
-// シェルへ通すための、カンマ区切りの名前の一覧である。KUROGAKI_* は挙げても通さない。
-const agentEnvKeepVar = "KUROGAKI_AGENT_ENV_KEEP"
+// シェルへ通すための、カンマ区切りの名前の一覧である。LIMINWALL_* は挙げても通さない。
+const agentEnvKeepVar = "LIMINWALL_AGENT_ENV_KEEP"
 
 func secretEnvKey(key string, keep map[string]bool) bool {
 	k := strings.ToUpper(key)
 	if k == runner.AddrVar {
 		return false // 秘密ではない。bash の名前で置いた中継が、ランナーの場所を知るために読む
 	}
-	if strings.HasPrefix(k, "KUROGAKI_") {
+	if strings.HasPrefix(k, "LIMINWALL_") {
 		return true
 	}
 	if keep[k] {
@@ -124,19 +124,19 @@ func shellEnvWithRunner(dir, proxyAddr, caCert string, target RunnerTarget) []st
 	}
 	out = append(out, proxyEnv(proxyAddr, caCert)...)
 	if target.Override {
-		// Place after SecretBlanks so per-task KUROGAKI_RUNNER_ADDR / KUROGAKI_RUNNER_TOKEN
-		// override server env (or blank KUROGAKI_RUNNER_ADDR="" for fail-closed exit 126).
-		// runner.forwardEnv never passes KUROGAKI_* into the runner container.
+		// Place after SecretBlanks so per-task LIMINWALL_RUNNER_ADDR / LIMINWALL_RUNNER_TOKEN
+		// override server env (or blank LIMINWALL_RUNNER_ADDR="" for fail-closed exit 126).
+		// runner.forwardEnv never passes LIMINWALL_* into the runner container.
 		out = append(out, runner.AddrVar+"="+target.Addr, runner.TokenVar+"="+target.Token)
 	} else if runner.Installed {
 		// Pass the shared runner relay token only to the server-side bash relay
-		// (never in hostexec mode; runner.forwardEnv strips KUROGAKI_* before exec).
+		// (never in hostexec mode; runner.forwardEnv strips LIMINWALL_* before exec).
 		if tok := runner.DefaultToken(); tok != "" {
 			out = append(out, runner.TokenVar+"="+tok)
 		}
 	}
 	if abs, err := filepath.Abs(dir); runner.Installed && dir != "" && err == nil {
-		out = append(out, runner.DirVar+"="+abs) // 秘密を空にする指定（KUROGAKI_*）より後ろに置く
+		out = append(out, runner.DirVar+"="+abs) // 秘密を空にする指定（LIMINWALL_*）より後ろに置く
 	}
 	return out
 }

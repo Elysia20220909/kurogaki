@@ -1,4 +1,4 @@
-"""KUROGAKI_RUNNER_RUNTIME 条件付きオーバーレイと fail-closed 検証（#246）の単体試験。
+"""LIMINWALL_RUNNER_RUNTIME 条件付きオーバーレイと fail-closed 検証（#246）の単体試験。
 
 docker デーモンやネットワークは使わず、偽の docker コマンドで scripts/local-start.sh の
 分岐（未指定・登録済みランタイム・未登録ランタイム拒否・起動後不一致拒否）を確かめる。
@@ -58,7 +58,7 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
         self.sh = find_sh()
         if not self.sh:
             self.skipTest("POSIX sh is not available")
-        self.tmp = Path(tempfile.mkdtemp(prefix="kurogaki-rt-test-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="liminwall-rt-test-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
         # Minimal fake repo copy containing local-start.sh and compose files.
@@ -79,10 +79,10 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
         env = os.environ.copy()
         env["PATH"] = f"{self.bin_dir}{os.pathsep}{env.get('PATH', '')}"
         env["FAKE_DOCKER_LOG"] = str(self.log_file)
-        env["KUROGAKI_OFFENSIVE"] = "1"
-        env.pop("KUROGAKI_RUNNER_RUNTIME", None)
-        env.pop("KUROGAKI_BROWSER_RUNNER", None)
-        env.pop("KUROGAKI_TASK_CONTAINERS", None)
+        env["LIMINWALL_OFFENSIVE"] = "1"
+        env.pop("LIMINWALL_RUNNER_RUNTIME", None)
+        env.pop("LIMINWALL_BROWSER_RUNNER", None)
+        env.pop("LIMINWALL_TASK_CONTAINERS", None)
         env.update(extra_env)
         return subprocess.run(
             [self.sh, str(self.tmp / "scripts" / "dev" / "local-start.sh")],
@@ -103,7 +103,7 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
 
     def test_valid_runtime_adds_overlay_and_verifies_post_inspect(self):
         res = self.run_start({
-            "KUROGAKI_RUNNER_RUNTIME": "runsc",
+            "LIMINWALL_RUNNER_RUNTIME": "runsc",
             "FAKE_RUNTIMES": "runc runsc ",
             "FAKE_INSPECT_RUNTIME": "runsc",
         })
@@ -114,7 +114,7 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
 
     def test_missing_runtime_fails_closed_before_up(self):
         res = self.run_start({
-            "KUROGAKI_RUNNER_RUNTIME": "runsc",
+            "LIMINWALL_RUNNER_RUNTIME": "runsc",
             "FAKE_RUNTIMES": "runc ",
         })
         self.assertNotEqual(res.returncode, 0)
@@ -124,7 +124,7 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
 
     def test_post_inspect_mismatch_fails_closed(self):
         res = self.run_start({
-            "KUROGAKI_RUNNER_RUNTIME": "runsc",
+            "LIMINWALL_RUNNER_RUNTIME": "runsc",
             "FAKE_RUNTIMES": "runc runsc ",
             "FAKE_INSPECT_RUNTIME": "runc",
         })
@@ -135,7 +135,7 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
         self.assertRegex(log, r"(?m)^compose .*-f deploy/compose/runner-runtime\.yml.* stop runner$")
 
     def test_unreachable_daemon_fails_closed_before_up(self):
-        res = self.run_start({"KUROGAKI_RUNNER_RUNTIME": "runsc", "FAKE_INFO_FAILS": "1"})
+        res = self.run_start({"LIMINWALL_RUNNER_RUNTIME": "runsc", "FAKE_INFO_FAILS": "1"})
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("runsc", res.stderr)
         log = self.log_file.read_text(encoding="utf-8")
@@ -148,7 +148,7 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
                 if self.log_file.exists():
                     self.log_file.unlink()
                 res = self.run_start({
-                    "KUROGAKI_RUNNER_RUNTIME": name,
+                    "LIMINWALL_RUNNER_RUNTIME": name,
                     "FAKE_RUNTIMES": runtimes,
                     "FAKE_INSPECT_RUNTIME": name,
                 })
@@ -162,9 +162,9 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
             with self.subTest(name=name):
                 if self.log_file.exists():
                     self.log_file.unlink()
-                res = self.run_start({"KUROGAKI_RUNNER_RUNTIME": name, "FAKE_RUNTIMES": "runc runsc "})
+                res = self.run_start({"LIMINWALL_RUNNER_RUNTIME": name, "FAKE_RUNTIMES": "runc runsc "})
                 self.assertNotEqual(res.returncode, 0)
-                self.assertIn("Invalid KUROGAKI_RUNNER_RUNTIME", res.stderr)
+                self.assertIn("Invalid LIMINWALL_RUNNER_RUNTIME", res.stderr)
                 log = self.log_file.read_text(encoding="utf-8") if self.log_file.exists() else ""
                 self.assertEqual(log, "", "docker must not be called for an invalid name")
 
@@ -173,14 +173,14 @@ class RunnerRuntimeOverlayTests(unittest.TestCase):
         text = (ROOT / "deploy/compose/runner.yml").read_text(encoding="utf-8")
         self.assertNotRegex(text, r"(?m)^\s*runtime\s*:")
         overlay = (ROOT / "deploy/compose/runner-runtime.yml").read_text(encoding="utf-8")
-        self.assertRegex(overlay, r"(?m)^\s+runtime: \$\{KUROGAKI_RUNNER_RUNTIME:\?")
+        self.assertRegex(overlay, r"(?m)^\s+runtime: \$\{LIMINWALL_RUNNER_RUNTIME:\?")
 
     def test_browser_runner_overlay_is_opt_in(self):
         res_off = self.run_start({})
         self.assertEqual(res_off.returncode, 0, res_off.stderr)
         self.assertNotIn("deploy/compose/browser-runner.yml", self.log_file.read_text(encoding="utf-8"))
         self.log_file.unlink()
-        res_on = self.run_start({"KUROGAKI_BROWSER_RUNNER": "1"})
+        res_on = self.run_start({"LIMINWALL_BROWSER_RUNNER": "1"})
         self.assertEqual(res_on.returncode, 0, res_on.stderr)
         self.assertIn("deploy/compose/browser-runner.yml", self.log_file.read_text(encoding="utf-8"))
 

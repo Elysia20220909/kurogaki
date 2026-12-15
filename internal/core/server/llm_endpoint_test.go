@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // 保存済みの API Key が、保存したときと違う宛先へ送られないことを確かめる（#106）。

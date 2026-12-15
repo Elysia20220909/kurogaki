@@ -37,7 +37,7 @@ func Install() (cleanup func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	dir, err := os.MkdirTemp("", "kurogaki-relay-")
+	dir, err := os.MkdirTemp("", "liminwall-relay-")
 	if err != nil {
 		return nil, err
 	}
@@ -67,12 +67,12 @@ const (
 
 func relay(addr string, args []string, dir string, env []string, stdin *os.File, stdout, stderr io.Writer) int {
 	if addr == "" {
-		fmt.Fprintf(stderr, "【Kurogaki】コマンドを実行できません: ランナーが設定されていません（%s）。この構成では、コマンドをサーバーと同じ場所では実行しません。\n", AddrVar)
+		fmt.Fprintf(stderr, "【Liminwall】コマンドを実行できません: ランナーが設定されていません（%s）。この構成では、コマンドをサーバーと同じ場所では実行しません。\n", AddrVar)
 		return exitNoRunner
 	}
 	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
 	if err != nil {
-		fmt.Fprintf(stderr, "【Kurogaki】コマンドを実行できません: ランナーに接続できません（%v）。\n", err)
+		fmt.Fprintf(stderr, "【Liminwall】コマンドを実行できません: ランナーに接続できません（%v）。\n", err)
 		return exitNoRunner
 	}
 	defer conn.Close()
@@ -122,7 +122,7 @@ func relay(addr string, args []string, dir string, env []string, stdin *os.File,
 		}()
 	}
 	if err := send(start); err != nil {
-		fmt.Fprintf(stderr, "【Kurogaki】コマンドを実行できません: ランナーへ送れません（%v）。\n", err)
+		fmt.Fprintf(stderr, "【Liminwall】コマンドを実行できません: ランナーへ送れません（%v）。\n", err)
 		return exitNoRunner
 	}
 	go func() {
@@ -142,7 +142,7 @@ func relay(addr string, args []string, dir string, env []string, stdin *os.File,
 	for {
 		var m msg
 		if err := dec.Decode(&m); err != nil {
-			fmt.Fprintf(stderr, "\n【Kurogaki】ランナーとの接続が切れました（%v）。\n", err)
+			fmt.Fprintf(stderr, "\n【Liminwall】ランナーとの接続が切れました（%v）。\n", err)
 			return exitLost
 		}
 		switch m.Kind {
@@ -192,7 +192,7 @@ func writeLockdownMarker(path string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".kurogaki-runner-ice-*")
+	tmp, err := os.CreateTemp(dir, ".liminwall-runner-ice-*")
 	if err != nil {
 		return err
 	}
@@ -535,7 +535,7 @@ func isSelfOrLoopbackPeer(remote net.Addr) bool {
 }
 
 // ServeWithLockdownFile is Serve with an explicit persistent/read-only lockdown
-// marker path (used by `kurogaki runner -lockdown-file` so no KUROGAKI_* env vars
+// marker path (used by `liminwall runner -lockdown-file` so no LIMINWALL_* env vars
 // are needed inside the runner container).
 func ServeWithLockdownFile(ln net.Listener, dataDir, lockdownFile string) error {
 	return ServeWithOptions(ln, dataDir, ServeOptions{LockdownFile: lockdownFile})
@@ -597,7 +597,7 @@ func handleWithOptions(stopObs <-chan struct{}, conn net.Conn, dataDir string, s
 	if opts.Token != "" && subtle.ConstantTimeCompare([]byte(h.Token), []byte(opts.Token)) != 1 {
 		log.Printf("[runner] rejected unauthenticated relay frame (kind=%d, peer=%v)", h.Kind, conn.RemoteAddr())
 		if h.Kind == kStart {
-			_ = send(msg{Kind: kStderr, Data: []byte("【Kurogaki】ランナー認証に失敗したためコマンド実行を拒否しました。\n")})
+			_ = send(msg{Kind: kStderr, Data: []byte("【Liminwall】ランナー認証に失敗したためコマンド実行を拒否しました。\n")})
 			_ = send(msg{Kind: kExit, Code: exitNoRunner})
 		}
 		return
@@ -661,7 +661,7 @@ func handleWithOptions(stopObs <-chan struct{}, conn net.Conn, dataDir string, s
 		return
 	}
 	if st.isLockedDown() {
-		send(msg{Kind: kStderr, Data: []byte("【KUROGAKI ICE】ABSOLUTE ICE 緊急封鎖中のため、ランナーでのコマンド実行を拒否しました。\n")})
+		send(msg{Kind: kStderr, Data: []byte("【LIMINWALL ICE】ABSOLUTE ICE 緊急封鎖中のため、ランナーでのコマンド実行を拒否しました。\n")})
 		send(msg{Kind: kExit, Code: exitNoRunner})
 		return
 	}
@@ -669,7 +669,7 @@ func handleWithOptions(stopObs <-chan struct{}, conn net.Conn, dataDir string, s
 	// (a link in the HOME's place), and the fallback would be the very thing the link was after.
 	home, err := runHome(dataDir, h.Dir)
 	if err != nil {
-		send(msg{Kind: kStderr, Data: []byte("【Kurogaki】コマンドを実行できません: この実行の HOME（作業用フォルダーの " + HomeDirName + "）を用意できません（" + err.Error() + "）。ほかの実行と共有する HOME では実行しません。\n")})
+		send(msg{Kind: kStderr, Data: []byte("【Liminwall】コマンドを実行できません: この実行の HOME（作業用フォルダーの " + HomeDirName + "）を用意できません（" + err.Error() + "）。ほかの実行と共有する HOME では実行しません。\n")})
 		send(msg{Kind: kExit, Code: exitNoRunner})
 		return
 	}
@@ -685,7 +685,7 @@ func handleWithOptions(stopObs <-chan struct{}, conn net.Conn, dataDir string, s
 	if LandlockExecSupported && (useLandlock || useSeccomp) {
 		exe, exeErr := os.Executable()
 		if exeErr != nil {
-			send(msg{Kind: kStderr, Data: []byte("【Kurogaki】Landlock 実行補助のバイナリを解決できません: " + exeErr.Error() + "\n")})
+			send(msg{Kind: kStderr, Data: []byte("【Liminwall】Landlock 実行補助のバイナリを解決できません: " + exeErr.Error() + "\n")})
 			send(msg{Kind: kExit, Code: exitNoRunner})
 			return
 		}
@@ -758,7 +758,7 @@ func handleWithOptions(stopObs <-chan struct{}, conn net.Conn, dataDir string, s
 		if parentSock >= 0 {
 			_ = unix.Close(parentSock)
 		}
-		send(msg{Kind: kStderr, Data: []byte("【Kurogaki】ランナーでコマンドを起動できません: " + err.Error() + "\n")})
+		send(msg{Kind: kStderr, Data: []byte("【Liminwall】ランナーでコマンドを起動できません: " + err.Error() + "\n")})
 		send(msg{Kind: kExit, Code: exitNoRunner})
 		return
 	}
@@ -771,7 +771,7 @@ func handleWithOptions(stopObs <-chan struct{}, conn net.Conn, dataDir string, s
 	if !st.register(pgid, h.Dir) {
 		_ = syscall.Kill(-pgid, syscall.SIGKILL)
 		wait()
-		send(msg{Kind: kStderr, Data: []byte("【KUROGAKI ICE】ABSOLUTE ICE 緊急封鎖によりプロセスグループを即時終了しました。\n")})
+		send(msg{Kind: kStderr, Data: []byte("【LIMINWALL ICE】ABSOLUTE ICE 緊急封鎖によりプロセスグループを即時終了しました。\n")})
 		send(msg{Kind: kExit, Code: 128 + int(syscall.SIGKILL)})
 		return
 	}

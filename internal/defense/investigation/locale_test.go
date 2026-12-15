@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
-// KUROGAKI_LOCALE=ja: validation text and the static plan switch language, and the
+// LIMINWALL_LOCALE=ja: validation text and the static plan switch language, and the
 // vulnerability-class keyword match also recognises Japanese finding text.
 func TestJapaneseLocale(t *testing.T) {
 	defer locale.SetForTest(locale.JA)()

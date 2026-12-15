@@ -3,7 +3,7 @@ package agent
 import (
 	"context"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // FindingRecorder is injected by the host; agents never synthesize or copy

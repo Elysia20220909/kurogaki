@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/Elysia20220909/kurogaki/internal/security/passwordhash"
+	"github.com/Elysia20220909/liminwall/internal/security/passwordhash"
 )
 
 const argon2idPrefix = "$argon2id$v=19$"
@@ -53,7 +53,7 @@ func (f *passwordUpgradeFixture) post(path, token string, fields map[string]stri
 
 func (f *passwordUpgradeFixture) login(password string) (int, string) {
 	f.t.Helper()
-	return f.post("/api/auth/login", "", map[string]string{"username": "Kurogaki", "password": password})
+	return f.post("/api/auth/login", "", map[string]string{"username": "Liminwall", "password": password})
 }
 
 // sessionWorks reports whether token passes requireAuth.
@@ -464,7 +464,7 @@ func TestPasswordEndpointsAnswer503WhenHashingIsBusy(t *testing.T) {
 		return w
 	}
 	for name, w := range map[string]*httptest.ResponseRecorder{
-		"login":           do("/api/auth/login", "", map[string]string{"username": "Kurogaki", "password": password}),
+		"login":           do("/api/auth/login", "", map[string]string{"username": "Liminwall", "password": password}),
 		"change password": do("/api/auth/change-password", session, map[string]string{"old_password": password, "new_password": rand.Text()}),
 	} {
 		if w.Code != http.StatusServiceUnavailable || !strings.Contains(body(w), authErrPasswordBusy) || strings.Contains(body(w), "token") {
@@ -482,7 +482,7 @@ func TestPasswordEndpointsAnswer503WhenHashingIsBusy(t *testing.T) {
 		t.Errorf("change password while the new hash is busy: %d", w.Code)
 	}
 	// The login itself succeeded; only the upgrade is put off.
-	if w := do("/api/auth/login", "", map[string]string{"username": "Kurogaki", "password": password}); w.Code != http.StatusOK {
+	if w := do("/api/auth/login", "", map[string]string{"username": "Liminwall", "password": password}); w.Code != http.StatusOK {
 		t.Errorf("login while the upgrade is busy: %d", w.Code)
 	}
 	if f.stored() != legacy {

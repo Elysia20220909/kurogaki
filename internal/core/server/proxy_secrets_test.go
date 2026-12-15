@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/traffic"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
-	"github.com/Elysia20220909/kurogaki/internal/security/selfupdate"
+	"github.com/Elysia20220909/liminwall/internal/containment/traffic"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/security/selfupdate"
 )
 
 // RFC 0006, third stage, item 5: the password in the egress proxy URLs kept in

@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // 本文の上限（Issue #185）。実装の定数を写さず、ここに値で固定する。定数を変えるときは、
@@ -189,7 +189,7 @@ func TestDecodeKeepsEmptyBodyAsEOF(t *testing.T) {
 }
 
 // 規則: 初期設定とパスワード変更も、上限を超える本文を 413 で断る。どちらも本文より前に
-// データベースを読むので、本物の settings 表で確かめる（KUROGAKI_AUTH_TEST_PG_DSN が要る）。
+// データベースを読むので、本物の settings 表で確かめる（LIMINWALL_AUTH_TEST_PG_DSN が要る）。
 func TestAuthEntrypointsRejectOversizedBody(t *testing.T) {
 	s, handler, _ := newAuthTestServer(t)
 	s.setupToken = testSetupToken

@@ -3,11 +3,11 @@
 package intercept
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../rust/kurogaki-accel/include
-#cgo LDFLAGS: ${SRCDIR}/../../../rust/kurogaki-accel/target/release/libkurogaki_accel.a
+#cgo CFLAGS: -I${SRCDIR}/../../../rust/liminwall-accel/include
+#cgo LDFLAGS: ${SRCDIR}/../../../rust/liminwall-accel/target/release/libliminwall_accel.a
 #cgo windows LDFLAGS: -lws2_32 -luserenv -lntdll -lbcrypt -lsynchronization
 #cgo linux LDFLAGS: -lm -ldl -lpthread
-#include "kurogaki_accel.h"
+#include "liminwall_accel.h"
 */
 import "C"
 import (
@@ -32,7 +32,7 @@ func foldASCIIUpperDispatch(s string, dst []byte) bool {
 		}
 		return true
 	}
-	return C.kurogaki_ascii_fold_upper(
+	return C.liminwall_ascii_fold_upper(
 		(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(s))),
 		C.size_t(len(s)),
 		(*C.uint8_t)(unsafe.Pointer(&dst[0])),
@@ -54,7 +54,7 @@ func containsAnyLiteralDispatch(hay string, grp *packedLiteralGroup) bool {
 		}
 		return false
 	}
-	return C.kurogaki_contains_any_literal(
+	return C.liminwall_contains_any_literal(
 		(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(hay))),
 		C.size_t(len(hay)),
 		(*C.uint8_t)(unsafe.Pointer(&grp.buf[0])),

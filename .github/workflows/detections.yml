@@ -8,7 +8,7 @@ name: detections
 #
 # 8 つのテストに加えて、ルールではない 3 つのゲートも同じマージゲートで動く。
 #   1. ハーネスの登録の同期チェック（run-all.sh・この CI・ディレクトリの一致）
-#   2. ホストの切り分けツール（detections/triage/kurogaki_host_triage.py）の自己テスト
+#   2. ホストの切り分けツール（detections/triage/liminwall_host_triage.py）の自己テスト
 #   3. 防御ガイド（docs/security/defense.md・docs/security/defense-en.md）の文章中にある Sigma 相関テンプレートの整合チェック
 # どれも 8 つのテストとは別で、run-all.sh も同じものを実行する。
 #
@@ -20,7 +20,7 @@ name: detections
 #
 # detections/ の変更に加え、指標のテストが固定している上流のソースが変わったときにも動く
 # （enrich・selfupdate・guard・db の User-Agent・マーカー・破壊的コマンドのトークン、
-# cmd/kurogaki/main.go の既定の待ち受け・プロキシのポート、internal/containment/traffic/traffic.go の MITM CA 証明書の
+# cmd/liminwall/main.go の既定の待ち受け・プロキシのポート、internal/containment/traffic/traffic.go の MITM CA 証明書の
 # ファイル名、internal/core/db/schema.sql の探索グラフのスキーマの指紋）。ソースの変更が指標を変え、ルールや
 # 指標の一覧が気づかないうちに古くなるのを、マージゲートで捕まえる。この一覧は
 # detections/tests/indicators/check.py が指標から求める集合と一致している必要がある。
@@ -39,7 +39,7 @@ on:
       - "internal/containment/guard/guard.go"
       - "internal/core/db/db.go"
       - "internal/core/db/schema.sql"
-      - "cmd/kurogaki/main.go"
+      - "cmd/liminwall/main.go"
       - "internal/containment/traffic/traffic.go"
       # 3 つ目のゲート（防御テンプレートの整合チェック）が読む 2 ファイル。
       - "docs/security/defense.md"

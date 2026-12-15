@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 	"github.com/google/uuid"
 )
 
@@ -528,7 +528,7 @@ func assessDefenseEvidence(e *DefenseExecution, evidence *securitysource.Evidenc
 	}
 	if inconsistent {
 		reliable = false
-		add("event_inconsistent", "observed", locale.T("実行の相関 ID・イベント時刻・識別子が一貫していません"), locale.T("監査・アラートログに同じ Kurogaki 実行 UUID が記録されているかと、時刻・重複収集の設定を確認してください"))
+		add("event_inconsistent", "observed", locale.T("実行の相関 ID・イベント時刻・識別子が一貫していません"), locale.T("監査・アラートログに同じ Liminwall 実行 UUID が記録されているかと、時刻・重複収集の設定を確認してください"))
 	}
 	if audits == 0 {
 		reliable = false

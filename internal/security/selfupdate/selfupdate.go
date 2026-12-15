@@ -1,4 +1,4 @@
-// Package selfupdate implements Kurogaki 的页面一键更新：从 GitHub Release 拉取新版
+// Package selfupdate implements Liminwall 的页面一键更新：从 GitHub Release 拉取新版
 // 二进制、校验、暂存，并在下次启动时原子换装。
 //
 // 整体分工（见 start.sh / start.bat）：
@@ -12,12 +12,12 @@
 //
 // 一次完整升级经过三次进程启动：
 //
-//	① 旧版 server 收到 /api/update/apply → 下载校验 → 暂存 kurogaki.new → exit 75
-//	② 脚本重新拉起旧版 → Bootstrap 发现 kurogaki.new → 校验+冒烟 → 换装 → exit 75
+//	① 旧版 server 收到 /api/update/apply → 下载校验 → 暂存 liminwall.new → exit 75
+//	② 脚本重新拉起旧版 → Bootstrap 发现 liminwall.new → 校验+冒烟 → 换装 → exit 75
 //	③ 脚本重新拉起，此时已是新版 → Bootstrap 记一次尝试 → 启动成功后清除标记
 //
 // 任何一步失败都退回旧版：② 校验不过就删掉暂存件继续跑旧版；③ 连续 3 次没活到
-// 清除标记（起不来就崩）则自动把 kurogaki.old 换回去。
+// 清除标记（起不来就崩）则自动把 liminwall.old 换回去。
 package selfupdate
 
 import (
@@ -28,7 +28,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // ExitRestart 是"请守护进程重新拉起我"的退出码（EX_TEMPFAIL）。启动脚本看到它
@@ -44,11 +44,11 @@ const maxAttempts = 3
 // 别处，换装逻辑直接失效。
 type Paths struct {
 	Dir     string // 可执行文件所在目录
-	Current string // 当前运行的二进制        kurogaki      / kurogaki.exe
-	New     string // 暂存的新版本            kurogaki.new  / kurogaki.new.exe
-	Sum     string // 新版本的 sha256（hex）  kurogaki.new.sha256 / kurogaki.new.exe.sha256
-	Old     string // 换装前备份的旧版本      kurogaki.old  / kurogaki.old.exe
-	Marker  string // 升级状态标记            kurogaki.upgrade.json
+	Current string // 当前运行的二进制        liminwall      / liminwall.exe
+	New     string // 暂存的新版本            liminwall.new  / liminwall.new.exe
+	Sum     string // 新版本的 sha256（hex）  liminwall.new.sha256 / liminwall.new.exe.sha256
+	Old     string // 换装前备份的旧版本      liminwall.old  / liminwall.old.exe
+	Marker  string // 升级状态标记            liminwall.upgrade.json
 }
 
 // ResolvePaths 按当前可执行文件推导全部升级路径。
@@ -108,7 +108,7 @@ func writeMarker(path string, m marker) error {
 }
 
 // cleanStaged 清掉暂存件。换装成功、校验失败、用户取消都走它，避免残留的
-// kurogaki.new 在下次启动时被重新尝试。
+// liminwall.new 在下次启动时被重新尝试。
 func cleanStaged(p Paths) {
 	_ = os.Remove(p.New)
 	_ = os.Remove(p.Sum)

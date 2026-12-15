@@ -9,15 +9,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/containment/ice"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
-// Kurogaki ICE Liminal Deception Gate (RFC 0009):
+// Liminwall ICE Liminal Deception Gate (RFC 0009):
 //   1. Intercepts built-in decoy paths (/.env, /.git/config, /backup.sql,
 //      /api/debug/*, /api/internal/admin/dump, /api/ice/bypass, and infinite
 //      Liminal Endless Corridors /api/internal/vault/*, /api/debug/corridor/*, /api/shadow/*).
-//   2. Detects verifiable canary tokens (kurogaki_canary_...) replayed via Bearer,
+//   2. Detects verifiable canary tokens (liminwall_canary_...) replayed via Bearer,
 //      X-API-Key, cookie, or query string (Cross-Session Correlation).
 //   3. Intercepts sessions banished into Shadow Mode (Ghost Session / Mirror Hall)
 //      after RED ICE revocation so they never reach real handlers.

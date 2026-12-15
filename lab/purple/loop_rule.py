@@ -17,7 +17,7 @@ from bootstrap_splunk import (APP, INDEX, Client, HTTPError, LabError, content,
 
 ROOT = Path(__file__).resolve().parents[2]
 STATE = ROOT / '.local-runtime/purple-lab'
-PREFIX = 'kurogaki_loop_'
+PREFIX = 'liminwall_loop_'
 OWNER = 'AegisLoop isolated lab rule; '
 FIELDS = frozenset(('method', 'path', 'request_target', 'query_string', 'target',
                     'action', 'status', 'rule_id', 'event_kind', 'matched_rules',
@@ -48,7 +48,7 @@ def validate(rule):
                 raise LabError('条件の値は、制御文字のない 1〜256 文字でなければなりません')
             if not isinstance(c['case_sensitive'], bool):
                 raise LabError('case_sensitive は boolean でなければなりません')
-            if re.search(r'(?i)AEGIS_VERIFY_|X-Kurogaki-Verification|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', c['value']):
+            if re.search(r'(?i)AEGIS_VERIFY_|X-Liminwall-Verification|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', c['value']):
                 raise LabError('実行識別子は検知ルールの条件として使えません')
     return rule
 
@@ -100,21 +100,21 @@ def values(rule, name, enabled_since):
     # index/target/sourcetype/action and window are fixed by this lab adapter.
     # An alert is written by Splunk's real logevent action, never fabricated by
     # the exporter. A request UUID is attribution data, not a rule condition.
-    search = ('index="' + INDEX + '" sourcetype="kurogaki:lab:audit" | fields _raw _time | spath '
+    search = ('index="' + INDEX + '" sourcetype="liminwall:lab:audit" | fields _raw _time | spath '
               '| where _time>=' + f'{enabled_since:.6f}' + ' AND target="purple-lab-target:8080" '
-              '| where isnotnull(id) AND isnotnull(kurogaki_verification_id) '
+              '| where isnotnull(id) AND isnotnull(liminwall_verification_id) '
               '| where ' + expression(rule) + ' '
               '| eval audit_event_id=id, alert_id="' + name + ':".id '
               '| dedup alert_id '
               '| eval alert_payload=json_object("id",alert_id,"event_kind","alert",'
-              '"kurogaki_verification_id",kurogaki_verification_id,"request_uid",request_uid,'
+              '"liminwall_verification_id",liminwall_verification_id,"request_uid",request_uid,'
               '"audit_event_id",id,"timestamp",timestamp,"event_epoch",tonumber(_time),'
               '"alert_created_at",strftime(now(),"%Y-%m-%dT%H:%M:%S.%3N%:z"),'
               '"target",target,"path",path,"action",action,"rule_id",rule_id,'
               '"detection_rule_id","' + name + '","rule_sha256","' + sha + '",'
               '"detection_engine","splunk_saved_search",'
               '"message","AegisLoop structured candidate matched a real native audit") '
-              '| fields alert_id alert_payload audit_event_id kurogaki_verification_id request_uid _time')
+              '| fields alert_id alert_payload audit_event_id liminwall_verification_id request_uid _time')
     return {'search': search, 'description': OWNER + sha, 'disabled': '0',
             'is_scheduled': '1', 'cron_schedule': '* * * * *',
             'dispatch.earliest_time': '-3m', 'dispatch.latest_time': 'now',
@@ -125,7 +125,7 @@ def values(rule, name, enabled_since):
             'alert.expires': '24h', 'alert.severity': '4', 'actions': 'logevent',
             'action.logevent': '1', 'action.logevent.param.event': '$result.alert_payload$',
             'action.logevent.param.index': INDEX,
-            'action.logevent.param.sourcetype': 'kurogaki:lab:alert',
+            'action.logevent.param.sourcetype': 'liminwall:lab:alert',
             'action.logevent.param.source': name,
             'action.logevent.param.host': 'purple-lab-splunk'}
 

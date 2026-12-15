@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // sumsAsset 是 release.yml 生成的校验和清单，覆盖 Release 里全部 zip。
@@ -39,7 +39,7 @@ const (
 // 其余阶段传 -1。
 type Progress func(ph Phase, pct int, msg string)
 
-// Stage 下载指定 Release 的当前平台发布包，校验后把新二进制暂存为 kurogaki.new。
+// Stage 下载指定 Release 的当前平台发布包，校验后把新二进制暂存为 liminwall.new。
 //
 // 走的是完整 zip 而不是裸二进制，理由有两个：现有 Release 的 SHA256SUMS 本来就
 // 只覆盖 zip，走 zip 不需要改 CI，也能兼容已经发布出去的历史版本；zip 里还带着
@@ -261,7 +261,7 @@ func get(ctx context.Context, c *http.Client, rawURL string) (io.ReadCloser, err
 	if err := checkURL(req.URL); err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "kurogaki-selfupdate")
+	req.Header.Set("User-Agent", "liminwall-selfupdate")
 	resp, err := c.Do(req)
 	if err != nil {
 		return nil, err
@@ -273,14 +273,14 @@ func get(ctx context.Context, c *http.Client, rawURL string) (io.ReadCloser, err
 	return resp.Body, nil
 }
 
-// extractBinary 从发布包里取出 kurogaki 可执行文件。
+// extractBinary 从发布包里取出 liminwall 可执行文件。
 //
-// 包内结构是 kurogaki-<版本>-<os>-<arch>/kurogaki，但这里按**基名**匹配而不是拼完整
+// 包内结构是 liminwall-<版本>-<os>-<arch>/liminwall，但这里按**基名**匹配而不是拼完整
 // 路径：版本号在包名里出现过一次，拼错一个字符就整个升级失败，按基名找更耐改。
 func extractBinary(zipPath, dst string) error {
-	want := "kurogaki"
+	want := "liminwall"
 	if runtime.GOOS == "windows" {
-		want = "kurogaki.exe"
+		want = "liminwall.exe"
 	}
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
@@ -326,7 +326,7 @@ func extractZipEntry(entry *zip.File, dst, want string) error {
 // checkWritable 提前确认目录可写。没有这一步，非 root 运行、或二进制被放在系统
 // 目录时，会在下载完几十 MB 之后才在换装那一刻失败。
 func checkWritable(dir string) error {
-	probe, err := os.CreateTemp(dir, ".kurogaki-update-probe-*")
+	probe, err := os.CreateTemp(dir, ".liminwall-update-probe-*")
 	if err != nil {
 		return fmt.Errorf(locale.T("プログラムのディレクトリー %s に書き込めないため、自動アップデートできません(権限を確認するか、手動アップデートを使ってください): %w"), dir, err)
 	}

@@ -10,19 +10,19 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // Repo 是页面一键更新的发布源（owner/name）。必须指向本仓库
-// Elysia20220909/kurogaki。
+// Elysia20220909/liminwall。
 // GET /releases/latest 返回 404，界面会把「还没有正式发布」误报成网络故障。
 //
 // 写死而不是做成配置项：更新源可配等于给任何能改配置的人一条远程代码执行通道，
 // 对一个渗透测试平台来说这个口子开不得。
 //
-// Go module path は github.com/Elysia20220909/kurogaki（外部依存 github.com/Autumn-27/norma）です。
+// Go module path は github.com/Elysia20220909/liminwall（外部依存 github.com/Autumn-27/norma）です。
 // 仍是模块路径，不能因为更换发布源而改写 import。
-const Repo = "Elysia20220909/kurogaki"
+const Repo = "Elysia20220909/liminwall"
 
 // latestURL 是 GitHub 的"最新正式版"接口。它会自动跳过 prerelease 和 draft。
 const latestURL = "https://api.github.com/repos/" + Repo + "/releases/latest"
@@ -152,7 +152,7 @@ func FetchLatest(ctx context.Context, c *http.Client) (*Release, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "kurogaki-selfupdate")
+	req.Header.Set("User-Agent", "liminwall-selfupdate")
 
 	resp, err := c.Do(req)
 	if err != nil {
@@ -185,9 +185,9 @@ func FetchLatest(ctx context.Context, c *http.Client) (*Release, error) {
 }
 
 // AssetName 返回当前平台对应的发布包名，与 build.sh 的 package_binary 保持一致：
-// kurogaki-<版本>-<os>-<arch>.zip（版本号不带 v 前缀）。
+// liminwall-<版本>-<os>-<arch>.zip（版本号不带 v 前缀）。
 func AssetName(tag, goos, goarch string) string {
-	return fmt.Sprintf("kurogaki-%s-%s-%s.zip", strings.TrimPrefix(tag, "v"), goos, goarch)
+	return fmt.Sprintf("liminwall-%s-%s-%s.zip", strings.TrimPrefix(tag, "v"), goos, goarch)
 }
 
 // FindAsset 在 Release 里按名字找资产。

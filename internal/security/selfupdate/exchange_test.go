@@ -7,10 +7,10 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/egresstest"
+	"github.com/Elysia20220909/liminwall/internal/containment/egresstest"
 )
 
-const exchangeTestChildEnv = "KUROGAKI_EXCHANGE_TEST_CHILD"
+const exchangeTestChildEnv = "LIMINWALL_EXCHANGE_TEST_CHILD"
 
 func TestMain(m *testing.M) {
 	if os.Getenv(smokeEnv) == "1" && len(os.Args) == 2 && os.Args[1] == "-h" {

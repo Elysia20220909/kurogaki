@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 func TestInterceptFilterHTTP(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 func TestEventStreamAuthentication(t *testing.T) {
@@ -33,7 +33,7 @@ func TestEventStreamAuthentication(t *testing.T) {
 				setup  func(*http.Request)
 				status int
 			}{
-				{"cookie", func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "kurogaki_token", Value: token}) }, http.StatusOK},
+				{"cookie", func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "liminwall_token", Value: token}) }, http.StatusOK},
 				{"header", func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) }, http.StatusOK},
 				{"query", func(r *http.Request) { r.URL.RawQuery = url.Values{"token": {token}}.Encode() }, http.StatusUnauthorized},
 				{"missing", func(*http.Request) {}, http.StatusUnauthorized},
@@ -86,8 +86,8 @@ func TestEventStreamReplay(t *testing.T) {
 }
 
 func TestEventStreamActivityResumesAfterLastEvent(t *testing.T) {
-	if os.Getenv("KUROGAKI_PG_DSN") == "" {
-		t.Skip("KUROGAKI_PG_DSN is required for the isolated activity stream test")
+	if os.Getenv("LIMINWALL_PG_DSN") == "" {
+		t.Skip("LIMINWALL_PG_DSN is required for the isolated activity stream test")
 	}
 	f := newSideHTTPFixture(t)
 	task, err := f.m.CreateTaskWithOptions("SSE test", "fixture", db.TaskCreateOptions{})

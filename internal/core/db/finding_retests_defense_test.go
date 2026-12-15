@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 )
 
 func defenseRetestInput(t *testing.T, d *DB, findingID int64) DefenseExecutionInput {
@@ -53,7 +53,7 @@ func TestPurpleRetestAtomicDefenseAssociation(t *testing.T) {
 	if err := d.QueryRow(`SELECT detail FROM conversation_activities WHERE conversation_id=$1 AND kind='user'`, c.ID).Scan(&detail); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(detail, "X-Kurogaki-Verification-ID: "+execution.CorrelationID) || !strings.Contains(r.InitialMessage(), execution.CorrelationID) {
+	if !strings.Contains(detail, "X-Liminwall-Verification-ID: "+execution.CorrelationID) || !strings.Contains(r.InitialMessage(), execution.CorrelationID) {
 		t.Fatal("dispatch/persisted prompt lacks server-owned correlation")
 	}
 	if !strings.Contains(detail, "实际复现原漏洞触发条件") || !strings.Contains(detail, "登录、会话准备与良性对照请求不得附加这个关联 ID") {
@@ -98,7 +98,7 @@ func TestPurpleRetestDoesNotAttachToActiveOrdinaryRun(t *testing.T) {
 	if err != nil || execution != nil {
 		t.Fatalf("retroactive execution: %+v %v", execution, err)
 	}
-	if strings.Contains(r.InitialMessage(), "X-Kurogaki-Verification-ID") {
+	if strings.Contains(r.InitialMessage(), "X-Liminwall-Verification-ID") {
 		t.Fatal("ordinary prompt changed")
 	}
 	rows, err := d.ListDefenseExecutions(t.Context(), fid)

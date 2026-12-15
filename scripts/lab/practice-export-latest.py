@@ -53,11 +53,11 @@ SELECT json_build_object('execution_id', id, 'source_kind', source_kind,
     try:
         result = subprocess.run(
             ["docker", "exec", "-e", "PGOPTIONS=-c default_transaction_read_only=on",
-             "kurogaki-local-postgres-1", "psql", "-X", "-q", "-t", "-A",
-             "-v", "ON_ERROR_STOP=1", "-U", "kurogaki", "-d", "kurogaki", "-c", query],
+             "liminwall-local-postgres-1", "psql", "-X", "-q", "-t", "-A",
+             "-v", "ON_ERROR_STOP=1", "-U", "liminwall", "-d", "liminwall", "-c", query],
             check=True, capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise EXPORTER.ExportError("ローカル Kurogaki データベースを読めませんでした。Docker と Kurogaki の実行状態を確認してください。") from exc
+        raise EXPORTER.ExportError("ローカル Liminwall データベースを読めませんでした。Docker と Liminwall の実行状態を確認してください。") from exc
     if not result.stdout.strip():
         raise EXPORTER.ExportError("この脆弱性の防御検証実行がありません。画面でファイル方式を先に実行してください。")
     try:

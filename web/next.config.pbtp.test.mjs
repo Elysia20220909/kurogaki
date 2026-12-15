@@ -25,7 +25,7 @@ function loadNextConfigDefault() {
     .replace(/export\s+default\s+/, "module.exports = ");
   const mod = { exports: null };
   const cleanEnv = { ...process.env };
-  delete cleanEnv.KUROGAKI_ALLOWED_DEV_ORIGINS;
+  delete cleanEnv.LIMINWALL_ALLOWED_DEV_ORIGINS;
   delete cleanEnv.NEXT_EXPORT;
   delete cleanEnv.NEXT_PUBLIC_MOCK;
   const ctx = vm.createContext({

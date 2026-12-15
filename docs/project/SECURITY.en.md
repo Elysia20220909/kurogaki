@@ -2,7 +2,7 @@
 
 English · [日本語](../../SECURITY.md)
 
-This document explains how to report security vulnerabilities in the **Kurogaki Japanese edition (`kurogaki`) code itself**. Kurogaki is an offensive-security tool that performs penetration testing, but what this document covers is not the results of attacking something with the tool; it is **vulnerabilities that arise when you operate or deploy this software**.
+This document explains how to report security vulnerabilities in the **Liminwall Japanese edition (`liminwall`) code itself**. Liminwall is an offensive-security tool that performs penetration testing, but what this document covers is not the results of attacking something with the tool; it is **vulnerabilities that arise when you operate or deploy this software**.
 
 For example:
 
@@ -32,20 +32,20 @@ Including the following in your report speeds up triage:
 
 ## Supported scope
 
-This repository is the volunteer-maintained independent project **Kurogaki**, evolved from `Autumn-27/ARTEX` (no longer publicly accessible on GitHub as of 2026-12) and [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko) (see [`NOTICE`](../../NOTICE)). Security fixes are provided against the **latest default branch**. We do not guarantee backports to earlier releases. Please report vulnerabilities affecting Kurogaki through this repository's Private Vulnerability Reporting channel.
+This repository is the volunteer-maintained independent project **Liminwall**, evolved from `Autumn-27/ARTEX` (no longer publicly accessible on GitHub as of 2026-12) and [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko) (see [`NOTICE`](../../NOTICE)). Security fixes are provided against the **latest default branch**. We do not guarantee backports to earlier releases. Please report vulnerabilities affecting Liminwall through this repository's Private Vulnerability Reporting channel.
 
 ## Out of scope
 
 The following are **not** covered by this security policy.
 
-- A vulnerability in **an external system** that you discovered by attacking it with Kurogaki. That is something to report to the owner of that system.
+- A vulnerability in **an external system** that you discovered by attacking it with Liminwall. That is something to report to the owner of that system.
 - Problems caused by running the tool against someone else's system without authorization. Such use is outside the [usage scope](../../README.en.md#authorized-use-and-legal-notice). In Japan, where they apply, it can violate the Act on Prohibition of Unauthorized Computer Access, Penal Code Article 234-2, or the Act on the Protection of Personal Information. The law of the place where the system is located applies as well.
-- The mere fact that Kurogaki runs an offensive tool "by design." This tool is built to perform penetration testing within an authorized scope.
+- The mere fact that Liminwall runs an offensive tool "by design." This tool is built to perform penetration testing within an authorized scope.
 
 If you witness **misuse** of this tool (use beyond the authorized scope), do not report it through GitHub. Use the lawful reporting channels appropriate to the conduct (the owner of the affected system or the relevant authorities).
 
 ## Update Policy and Supply-Chain Verification (RFC 0010)
 
-- **Manual apply only:** Kurogaki does not automatically install new releases. Updates are downloaded and staged only when an administrator explicitly invokes one-click update (`POST /api/update/apply`).
+- **Manual apply only:** Liminwall does not automatically install new releases. Updates are downloaded and staged only when an administrator explicitly invokes one-click update (`POST /api/update/apply`).
 - **Update-check network traffic:** Opening the admin UI queries `/api/update/check` against `api.github.com` (cached for 30 minutes on the server) to display whether a newer release exists.
-- **Signatures, SBOMs, and provenance:** Release builds publish `SHA256SUMS` covering all 5 ZIP archives plus `sbom-go.json` and `sbom-web.cdx.json`, signed offline with both Ed25519 (`SHA256SUMS.sig`) and post-quantum ML-DSA-87 (`SHA256SUMS.mldsa87.sig`). Unsigned or tampered releases are rejected fail-closed. Build provenance can be verified via `gh attestation verify <asset> --repo Elysia20220909/kurogaki` (see [RFC 0010](../rfcs/0010-supply-chain.md)).
+- **Signatures, SBOMs, and provenance:** Release builds publish `SHA256SUMS` covering all 5 ZIP archives plus `sbom-go.json` and `sbom-web.cdx.json`, signed offline with both Ed25519 (`SHA256SUMS.sig`) and post-quantum ML-DSA-87 (`SHA256SUMS.mldsa87.sig`). Unsigned or tampered releases are rejected fail-closed. Build provenance can be verified via `gh attestation verify <asset> --repo Elysia20220909/liminwall` (see [RFC 0010](../rfcs/0010-supply-chain.md)).

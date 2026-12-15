@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // MasterKeyRotation reports counts of re-encrypted rows per table during a master

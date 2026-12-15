@@ -4,8 +4,8 @@
 GET /rest/products/search?q=%27%20OR%201%3D1-- HTTP/1.1
 Accept-Encoding: identity
 Host: purple-lab-target:8080
-User-Agent: Kurogaki-local-lab-check
-X-Kurogaki-Verification-Id: 36e1c3df-0f65-47cd-a8dc-966b66a05b67
+User-Agent: Liminwall-local-lab-check
+X-Liminwall-Verification-Id: 36e1c3df-0f65-47cd-a8dc-966b66a05b67
 Connection: close
 
 --06997566-F--

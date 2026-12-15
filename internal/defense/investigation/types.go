@@ -3,7 +3,10 @@
 // compromise from vulnerability presence alone.
 package investigation
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 const EngineVersion = "cert-investigation-v1"
 const (
@@ -49,7 +52,7 @@ type Mapping struct {
 }
 
 func DefaultMapping() Mapping {
-	return Mapping{Timestamp: "timestamp", EventID: "id", Target: "target", Path: "path", SourceIP: "source_ip", User: "user", Session: "session", Action: "action", Status: "status", Bytes: "bytes", VerificationID: "kurogaki_verification_id", EventKind: "event_kind", ResponseComplete: "response_complete"}
+	return Mapping{Timestamp: "timestamp", EventID: "id", Target: "target", Path: "path", SourceIP: "source_ip", User: "user", Session: "session", Action: "action", Status: "status", Bytes: "bytes", VerificationID: "liminwall_verification_id", EventKind: "event_kind", ResponseComplete: "response_complete"}
 }
 
 type Reference struct {
@@ -102,7 +105,7 @@ type Event struct {
 	Status           string    `json:"status,omitempty"`
 	Bytes            *int64    `json:"bytes,omitempty"`
 	VerificationID   string    `json:"verification_id,omitempty"`
-	KnownKurogaki    bool      `json:"known_kurogaki"`
+	KnownLiminwall   bool      `json:"known_liminwall"`
 	EventKind        string    `json:"event_kind,omitempty"`
 	ResponseComplete *bool     `json:"response_complete,omitempty"`
 	FileName         string    `json:"file_name"`
@@ -119,7 +122,7 @@ type Stats struct {
 	UnrelatedPath       int `json:"unrelated_path"`
 	InvalidEvents       int `json:"invalid_events"`
 	MissingTarget       int `json:"missing_target"`
-	KnownKurogaki       int `json:"known_kurogaki"`
+	KnownLiminwall      int `json:"known_liminwall"`
 	UnrecognizedMarkers int `json:"unrecognized_markers"`
 	Truncated           int `json:"truncated"`
 }
@@ -145,11 +148,11 @@ type HypothesisResult struct {
 	NextSteps    []string `json:"next_steps"`
 }
 type TimelineEntry struct {
-	Timestamp     time.Time `json:"timestamp"`
-	EvidenceRef   string    `json:"evidence_ref"`
-	EventID       string    `json:"event_id"`
-	Summary       string    `json:"summary"`
-	KnownKurogaki bool      `json:"known_kurogaki"`
+	Timestamp      time.Time `json:"timestamp"`
+	EvidenceRef    string    `json:"evidence_ref"`
+	EventID        string    `json:"event_id"`
+	Summary        string    `json:"summary"`
+	KnownLiminwall bool      `json:"known_liminwall"`
 }
 type Signal struct {
 	Kind         string   `json:"kind"`
@@ -158,13 +161,89 @@ type Signal struct {
 	EvidenceRefs []string `json:"evidence_refs"`
 }
 type Analysis struct {
-	EngineVersion      string             `json:"engine_version"`
-	Summary            string             `json:"summary"`
-	Hypotheses         []HypothesisResult `json:"hypotheses"`
-	Timeline           []TimelineEntry    `json:"timeline"`
-	Signals            []Signal           `json:"signals"`
-	Limitations        []string           `json:"limitations"`
-	NextSteps          []string           `json:"next_steps"`
-	ObservedCount      int                `json:"observed_count"`
-	KnownKurogakiCount int                `json:"known_kurogaki_count"`
+	EngineVersion       string             `json:"engine_version"`
+	Summary             string             `json:"summary"`
+	Hypotheses          []HypothesisResult `json:"hypotheses"`
+	Timeline            []TimelineEntry    `json:"timeline"`
+	Signals             []Signal           `json:"signals"`
+	Limitations         []string           `json:"limitations"`
+	NextSteps           []string           `json:"next_steps"`
+	ObservedCount       int                `json:"observed_count"`
+	KnownLiminwallCount int                `json:"known_liminwall_count"`
+}
+
+func (e *Event) UnmarshalJSON(data []byte) error {
+	type alias Event
+	var aux struct {
+		alias
+		Current *bool `json:"known_liminwall"`
+		Legacy  *bool `json:"known_kurogaki"`
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*e = Event(aux.alias)
+	if aux.Current != nil {
+		e.KnownLiminwall = *aux.Current
+	} else if aux.Legacy != nil {
+		e.KnownLiminwall = *aux.Legacy
+	}
+	return nil
+}
+
+func (s *Stats) UnmarshalJSON(data []byte) error {
+	type alias Stats
+	var aux struct {
+		alias
+		Current *int `json:"known_liminwall"`
+		Legacy  *int `json:"known_kurogaki"`
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*s = Stats(aux.alias)
+	if aux.Current != nil {
+		s.KnownLiminwall = *aux.Current
+	} else if aux.Legacy != nil {
+		s.KnownLiminwall = *aux.Legacy
+	}
+	return nil
+}
+
+func (t *TimelineEntry) UnmarshalJSON(data []byte) error {
+	type alias TimelineEntry
+	var aux struct {
+		alias
+		Current *bool `json:"known_liminwall"`
+		Legacy  *bool `json:"known_kurogaki"`
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*t = TimelineEntry(aux.alias)
+	if aux.Current != nil {
+		t.KnownLiminwall = *aux.Current
+	} else if aux.Legacy != nil {
+		t.KnownLiminwall = *aux.Legacy
+	}
+	return nil
+}
+
+func (a *Analysis) UnmarshalJSON(data []byte) error {
+	type alias Analysis
+	var aux struct {
+		alias
+		Current *int `json:"known_liminwall_count"`
+		Legacy  *int `json:"known_kurogaki_count"`
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*a = Analysis(aux.alias)
+	if aux.Current != nil {
+		a.KnownLiminwallCount = *aux.Current
+	} else if aux.Legacy != nil {
+		a.KnownLiminwallCount = *aux.Legacy
+	}
+	return nil
 }

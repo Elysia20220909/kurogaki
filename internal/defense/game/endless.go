@@ -7,7 +7,7 @@ import (
 	"math/rand/v2"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/closedloop"
+	"github.com/Elysia20220909/liminwall/internal/defense/closedloop"
 )
 
 // DailySeed returns a deterministic UTC YYYYMMDD integer seed for Endless Defense.

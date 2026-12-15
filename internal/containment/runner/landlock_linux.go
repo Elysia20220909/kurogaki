@@ -18,12 +18,12 @@ import (
 
 // landlockExecFlag is an internal argv[1] marker used by Serve when exec'ing a
 // run-scoped command under Linux Landlock (#202 Option C). Passing it via argv
-// rather than an KUROGAKI_* environment variable preserves the zero-Kurogaki-env
+// rather than an LIMINWALL_* environment variable preserves the zero-Liminwall-env
 // invariant inside the runner container.
-const landlockExecFlag = "__kurogaki_landlock_exec__"
+const landlockExecFlag = "__liminwall_landlock_exec__"
 
 // LandlockExecSupported reports whether os.Executable() dispatches
-// MaybeExecLandlock (true in cmd/kurogaki and in runner's Linux tests).
+// MaybeExecLandlock (true in cmd/liminwall and in runner's Linux tests).
 var LandlockExecSupported bool
 
 // Linux Landlock ABI constants (linux/landlock.h).
@@ -159,7 +159,7 @@ func addLandlockPathRule(rulesetFD int, path string, dirMask, fileMask uint64) e
 
 // ApplyTaskLandlock restricts the calling OS thread (and any process it execs)
 // so that within dataDir only runRoot (plus read-only runner-ca and cmd-output)
-// is accessible, while other tasks/sessions and shared write locations (/home/kurogaki,
+// is accessible, while other tasks/sessions and shared write locations (/home/liminwall,
 // /tmp) cannot be written or traversed across task boundaries (#202 Option C).
 //
 // Callers must invoke runtime.LockOSThread() before ApplyTaskLandlock and
@@ -225,8 +225,8 @@ func ApplyTaskLandlock(dataDir, runRoot, binDir string) error {
 		"/var",
 		"/dev", // READ_DIR|READ_FILE only; writes remain restricted to explicit devices above.
 		"/app/skills",
-		"/app/kurogaki",
-		"/home/kurogaki",
+		"/app/liminwall",
+		"/home/liminwall",
 	}
 	if dataDir != "" {
 		roPaths = append(roPaths,
@@ -294,12 +294,12 @@ func MaybeExecLandlock(args []string) bool {
 	}
 	cmdArgs := args[sep+1:]
 	if len(cmdArgs) == 0 {
-		fmt.Fprintln(os.Stderr, "【Kurogaki】Landlock 実行補助の引数が不足しています。")
+		fmt.Fprintln(os.Stderr, "【Liminwall】Landlock 実行補助の引数が不足しています。")
 		return true
 	}
 	binPath, err := exec.LookPath(cmdArgs[0])
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "【Kurogaki】コマンドを見つけられません（%s）: %v\n", cmdArgs[0], err)
+		fmt.Fprintf(os.Stderr, "【Liminwall】コマンドを見つけられません（%s）: %v\n", cmdArgs[0], err)
 		return true
 	}
 	if abs, err := filepath.Abs(binPath); err == nil {
@@ -313,12 +313,12 @@ func MaybeExecLandlock(args []string) bool {
 	}
 	if runRoot != "" {
 		if err := ApplyTaskLandlock(dataDir, runRoot, filepath.Dir(binPath)); err != nil {
-			fmt.Fprintf(os.Stderr, "【Kurogaki】Landlock 隔離を適用できません（fail-closed）: %v\n", err)
+			fmt.Fprintf(os.Stderr, "【Liminwall】Landlock 隔離を適用できません（fail-closed）: %v\n", err)
 			return true
 		}
 	}
 	if err := unix.Exec(binPath, cmdArgs, os.Environ()); err != nil {
-		fmt.Fprintf(os.Stderr, "【Kurogaki】Landlock 下でコマンドを起動できません: %v\n", err)
+		fmt.Fprintf(os.Stderr, "【Liminwall】Landlock 下でコマンドを起動できません: %v\n", err)
 	}
 	return true
 }

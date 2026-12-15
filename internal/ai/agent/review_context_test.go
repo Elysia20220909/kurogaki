@@ -9,9 +9,9 @@ import (
 
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/containment/guard"
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/guard"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // Real PostgreSQL + SDK hooks: Worker reviews receive the current call only.

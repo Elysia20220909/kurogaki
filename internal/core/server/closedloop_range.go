@@ -17,7 +17,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 const closedLoopRangeMaxBody = 1 << 20
@@ -35,7 +35,7 @@ var closedLoopRangeTransport = &http.Transport{
 }
 
 // Browser clients never supply a bridge URL, cloud credential or bearer token.
-// Only this fixed route map is reachable after the normal Kurogaki login guard.
+// Only this fixed route map is reachable after the normal Liminwall login guard.
 func (s *Server) registerClosedLoopRange(mux *http.ServeMux) {
 	for _, route := range []struct{ method, path, upstream string }{
 		{"GET", "/status", "/status"},
@@ -60,8 +60,8 @@ type closedLoopRangeConfig struct {
 }
 
 func loadClosedLoopRangeConfig() (*closedLoopRangeConfig, bool) {
-	raw := strings.TrimSpace(os.Getenv("KUROGAKI_RANGE_BRIDGE_URL"))
-	file := strings.TrimSpace(os.Getenv("KUROGAKI_RANGE_BRIDGE_TOKEN_FILE"))
+	raw := strings.TrimSpace(os.Getenv("LIMINWALL_RANGE_BRIDGE_URL"))
+	file := strings.TrimSpace(os.Getenv("LIMINWALL_RANGE_BRIDGE_TOKEN_FILE"))
 	if raw == "" && file == "" {
 		return nil, false
 	}

@@ -50,13 +50,13 @@ class PBTP205EnsureDockerTests(unittest.TestCase):
     lower case, the words in the middle) gets the Docker Engine guidance."""
 
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix="kurogaki-pbtp205-")
+        temp = tempfile.TemporaryDirectory(prefix="liminwall-pbtp205-")
         self.addCleanup(temp.cleanup)
         self.fakebin = Path(temp.name)
         self.log = self.fakebin / "docker-calls.log"
         for name, body in (
-            ("uname", 'printf \'%s\\n\' "$KUROGAKI_TEST_UNAME"\n'),
-            ("docker", 'printf \'%s\\n\' "$*" >> "$KUROGAKI_TEST_DOCKER_LOG"\nexit 3\n'),
+            ("uname", 'printf \'%s\\n\' "$LIMINWALL_TEST_UNAME"\n'),
+            ("docker", 'printf \'%s\\n\' "$*" >> "$LIMINWALL_TEST_DOCKER_LOG"\nexit 3\n'),
         ):
             path = self.fakebin / name
             with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -71,7 +71,7 @@ class PBTP205EnsureDockerTests(unittest.TestCase):
             [bash, str(INSTALL_SH)],
             input=b"2\n2\n",
             env={**os.environ, "PATH": path,
-                 "KUROGAKI_TEST_UNAME": uname, "KUROGAKI_TEST_DOCKER_LOG": str(self.log)},
+                 "LIMINWALL_TEST_UNAME": uname, "LIMINWALL_TEST_DOCKER_LOG": str(self.log)},
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60,
         )
         calls = self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
@@ -133,7 +133,7 @@ class PBTP205ComposeParserTests(unittest.TestCase):
         def comment():
             return rng.choice(["", "  # note", " # x: y"])
 
-        with tempfile.TemporaryDirectory(prefix="kurogaki-pbtp205-yml-") as td:
+        with tempfile.TemporaryDirectory(prefix="liminwall-pbtp205-yml-") as td:
             for trial in range(150):
                 ind = " " * rng.choice([2, 4])
                 lines = ["# header", "services:"]

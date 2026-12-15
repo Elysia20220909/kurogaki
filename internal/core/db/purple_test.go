@@ -11,9 +11,9 @@ import (
 
 func purpleDB(t *testing.T) (*DB, int64) {
 	t.Helper()
-	dsn := os.Getenv("KUROGAKI_PG_DSN")
+	dsn := os.Getenv("LIMINWALL_PG_DSN")
 	if dsn == "" {
-		t.Skip("KUROGAKI_PG_DSN is required for isolated PostgreSQL integration tests")
+		t.Skip("LIMINWALL_PG_DSN is required for isolated PostgreSQL integration tests")
 	}
 	d, err := Open(dsn)
 	if err != nil {

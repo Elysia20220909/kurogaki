@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"github.com/Autumn-27/norma/llm"
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 )
 
 func TestPurpleExecutionAuthentication(t *testing.T) {
@@ -65,7 +65,7 @@ func TestPurpleExecutionObservationWindow(t *testing.T) {
 
 func executionAPISource(t *testing.T, s *Server, findingID int64, cfg securitysource.Config) (db.DefenseExecutionInput, *db.SecuritySource) {
 	t.Helper()
-	state, err := s.m.pg.SaveDefensePlan(t.Context(), findingID, db.DefensePlanInput{Hypothesis: "Original Kurogaki retest produces a correlated security alert", RuleFormat: "query", RuleText: "Existing deployed detector"})
+	state, err := s.m.pg.SaveDefensePlan(t.Context(), findingID, db.DefensePlanInput{Hypothesis: "Original Liminwall retest produces a correlated security alert", RuleFormat: "query", RuleText: "Existing deployed detector"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestPurpleExecutionPreflightAndContext(t *testing.T) {
 	}
 	res, err := s.findingRetestTools()[0].Call(intercept.WithConvID(t.Context(), c.ID), json.RawMessage(`{}`), nil)
 	raw, _ := json.Marshal(res)
-	if err != nil || res.IsError || !strings.Contains(string(raw), e.CorrelationID) || !strings.Contains(string(raw), "X-Kurogaki-Verification-ID") {
+	if err != nil || res.IsError || !strings.Contains(string(raw), e.CorrelationID) || !strings.Contains(string(raw), "X-Liminwall-Verification-ID") {
 		t.Fatalf("tool context: %s %v", raw, err)
 	}
 	if r.ID != e.RetestID {

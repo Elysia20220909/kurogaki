@@ -345,7 +345,7 @@ func TestRecordingProxyDialsTheAddressItChecked(t *testing.T) {
 	plain := newCountingServer(t, listenOn(t, ip), false, nil)
 	secure := newCountingServer(t, listenOn(t, ip), true, nil)
 	serverNetworksWithout(t, ip)
-	const name = "app.kurogaki-test.invalid"
+	const name = "app.liminwall-test.invalid"
 	lookups := stubLookup(t, map[string]string{name: ip.String()})
 	p := newOwnSideProxy(t, name)
 	c := proxyClient(t, p.tagged)
@@ -371,7 +371,7 @@ func TestRecordingProxyRefusesANameThatResolvesToTheServersNetwork(t *testing.T)
 	ip := hostIPv4(t)
 	plain := newCountingServer(t, listenOn(t, ip), false, nil)
 	secure := newCountingServer(t, listenOn(t, ip), true, nil)
-	const name = "db.kurogaki-test.invalid"
+	const name = "db.liminwall-test.invalid"
 	stubLookup(t, map[string]string{name: ip.String()})
 	p := newOwnSideProxy(t, name)
 	target := "http://" + net.JoinHostPort(name, portOf(t, plain.Listener.Addr().String())) + "/"
@@ -537,7 +537,7 @@ func TestRecordingProxyHandsTheCheckedAddressToTheEgressProxy(t *testing.T) {
 		asked <- req.Host
 		io.WriteString(c, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
 	}()
-	const name = "app.kurogaki-test.invalid"
+	const name = "app.liminwall-test.invalid"
 	serverNetworksWithout(t, net.ParseIP("198.19.0.7"))
 	stubLookup(t, map[string]string{name: "198.19.0.7"})
 	p := newOwnSideProxy(t, name)
@@ -579,7 +579,7 @@ func TestRecordingProxyRecordsTheNameNotTheCheckedAddress(t *testing.T) {
 		io.WriteString(w, "target")
 	})
 	serverNetworksWithout(t, ip)
-	const name = "app.kurogaki-test.invalid"
+	const name = "app.liminwall-test.invalid"
 	stubLookup(t, map[string]string{name: ip.String()})
 	p := newOwnSideProxy(t, name)
 	authority := net.JoinHostPort(name, portOf(t, svc.Listener.Addr().String()))

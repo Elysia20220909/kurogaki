@@ -1,4 +1,4 @@
-// Kurogaki domain model — types used across the UI.
+// Liminwall domain model — types used across the UI.
 // Derived from the functional spec (section 7: 关键数据形状).
 
 export type TaskStatus = "created" | "queued" | "running" | "paused" | "done" | "failed" | "timeout";
@@ -1580,7 +1580,7 @@ export interface UpdateCheck {
   os: string;
   arch: string;
   repo: string;
-  /** 是否存在可回滚的上一版本（kurogaki.old）。 */
+  /** 是否存在可回滚的上一版本（liminwall.old）。 */
   has_backup: boolean;
   /** 本次启动时自更新自举的结论（换装失败 / 已回滚等），无事发生时为空。 */
   boot_notice?: string;
@@ -1626,7 +1626,7 @@ export interface InterceptExecution {
   items: Activity[];
 }
 
-// ---- Kurogaki ICE (RFC 0009) ----
+// ---- Liminwall ICE (RFC 0009) ----
 export interface ICELockdownInfo {
   active: boolean;
   reason?: string;
@@ -1736,7 +1736,7 @@ export interface ICERevokeResult {
   ejected_streams: number;
 }
 
-// ---- KUROGAKI // CONTAINMENT OPS (RFC 0011) ----
+// ---- LIMINWALL // CONTAINMENT OPS (RFC 0011) ----
 
 export type GameICELevel = "NORMAL" | "WHITE_ICE" | "BLUE_ICE" | "RED_ICE" | "BLACK_ICE" | "ABSOLUTE_ICE";
 export type GamePhase = "INTERRUPT" | "COMMAND" | "FINISHED";

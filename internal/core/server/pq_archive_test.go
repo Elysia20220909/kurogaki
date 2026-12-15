@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/security/pqarchive"
+	"github.com/Elysia20220909/liminwall/internal/security/pqarchive"
 )
 
 func TestResolveArchivePQPublicKeyAndStreamEncrypt(t *testing.T) {
@@ -25,7 +25,7 @@ func TestResolveArchivePQPublicKeyAndStreamEncrypt(t *testing.T) {
 		t.Fatalf("inline PEM: got=%v err=%v", got, err)
 	}
 
-	// 2. File path via KUROGAKI_ARCHIVE_PQ_PUBKEY env var
+	// 2. File path via LIMINWALL_ARCHIVE_PQ_PUBKEY env var
 	pubFile := filepath.Join(t.TempDir(), "recipient.pub.pem")
 	if err := os.WriteFile(pubFile, pubPEM, 0o600); err != nil {
 		t.Fatal(err)

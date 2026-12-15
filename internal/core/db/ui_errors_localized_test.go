@@ -5,7 +5,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale/localetest"
+	"github.com/Elysia20220909/liminwall/internal/core/locale/localetest"
 )
 
 // 画面にだけ出るエラー文言が、日本語であることを守る。

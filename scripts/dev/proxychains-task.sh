@@ -11,7 +11,7 @@ rest=${HTTP_PROXY:-}
 rest=${rest#*://}
 cred=${rest%@*}
 if [ -z "$rest" ] || [ "$cred" = "$rest" ] || [ "${cred#task-}" = "$cred" ]; then
-  echo '【Kurogaki】proxychains: タスクの認証情報（HTTP_PROXY）がありません。タスクのコマンドからだけ使えます。' >&2
+  echo '【Liminwall】proxychains: タスクの認証情報（HTTP_PROXY）がありません。タスクのコマンドからだけ使えます。' >&2
   exit 126
 fi
 
@@ -27,7 +27,7 @@ exec 9<>"$conf"
 rm -f "$conf"
 # proxy_dns：名前は SOCKS5 の待ち受けに渡し、サーバーの側で引く（ランナーからは外の名前を引けない）。
 printf 'strict_chain\nproxy_dns\ntcp_connect_time_out 8000\ntcp_read_time_out 15000\n[ProxyList]\nsocks5 127.0.0.1 %s %s %s\n' \
-  "${KUROGAKI_SOCKS_PORT:-8789}" "${cred%%:*}" "${cred#*:}" >&9
+  "${LIMINWALL_SOCKS_PORT:-8789}" "${cred%%:*}" "${cred#*:}" >&9
 # 包みは、記述子を持つ親として残る。コマンドには記述子を渡さないが、`コマンド 9<&-` とは書かない。dash は、
 # コマンドの向け直しを fork の前に包み自身で行うので、コマンドが動くあいだ、包みの記述子 9 も閉じてしまう。
 # 閉じるのは、サブシェルの中だけにする。最後のコマンドにしないのは、シェルが fork せずに置き換わらないため。

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale/localetest"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale/localetest"
 )
 
 // 証跡の本文の保存・読み出しのエラーは、HTTP の応答（evidenceError）とエージェントの道具の結果

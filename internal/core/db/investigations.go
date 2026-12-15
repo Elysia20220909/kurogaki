@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 var ErrInvestigationNotFound = errors.New(locale.T("侵害調査の記録が見つかりません"))

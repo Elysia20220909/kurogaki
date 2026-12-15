@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // engine.go のタスク制御・意図介入のエラーのうち「利用者に見える」文言を日本語のまま保つ回帰

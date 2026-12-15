@@ -23,9 +23,9 @@ import { type SecuritySource, type SecuritySourceConfig, securityApi } from "@/l
 const DEFAULT_CONFIG: SecuritySourceConfig = {
   base_url: "",
   index: "main",
-  audit_sourcetype: "kurogaki:audit",
-  alert_sourcetype: "kurogaki:alert",
-  correlation_field: "kurogaki_verification_id",
+  audit_sourcetype: "liminwall:audit",
+  alert_sourcetype: "liminwall:alert",
+  correlation_field: "liminwall_verification_id",
   action_field: "action",
   tls_fingerprint: "",
 };

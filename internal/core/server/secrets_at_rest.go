@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // 保存時の秘密の暗号化（RFC 0006）の、起動時の処理。
@@ -68,7 +68,7 @@ func storedKeyBlocksUpdate(p, stored *db.LLMProfile) bool {
 // keyCreated は、jwt.key を今回の起動で新しく作ったことを表す。
 func logProfileKeyMigration(res db.ProfileKeyMigration, err error, keyCreated bool) {
 	if keyCreated && len(res.Unreadable) > 0 {
-		log.Printf(locale.T("[secrets] 警告: 今回の起動で jwt.key を新しく作りましたが、以前の鍵で暗号化された LLM の API キーが %d 件あります。鍵の置き場所が、再起動やコンテナの作り直しで消えていないか確認してください。元の jwt.key があれば戻します。Docker では、環境変数 KUROGAKI_KEY_DIR と永続するボリュームで鍵を残します（RFC 0006）"), len(res.Unreadable))
+		log.Printf(locale.T("[secrets] 警告: 今回の起動で jwt.key を新しく作りましたが、以前の鍵で暗号化された LLM の API キーが %d 件あります。鍵の置き場所が、再起動やコンテナの作り直しで消えていないか確認してください。元の jwt.key があれば戻します。Docker では、環境変数 LIMINWALL_KEY_DIR と永続するボリュームで鍵を残します（RFC 0006）"), len(res.Unreadable))
 	}
 	if res.Encrypted > 0 {
 		log.Printf(locale.T("[secrets] 平文で保存されていた LLM の API キー %d 件を暗号化しました（RFC 0006）"), res.Encrypted)

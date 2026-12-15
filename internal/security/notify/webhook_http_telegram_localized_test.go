@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // このファイルは F4 ④⑤（telegram・webhook・共通 HTTP 転送層）の日本語化を回帰から

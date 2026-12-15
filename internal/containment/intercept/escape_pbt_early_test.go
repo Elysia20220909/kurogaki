@@ -10,7 +10,7 @@ import (
 	"testing/quick"
 	"unicode/utf16"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // PR #67 (pre-fix compatible via Interceptor.Match with pre-populated cached rules):

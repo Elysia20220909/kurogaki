@@ -11,7 +11,7 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // webhookChannel 是通用 Webhook 适配器：用户自定 URL、方法、请求头与 JSON 模板。

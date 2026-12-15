@@ -90,10 +90,10 @@ Markdown は相対リンクでパケットを参照します。ダウンロー�
 
 ## 検証と境界
 
-テストパッケージごとに、独立して新しく作った PostgreSQL のテストデータベースを置き、`KUROGAKI_PG_DSN` で指定して、残っているタスク／モデルのフィクスチャがバックグラウンド実行を起動しないようにします。関連パッケージのテスト全体を実行し、設定の不足でスキップしたテストがないことを確認します。
+テストパッケージごとに、独立して新しく作った PostgreSQL のテストデータベースを置き、`LIMINWALL_PG_DSN` で指定して、残っているタスク／モデルのフィクスチャがバックグラウンド実行を起動しないようにします。関連パッケージのテスト全体を実行し、設定の不足でスキップしたテストがないことを確認します。
 
 ```sh
-# 各パッケージを実行する前に、KUROGAKI_PG_DSN をその独立したテストデータベースに設定します。明示的な設定が失敗したら、必ずエラーにしなければなりません。
+# 各パッケージを実行する前に、LIMINWALL_PG_DSN をその独立したテストデータベースに設定します。明示的な設定が失敗したら、必ずエラーにしなければなりません。
 go test ./<package> -count=1
 go test -race -p 1 ./evidence ./db ./agent ./server -run 'TestEvidence|TestFindingTraffic|TestFindingEvidence|TestReportFindingAtomicContract|TestTaskArchive'
 ```

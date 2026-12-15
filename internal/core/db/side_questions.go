@@ -7,8 +7,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/sidequestion"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/ai/sidequestion"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 	"github.com/google/uuid"
 )
 

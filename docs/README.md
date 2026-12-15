@@ -6,7 +6,7 @@
 
 - [AegisLoop 利用ガイド](guides/USER_GUIDE_JA.md)：診断、防御の検証、侵害調査の主な手順。
 - [AegisLoop 利用案内](security/aegisloop.md)：実際の攻撃、ログの収集、候補ルールの改善と再実行。
-- [Kurogaki 診断と実際の防御検証](lab/purple-validation.md)：再検証、根拠、判定の意味と限界。
+- [Liminwall 診断と実際の防御検証](lab/purple-validation.md)：再検証、根拠、判定の意味と限界。
 - [脆弱性に基づく侵害調査](security/cert-investigation.md)：ログの根拠の準備から AI 調査まで。
 - 脆弱性の複数トラフィック証跡：[日本語](security/finding-traffic-evidence-ja.md) · [English](security/finding-traffic-evidence-en.md) · [中文](security/finding-traffic-evidence-zh.md)
 
@@ -30,7 +30,7 @@
 - [Docker を使わない開発セットアップ](guides/dev-autosetup.md)
 - [ソースの配布と新しいチェックアウトの検証](guides/release.md)
 - デプロイとそのほかのインストール方法：[日本語](guides/deployment.md) · [English](guides/deployment-en.md)。上流のイメージを使う構成、ソースからの手動ビルド、ワンクリックアップデート、リバースプロキシの後ろでのデプロイ。
-- システムアーキテクチャ：[日本語](guides/architecture.md) · [English](guides/architecture-en.md)。Kurogaki（土台となるプロジェクト）の全体の階層、二重グラフ構造、エンジンと意図のライフサイクル。
+- システムアーキテクチャ：[日本語](guides/architecture.md) · [English](guides/architecture-en.md)。Liminwall（土台となるプロジェクト）の全体の階層、二重グラフ構造、エンジンと意図のライフサイクル。
 - [AegisLoop のソース分析と最初の実装範囲](security/aegisloop-source-analysis.md)
 
 ## 設計（RFC）
@@ -43,9 +43,9 @@
 - [RFC 0006：保存している秘密を暗号化する](rfcs/0006-secrets-at-rest.md)
 - [RFC 0007：管理者パスワードのハッシュを Argon2id にする](rfcs/0007-password-hashing.md)
 - [RFC 0008：耐量子計算機暗号（Post-Quantum Cryptography）アップグレード](rfcs/0008-post-quantum.md)
-- [RFC 0009：Kurogaki ICE — Active Intrusion Containment & Ejection](rfcs/0009-kurogaki-ice.md)
+- [RFC 0009：Liminwall ICE — Active Intrusion Containment & Ejection](rfcs/0009-liminwall-ice.md)
 - [RFC 0010：供給網の備え（SBOM・来歴証明・署名付きタグ・更新方針）](rfcs/0010-supply-chain.md)
-- [RFC 0011：KUROGAKI // CONTAINMENT OPS — 封じ込め作戦室（本体内蔵ゲームモード・Phase 1 実装済み）](rfcs/0011-game-mode.md)
+- [RFC 0011：LIMINWALL // CONTAINMENT OPS — 封じ込め作戦室（本体内蔵ゲームモード・Phase 1 実装済み）](rfcs/0011-game-mode.md)
 
 ## プロジェクト文書
 
@@ -62,7 +62,7 @@
 
 | ディレクトリ | 役割 |
 |---|---|
-| `cmd/kurogaki/` | CLI・サーバー本体のエントリーポイント |
+| `cmd/liminwall/` | CLI・サーバー本体のエントリーポイント |
 | `internal/core/` | コア基盤（`config`・`db`・`locale`・`server`） |
 | `internal/defense/` | 防御・検知検証・調査・訓練（`closedloop`・`defenseeval`・`evidence`・`game`・`investigation`・`report`・`securitysource`） |
 | `internal/containment/` | 隔離・通信制御・ICE・ランナー（`containment`・`egresstest`・`guard`・`ice`・`intercept`・`launcher`・`ownercheck`・`runner`・`torpolicy`・`traffic`） |

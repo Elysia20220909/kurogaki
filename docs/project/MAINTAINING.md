@@ -8,7 +8,7 @@
 あります。この文書は、その方針を **実際にどう執行するか** に集中します。
 
 ローカライズの中心目標は一文にまとまります。原作の **判断性能をそのまま保ち、利用者に見える
-成果物の既定を日本語にする** ことです。韓国語カタログは削除しました。`KUROGAKI_LOCALE=ko` と
+成果物の既定を日本語にする** ことです。韓国語カタログは削除しました。`LIMINWALL_LOCALE=ko` と
 `NEXT_PUBLIC_LOCALE=ko` は日本語にフォールバックします。上流が更新されるたびにこの境界は崩れやすいので、下の手順と
 検査で翻訳ドリフトを防ぎます。
 
@@ -16,13 +16,13 @@
 
 ## 1. ローカライズ構造の見取り図
 
-このリポジトリは、`Autumn-27/artex`（2026-12 時点で GitHub 上に公開なし）と韓国語版（`jiwoochris/artex-ko`）の系譜から独立発展させた **Kurogaki** の独立リポジトリです。履歴は Kurogaki のクリーンな初回コミットから始まるため、上流 `main` の過去コミットは本リポジトリの Git 履歴には含まれていません。以下は、推論プロンプトと利用者向け文言の境界を保つための保守指針と、参照用に残している差分比較の基準です。
+このリポジトリは、`Autumn-27/artex`（2026-12 時点で GitHub 上に公開なし）と韓国語版（`jiwoochris/artex-ko`）の系譜から独立発展させた **Liminwall** の独立リポジトリです。履歴は Liminwall のクリーンな初回コミットから始まるため、上流 `main` の過去コミットは本リポジトリの Git 履歴には含まれていません。以下は、推論プロンプトと利用者向け文言の境界を保つための保守指針と、参照用に残している差分比較の基準です。
 
 成果物は三系統に分かれます。
 
 - **原文のまま置く資産**（下の 2 節）。翻訳すると性能や上流との対照が壊れます。
 - **コードに固定した出力言語の指示。** `agent/prompt.go` の `langDirective()` が、各役割の system
-  プロンプトの末尾に利用者向け出力の言語指示を足します。指示は常に日本語です。`KUROGAKI_LOCALE=ko` を
+  プロンプトの末尾に利用者向け出力の言語指示を足します。指示は常に日本語です。`LIMINWALL_LOCALE=ko` を
   指定しても日本語にフォールバックします。内部の中国語推論プロンプトは原文のままです。
 - **利用者に見える文字列。** UI は `web/messages/ja.json` だけです
   （上流の中国語原文のカタログ `zh.json` は削除しました）。サーバの利用者向け文言は `locale.T` の日本語です。
@@ -111,8 +111,8 @@ git log --name-status --oneline d003372..upstream/main
   `web/messages/ja.json` にキーとして追加します。
 - **検知ルールが固定した上流指標**（`enrich/enrich.go` のプローバー User-Agent、`selfupdate/` の
   自己更新 User-Agent、`guard/guard.go` の監査マーカー、`db/db.go` の破壊コマンド deny 一覧、
-  `cmd/kurogaki/main.go` の既定リッスン・記録プロキシポート）が変わったなら → `detections/` の
-  Sigma・Suricata ルールと ATT&CK レイヤー、および `detections/indicators/kurogaki_indicators.csv` の
+  `cmd/liminwall/main.go` の既定リッスン・記録プロキシポート）が変わったなら → `detections/` の
+  Sigma・Suricata ルールと ATT&CK レイヤー、および `detections/indicators/liminwall_indicators.csv` の
   値も新しい値に合わせます。この指標は翻訳対象ではなく **検知の根拠** なので、上流が値を変えると
   ルールが静かに古くなります。5.4 の指標一致テストがこのずれを自動で捉えます。
 
@@ -188,7 +188,7 @@ detections/tests/indicators/run.sh   # Docker で隔離実行。RESULT: PASS な
 （[`.github/workflows/detections.yml`](../../.github/workflows/detections.yml)）でも、ルールツリーか上の
 上流ソースファイルが変わったプッシュと PR のたびに自動で回り、再同期のドリフトをマージゲートで捉えます。
 
-新しい指標を追加しながら **新しい上流ソースファイルを固定した** なら（例: `cmd/kurogaki/main.go` の
+新しい指標を追加しながら **新しい上流ソースファイルを固定した** なら（例: `cmd/liminwall/main.go` の
 ポート指標を入れるとき）、そのファイルを必ず上のワークフローの `push`・`pull_request` の `paths`
 フィルタにも追加します。漏らすと、そのソースだけを変えた PR は指標テストを発火させず、ドリフトが
 マージゲートを静かに通過します。この同期自体も指標テストが自動で確認します（5 番目の検査
@@ -215,11 +215,11 @@ detections/tests/indicators/run.sh   # Docker で隔離実行。RESULT: PASS な
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src \
-  -v kurogaki-gomod:/go/pkg/mod -v kurogaki-gocache:/root/.cache/go-build \
+  -v liminwall-gomod:/go/pkg/mod -v liminwall-gocache:/root/.cache/go-build \
   golang:1.26 sh -c 'pkgs=$(./scripts/ci/go-packages.sh) && go build $pkgs && go vet $pkgs && go test -count=1 $pkgs'
 ```
 
-環境変数を付けない `go test` は日本語で動きます。`KUROGAKI_LOCALE=ko` を付けても日本語のままです。
+環境変数を付けない `go test` は日本語で動きます。`LIMINWALL_LOCALE=ko` を付けても日本語のままです。
 
 利用者に見える文言を翻訳するときは、その文言を断言する回帰テスト（`*_localized_test.go`）を一緒に
 置き、後から上流の変更が再び中国語を引き込んでもテストが捉えるようにします。`locale.T` を使うテストは
@@ -251,7 +251,7 @@ chore(upstream): 上流 d003372..b55ceb1 を反映（intercept トークン計�
 
 ### 8.1 リポジトリの CI 状態は、リポジトリを指定して確認する
 
-ローカルの `git remote` に `origin`（Elysia20220909/kurogaki）と上流 ARTEX 用の
+ローカルの `git remote` に `origin`（Elysia20220909/liminwall）と上流 ARTEX 用の
 `upstream`（Autumn-27/artex）が一緒に登録されています（3 節を参照）。この状態で `gh` コマンドに
 リポジトリを指定しないと、`gh` が **上流リポジトリを既定に選び**、こちらのワークフローがない上流の
 実行結果を見せます。すると上流 CI が緑なのを見て **こちらの CI が通過したと誤解** したり、こちらの
@@ -260,11 +260,11 @@ chore(upstream): 上流 d003372..b55ceb1 を反映（intercept トークン計�
 そのため CI を確認するときは、常にリポジトリを明示します。
 
 ```bash
-gh run list -R Elysia20220909/kurogaki --workflow ci.yml --limit 5
-gh run list -R Elysia20220909/kurogaki --workflow ci-go.yml --limit 5
-gh run list -R Elysia20220909/kurogaki --workflow ci-web.yml --limit 5
-gh run list -R Elysia20220909/kurogaki --workflow detections.yml --limit 5
-gh run list -R Elysia20220909/kurogaki --workflow runner-isolation.yml --limit 5
+gh run list -R Elysia20220909/liminwall --workflow ci.yml --limit 5
+gh run list -R Elysia20220909/liminwall --workflow ci-go.yml --limit 5
+gh run list -R Elysia20220909/liminwall --workflow ci-web.yml --limit 5
+gh run list -R Elysia20220909/liminwall --workflow detections.yml --limit 5
+gh run list -R Elysia20220909/liminwall --workflow runner-isolation.yml --limit 5
 ```
 
 `ci.yml` は PR と `main` への push のたびに動き、文書のリンクの検査と `scripts/`・`lab/` の道具のテスト（#115）を、`docs-and-scripts` の 1 つのジョブで行います。
@@ -278,8 +278,8 @@ gh run list -R Elysia20220909/kurogaki --workflow runner-isolation.yml --limit 5
 必要があります。
 
 ```bash
-gh repo set-default Elysia20220909/kurogaki
-gh repo set-default --view   # Elysia20220909/kurogaki が見えるか確認
+gh repo set-default Elysia20220909/liminwall
+gh repo set-default --view   # Elysia20220909/liminwall が見えるか確認
 ```
 
 ### 8.2 文書の外部リンクは、ブラウザのように GET で確認する
@@ -328,8 +328,8 @@ done
 
 バージョンタグ（`v*`）を push すると [`.github/workflows/release.yml`](../../.github/workflows/release.yml) が、
 画面のワンクリックアップデート（手動適用）が受け取る zip・SBOM・`SHA256SUMS` とビルド来歴証明を、このリポジトリ
-[Elysia20220909/kurogaki](https://github.com/Elysia20220909/kurogaki) の**下書き** GitHub Release として作成します。
-自己更新（`selfupdate.Repo`）が参照するのはこのリポジトリ（`Elysia20220909/kurogaki`）のみです。
+[Elysia20220909/liminwall](https://github.com/Elysia20220909/liminwall) の**下書き** GitHub Release として作成します。
+自己更新（`selfupdate.Repo`）が参照するのはこのリポジトリ（`Elysia20220909/liminwall`）のみです。
 管理者が手元でオフライン署名（`scripts/release/sign-release.sh`）を付与して初めて公開されます（[RFC 0010](../rfcs/0010-supply-chain.md)）。
 
 ### 9.1 リリースの切り方
@@ -352,15 +352,15 @@ git push origin v0.3.15
 - darwin/arm64
 - windows/amd64
 
-ファイル名は `kurogaki-<バージョン>-<os>-<arch>.zip` です。バージョンから先頭の `v` を除きます
-（タグ `v1.2.3` なら `kurogaki-1.2.3-linux-amd64.zip`）。`selfupdate.AssetName` が同じ規則で探します。
+ファイル名は `liminwall-<バージョン>-<os>-<arch>.zip` です。バージョンから先頭の `v` を除きます
+（タグ `v1.2.3` なら `liminwall-1.2.3-linux-amd64.zip`）。`selfupdate.AssetName` が同じ規則で探します。
 続けて `dist/SHA256SUMS` を作り、各 zip を `sha256sum` 形式（64 桁の16進数、空白、ファイル名）で列挙します。
-linux/amd64 バイナリには `kurogaki -h` のスモークテストを回します。
+linux/amd64 バイナリには `liminwall -h` のスモークテストを回します。
 
 最後に、**下書き**の GitHub Release をこのリポジトリに作り、すべての zip・`sbom-go.json`・`sbom-web.cdx.json` と `SHA256SUMS` を添付します。
 管理者が手元で `scripts/release/sign-release.sh` を実行すると、署名（`SHA256SUMS.sig` / `SHA256SUMS.mldsa87.sig`）が付いて公開されます
 （[手順](../guides/release.md#バイナリーのリリースと署名)）。画面のワンクリックアップデートは
-`GET /repos/Elysia20220909/kurogaki/releases/latest` を見るため、下書きやプリリリースだけだと
+`GET /repos/Elysia20220909/liminwall/releases/latest` を見るため、下書きやプリリリースだけだと
 「まだ正式なリリースがありません」になります。リポジトリが非公開のあいだも同じです。
 署名を検証できないリリースと、チェックサムに載っていない zip は、インストールを拒否します。
 
@@ -373,15 +373,15 @@ Docker イメージはこのワークフローでは発行しません。自己�
 - **フロントエンドの埋め込み。** `scripts/release/build.sh --release` はフロントエンドを静的書き出しし、
   `internal/core/server/webui/dist` へ同期します。`internal/core/server/webui_embed.go` の `//go:embed all:webui/dist` が
   その場所をバイナリに埋め込みます。すでに書き出し済みの成果物を再利用するときは
-  `KUROGAKI_SKIP_FRONTEND=1` で同じスクリプトを呼べます。
-- **バイナリとパッケージのパス。** `scripts/release/build.sh --target <os>/<arch>` は `dist/kurogaki-<os>-<arch>/kurogaki`
+  `LIMINWALL_SKIP_FRONTEND=1` で同じスクリプトを呼べます。
+- **バイナリとパッケージのパス。** `scripts/release/build.sh --target <os>/<arch>` は `dist/liminwall-<os>-<arch>/liminwall`
   バイナリと `dist/` 下の zip パッケージを作ります。zip にはバイナリと一緒に起動スクリプト（Linux・
   macOS は `start.sh`、Windows は `start.bat`）、`skills/`、`config.example.json`、`README.md` が
-  入ります。zip の名前は `kurogaki-<バージョン>-<os>-<arch>.zip` で、`SHA256SUMS` の行もこのファイル名です。
+  入ります。zip の名前は `liminwall-<バージョン>-<os>-<arch>.zip` で、`SHA256SUMS` の行もこのファイル名です。
 
 ### 9.4 Docker イメージは自己更新の対象外
 
-`docker-compose.yml` は、既定ではイメージを指しません（`KUROGAKI_IMAGE` に名前をダイジェスト付きで指定したときだけ
+`docker-compose.yml` は、既定ではイメージを指しません（`LIMINWALL_IMAGE` に名前をダイジェスト付きで指定したときだけ
 取得します）。上流由来の `autumn27/artex` は第三者が配るもので、既定では取得しません。このフォークをどの名前空間で
 イメージ発行するかは未決定であり、リリースワークフローはイメージを push しません。画面のワンクリック
 アップデートは Docker Hub ではなく、上の GitHub Release 資産だけを使います。
@@ -398,13 +398,13 @@ cd web && npm ci --ignore-scripts && npm run build:static && cd ..
 rm -rf internal/core/server/webui/dist && mkdir -p internal/core/server/webui/dist && cp -a web/out/. internal/core/server/webui/dist/
 # 3) 一つの対象だけ、リリースと同じくパッケージ化してビルドする
 docker run --rm -v "$PWD":/app -w /app \
-  -e KUROGAKI_SKIP_FRONTEND=1 -e KUROGAKI_SKIP_NPM_CI=1 \
-  -e KUROGAKI_COMPRESS=0 -e KUROGAKI_PACKAGE=1 -e KUROGAKI_PACKAGE_DIR=dist \
-  -e KUROGAKI_BUILD_VERSION=v0.0.0-local \
+  -e LIMINWALL_SKIP_FRONTEND=1 -e LIMINWALL_SKIP_NPM_CI=1 \
+  -e LIMINWALL_COMPRESS=0 -e LIMINWALL_PACKAGE=1 -e LIMINWALL_PACKAGE_DIR=dist \
+  -e LIMINWALL_BUILD_VERSION=v0.0.0-local \
   golang:1.26 bash -c 'apt-get update && apt-get install -y zip && ./scripts/release/build.sh --target linux/amd64'
-# 4) 成果物の確認: dist/kurogaki-linux-amd64/kurogaki · dist/*.zip · dist/SHA256SUMS
+# 4) 成果物の確認: dist/liminwall-linux-amd64/liminwall · dist/*.zip · dist/SHA256SUMS
 ```
 
-`dist/kurogaki-linux-amd64/kurogaki` は静的リンクされた ELF であり、`-h` を渡すと使い方を出力したあと
+`dist/liminwall-linux-amd64/liminwall` は静的リンクされた ELF であり、`-h` を渡すと使い方を出力したあと
 終了コード 0 で終わります。これがリリースワークフローのスモークテストが確認する動作です。ビルド成果物
 （`dist/`、`internal/core/server/webui/dist/`）はリポジトリにコミットしません（`.gitignore` で除外されます）。

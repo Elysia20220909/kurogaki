@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // Filter 是 notification_channels.filter 这一 JSONB 列的契约：渠道实例的过滤条件。

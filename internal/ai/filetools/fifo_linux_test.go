@@ -14,8 +14,8 @@ import (
 
 	actool "github.com/Autumn-27/norma/tool"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/guard"
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/containment/guard"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
 )
 
 // pipeWait は、道具が名前付きパイプで止まったとみなすまでの時間である（目標：止まらない道具は

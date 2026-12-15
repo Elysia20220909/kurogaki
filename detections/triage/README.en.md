@@ -1,15 +1,15 @@
-# Kurogaki host triage
+# Liminwall host triage
 
 [日本語](README.md) · English
 
-A read-only triage helper you run **on a single suspected host** to answer "did Kurogaki run here?" from
+A read-only triage helper you run **on a single suspected host** to answer "did Liminwall run here?" from
 local state. The rest of this directory serves defenders who run a SIEM ([Sigma](../sigma/)), a network
 sensor ([Suricata](../suricata/)), or a threat-intelligence platform (the [indicators](../indicators/)).
 This script serves the other responder: the one at a host's shell, with no SIEM, who needs a quick,
 defensible answer from what is on the box.
 
 It operationalizes the same fingerprints the rest of the directory ships, **plus the three host/DB
-indicators the [indicator list](../indicators/kurogaki_indicators.csv) deliberately carries without a Sigma
+indicators the [indicator list](../indicators/liminwall_indicators.csv) deliberately carries without a Sigma
 rule** because they are not log- or network-observable and can only be checked on the host itself
 (`server-listen-port`, `recording-proxy-endpoint`, `postgres-exploration-schema`).
 
@@ -19,33 +19,33 @@ Every check is grounded in a string or path verified in this repository's source
 carries the same honest caveat as the matching Sigma rule or indicator row.
 
 - **Listening ports** — `:8787` (admin UI) and `127.0.0.1:8788` (recording proxy), the defaults of the
-  `--addr` / `--proxy` flags in [`cmd/kurogaki/main.go`](../../cmd/kurogaki/main.go). Parsed from `ss`/`netstat`/`lsof`
+  `--addr` / `--proxy` flags in [`cmd/liminwall/main.go`](../../cmd/liminwall/main.go). Parsed from `ss`/`netstat`/`lsof`
   on the live host, or from a file you pass with `--ports-from`.
 - **Recording-proxy artifacts** — the MITM CA the recorder writes on first start,
   `<data-dir>/traffic/_ca/mitmproxy-ca-cert.pem`, and the sibling `_index/index.sqlite` and `_blobs/`
   ([`traffic/traffic.go`](../../internal/containment/traffic/traffic.go); the data directory default is `data/` next to the binary).
   The CA is the trust anchor of an adversary-in-the-middle traffic recorder (ATT&CK T1557).
-- **Log markers** — the enrichment prober UA `kurogaki-enrich/1.0` ([`enrich/enrich.go`](../../internal/ai/enrich/enrich.go)),
-  the self-update egress UA `kurogaki-selfupdate` ([`selfupdate/github.go`](../../internal/security/selfupdate/github.go)), and
+- **Log markers** — the enrichment prober UA `liminwall-enrich/1.0` ([`enrich/enrich.go`](../../internal/ai/enrich/enrich.go)),
+  the self-update egress UA `liminwall-selfupdate` ([`selfupdate/github.go`](../../internal/security/selfupdate/github.go)), and
   the platform-guard audit marker ([`guard/guard.go`](../../internal/containment/guard/guard.go); kept verbatim, including the
   non-ASCII framing, so the grep matches) in the log file(s) you point it at. Rotated logs compressed as
   `.gz`/`.bz2`/`.xz` are decompressed and scanned too, so the host's log history is covered; a format with
   no standard-library codec (`.zst`/`.lz4`) is reported as **skipped** rather than silently treated as
   clean — decompress it first or `grep` it by hand.
 - **PostgreSQL exploration schema** — the dual-graph tables (`exploration_nodes`/`_edges`/`_anchors` with
-  `assets`/`companies`/`activity` and the `agent_prompts` seed) in the Kurogaki store
+  `assets`/`companies`/`activity` and the `agent_prompts` seed) in the Liminwall store
   ([`db/schema.sql`](../../internal/core/db/schema.sql)). Run against a DSN with `psql` if available; otherwise the
   script prints the exact read-only query for you to run by hand.
 - **Process env injection** — a running process whose environment carries a proxy var (`HTTP_PROXY` /
   `HTTPS_PROXY` / `ALL_PROXY`) **together with** a toolchain CA-trust var (`SSL_CERT_FILE` /
   `CURL_CA_BUNDLE` / `REQUESTS_CA_BUNDLE` / `GIT_SSL_CAINFO` / `NODE_EXTRA_CA_CERTS`) pointing at a
-  `mitmproxy-ca-cert.pem`. Kurogaki injects exactly these into every worker tool it spawns
+  `mitmproxy-ca-cert.pem`. Liminwall injects exactly these into every worker tool it spawns
   ([`agent/worker.go`](../../internal/ai/agent/worker.go) `proxyEnv`, asserted by
   [`agent/proxyenv_test.go`](../../internal/ai/agent/proxyenv_test.go)). The variable **names are hard-coded** in the
   source (only the values are configurable), so this tell survives an operator renaming the binary or
   changing the ports — a stronger signal than the bare listen port. Read from `/proc` on the live Linux
   host, or from a captured dump with `--proc-from`. A proxy and a mitmproxy CA together are reported high;
-  a mitmproxy CA alone, or the Kurogaki default proxy endpoint (`127.0.0.1:8788`) alone, is medium; a
+  a mitmproxy CA alone, or the Liminwall default proxy endpoint (`127.0.0.1:8788`) alone, is medium; a
   corporate proxy with no mitmproxy CA is deliberately not flagged.
 
 A hit is a **triage lead, not an attribution**, and the absence of every finding is **not** a clean bill
@@ -72,21 +72,21 @@ filesystem, log files, and (with a DSN) `psql`, so they are OS-independent.
 
 ```sh
 # check a host end to end
-detections/triage/kurogaki_host_triage.py \
-    --data-dir /opt/kurogaki/data \
-    --log /var/log/syslog --log-dir /var/log/kurogaki \
-    --pg-dsn "$KUROGAKI_PG_DSN"
+detections/triage/liminwall_host_triage.py \
+    --data-dir /opt/liminwall/data \
+    --log /var/log/syslog --log-dir /var/log/liminwall \
+    --pg-dsn "$LIMINWALL_PG_DSN"
 
 # machine-readable findings, and exit non-zero if anything fired
-detections/triage/kurogaki_host_triage.py --data-dir /opt/kurogaki/data --json --exit-code
+detections/triage/liminwall_host_triage.py --data-dir /opt/liminwall/data --json --exit-code
 
 # offline / forensic image: read a captured process-environment dump
 #   make the dump on the host with:
 #   for p in /proc/[0-9]*; do echo "# $p"; tr '\0' '\n' < "$p/environ"; echo; done > proc_env_dump.txt
-detections/triage/kurogaki_host_triage.py --proc-from proc_env_dump.txt
+detections/triage/liminwall_host_triage.py --proc-from proc_env_dump.txt
 
 # reproducible fixture test (no host state touched)
-detections/triage/kurogaki_host_triage.py --self-test
+detections/triage/liminwall_host_triage.py --self-test
 ```
 
 The script is pure Python 3 standard library: no install, no network, and it writes nothing anywhere

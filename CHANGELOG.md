@@ -2,9 +2,13 @@
 
 日本語 · [English](docs/project/CHANGELOG.en.md)
 
-この文書は **Kurogaki** の変更履歴を記録します。形式は [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) を参考にしています。派生元プロジェクト（`Autumn-27/artex`・`jiwoochris/artex-ko`）の帰属と改変告知は [`NOTICE`](NOTICE) と [`LICENSE`](LICENSE) を参照してください。
+この文書は **Liminwall**（旧称 Kurogaki）の変更履歴を記録します。形式は [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) を参考にしています。派生元プロジェクト（`Autumn-27/artex`・`jiwoochris/artex-ko`）の帰属と改変告知は [`NOTICE`](NOTICE) と [`LICENSE`](LICENSE) を参照してください。
 
 ## [Unreleased]
+
+### 変更（改名・高速化）
+
+- **プロジェクト全体を `Liminwall` へ改名：** Go モジュール（`github.com/Elysia20220909/liminwall`）、CLI バイナリ（`cmd/liminwall`）、Rust SIMD クレート（`rust/liminwall-accel`）、Web UI（`liminwall-web`）、環境変数プレフィックス（`LIMINWALL_*`）、認証 Cookie（`liminwall_token`）、カナリア接頭辞（`liminwall_canary_`）、コンテナ・検知ルール・ドキュメント一式を `Liminwall` へ統一しました。耐量子暗号ドメインは `LIMWPQ01` / `liminwall/secretbox/v1..v2` / `liminwall-release-v1` へ分離しつつ、オフライン ML-DSA-87 署名鍵の読込では旧 `KUROGAKI ML-DSA-87` / `ARTEX ML-DSA-87` PEM ヘッダーも引き続き受理します。
 
 ### セキュリティ
 

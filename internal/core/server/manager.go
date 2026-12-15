@@ -19,17 +19,17 @@ import (
 	"time"
 
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/ai/enrich"
-	"github.com/Elysia20220909/kurogaki/internal/containment/containment"
-	"github.com/Elysia20220909/kurogaki/internal/containment/guard"
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/containment/torpolicy"
-	"github.com/Elysia20220909/kurogaki/internal/containment/traffic"
-	pgdb "github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/ai/enrich"
+	"github.com/Elysia20220909/liminwall/internal/containment/containment"
+	"github.com/Elysia20220909/liminwall/internal/containment/guard"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/containment/torpolicy"
+	"github.com/Elysia20220909/liminwall/internal/containment/traffic"
+	pgdb "github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // Task is one engagement: a description + goal + its own exploration store,

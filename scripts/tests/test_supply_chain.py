@@ -562,7 +562,7 @@ class SupplyChainPolicyTests(unittest.TestCase):
         sh = find_sh()
         if not sh or not shutil.which("git"):
             self.skipTest("sh or git unavailable")
-        tmp = Path(tempfile.mkdtemp(prefix="kurogaki-tag-verify-"))
+        tmp = Path(tempfile.mkdtemp(prefix="liminwall-tag-verify-"))
         self.addCleanup(shutil.rmtree, tmp, True)
         subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
         subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmp, check=True)
@@ -578,8 +578,8 @@ class SupplyChainPolicyTests(unittest.TestCase):
         res_empty = subprocess.run([sh, str(script), "v0.0.1", str(empty_signers)], cwd=tmp, capture_output=True, text=True)
         self.assertEqual(res_empty.returncode, 0, res_empty.stderr)
 
-        # Fail closed when KUROGAKI_REQUIRE_SIGNED_TAG=1 and signers file has no entries.
-        env_req = dict(**__import__("os").environ, KUROGAKI_REQUIRE_SIGNED_TAG="1")
+        # Fail closed when LIMINWALL_REQUIRE_SIGNED_TAG=1 and signers file has no entries.
+        env_req = dict(**__import__("os").environ, LIMINWALL_REQUIRE_SIGNED_TAG="1")
         res_req = subprocess.run([sh, str(script), "v0.0.1", str(empty_signers)], cwd=tmp, env=env_req, capture_output=True, text=True)
         self.assertNotEqual(res_req.returncode, 0)
 

@@ -3,7 +3,7 @@
 決まった種の乱数で、node_modules・testdata・vendor・. と _ で始まるディレクトリ・入れ子の go.mod・
 ビルドの条件で外れるファイル・テストだけのパッケージを混ぜた小さなモジュールを作り、
 本物の go で `go list ./...` とこのスクリプトの出力を比べる（既定のタグと -tags offensive）。
-このリポジトリの go.mod が求める版の go が要るので、KUROGAKI_GO_TESTS=1 のとき（CI の go ジョブ）だけ動く。
+このリポジトリの go.mod が求める版の go が要るので、LIMINWALL_GO_TESTS=1 のとき（CI の go ジョブ）だけ動く。
 標準ライブラリと sh と go だけを使い、ネットワークには接続しない（GOPROXY=off）。
 実行: `python3 -m unittest discover -s scripts/tests -p test_go_packages.py -v`
 """
@@ -68,13 +68,13 @@ def script_list(base, tags):
     return result.returncode, sorted(result.stdout.decode().split()), result.stderr.decode("utf-8", "replace")
 
 
-@unittest.skipUnless(os.environ.get("KUROGAKI_GO_TESTS") == "1", "CI の go ジョブ（KUROGAKI_GO_TESTS=1）で動かす")
+@unittest.skipUnless(os.environ.get("LIMINWALL_GO_TESTS") == "1", "CI の go ジョブ（LIMINWALL_GO_TESTS=1）で動かす")
 class GoPackagesTests(unittest.TestCase):
     def test_random_trees_match_go_list(self):
-        cases = int(os.environ.get("KUROGAKI_TEST_PROPERTY_CASES", "30"))
+        cases = int(os.environ.get("LIMINWALL_TEST_PROPERTY_CASES", "30"))
         for seed in range(cases):
             rng = random.Random(seed)
-            with tempfile.TemporaryDirectory(prefix="kurogaki-go-packages-") as temp:
+            with tempfile.TemporaryDirectory(prefix="liminwall-go-packages-") as temp:
                 base = Path(temp)
                 layout = build_tree(base, rng)
                 for tags in (None, "offensive"):
@@ -98,7 +98,7 @@ class GoPackagesTests(unittest.TestCase):
 
     def test_syntax_error_package_is_kept(self):
         # 構文の誤りがあるパッケージは一覧から消さない（受け取った go test が誤りを出す）。
-        with tempfile.TemporaryDirectory(prefix="kurogaki-go-packages-") as temp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-go-packages-") as temp:
             base = Path(temp)
             build_tree(base, random.Random(0))
             (base / "broken").mkdir()

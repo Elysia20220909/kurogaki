@@ -18,7 +18,7 @@ import (
 	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 )
 
-const testSums = "0000000000000000000000000000000000000000000000000000000000000001  kurogaki-1.2.3-linux-amd64.zip\n"
+const testSums = "0000000000000000000000000000000000000000000000000000000000000001  liminwall-1.2.3-linux-amd64.zip\n"
 
 // signedRelease は、SHA256SUMS と（sig が空でなければ）SHA256SUMS.sig を持つリリースと、
 // その中身を返す偽のクライアントを作る。GitHub には接続しない。
@@ -80,7 +80,7 @@ func TestFetchSumsAcceptsSignedChecksums(t *testing.T) {
 func TestFetchSumsRejectsUnsignedOrTamperedChecksums(t *testing.T) {
 	priv := trustTestKey(t)
 	_, otherPriv, _ := ed25519.GenerateKey(nil)
-	tampered := strings.Replace(testSums, "1  kurogaki", "2  kurogaki", 1)
+	tampered := strings.Replace(testSums, "1  liminwall", "2  liminwall", 1)
 
 	for name, c := range map[string]struct{ sums, sig string }{
 		"no signature asset":       {testSums, ""},
@@ -135,8 +135,8 @@ func TestEmbeddedReleasePQKeysAreValid(t *testing.T) {
 	}
 }
 
-// Kurogaki のリリース署名鍵は派生元の ARTEX 鍵と完全に分離されており、主鍵・予備鍵が重複しないこと。
-func TestEmbeddedReleaseKeysAreDedicatedToKurogaki(t *testing.T) {
+// Liminwall のリリース署名鍵は派生元の ARTEX 鍵と完全に分離されており、主鍵・予備鍵が重複しないこと。
+func TestEmbeddedReleaseKeysAreDedicatedToLiminwall(t *testing.T) {
 	legacyEd25519 := map[string]bool{
 		"8n2r3qcklqC3JXAPITW4M8WYSEfaLMMdUbfl1b/DlX8=": true,
 		"YqocfGSc1DbeapVcaco6GRjb6/uI4W3krCP52OKSArc=": true,
@@ -246,7 +246,7 @@ func TestSignAndVerifyPQAcceptsCurrentAndLegacyPEM(t *testing.T) {
 		t.Fatalf("GenerateReleasePQKey: %v", err)
 	}
 	if !bytes.Contains(pubPEM, []byte(pemTypeMLDSA87Public)) || !bytes.Contains(privPEM, []byte(pemTypeMLDSA87Private)) {
-		t.Fatalf("generated keys must use KUROGAKI ML-DSA-87 PEM headers")
+		t.Fatalf("generated keys must use LIMINWALL ML-DSA-87 PEM headers")
 	}
 
 	sums := []byte(testSums)
@@ -258,17 +258,24 @@ func TestSignAndVerifyPQAcceptsCurrentAndLegacyPEM(t *testing.T) {
 		t.Fatalf("VerifyReleaseSumsPQWithPEM (current PEM): %v", err)
 	}
 
-	legacyPriv := bytes.ReplaceAll(privPEM, []byte(pemTypeMLDSA87Private), []byte(legacyPEMTypeMLDSA87Private))
-	legacyPub := bytes.ReplaceAll(pubPEM, []byte(pemTypeMLDSA87Public), []byte(legacyPEMTypeMLDSA87Public))
-	legacySig, err := SignReleaseSumsPQ(legacyPriv, sums)
-	if err != nil {
-		t.Fatalf("SignReleaseSumsPQ (legacy PEM): %v", err)
-	}
-	if err := VerifyReleaseSumsPQWithPEM(legacyPub, sums, legacySig); err != nil {
-		t.Fatalf("VerifyReleaseSumsPQWithPEM (legacy PEM): %v", err)
-	}
-	if err := VerifyReleaseSumsPQWithPEM(pubPEM, sums, legacySig); err != nil {
-		t.Fatalf("VerifyReleaseSumsPQWithPEM (cross current pub / legacy sig): %v", err)
+	for _, leg := range []struct {
+		name, pub, priv string
+	}{
+		{"kurogaki", legacyKurogakiPEMTypeMLDSA87Public, legacyKurogakiPEMTypeMLDSA87Private},
+		{"artex", legacyPEMTypeMLDSA87Public, legacyPEMTypeMLDSA87Private},
+	} {
+		legacyPriv := bytes.ReplaceAll(privPEM, []byte(pemTypeMLDSA87Private), []byte(leg.priv))
+		legacyPub := bytes.ReplaceAll(pubPEM, []byte(pemTypeMLDSA87Public), []byte(leg.pub))
+		legacySig, err := SignReleaseSumsPQ(legacyPriv, sums)
+		if err != nil {
+			t.Fatalf("SignReleaseSumsPQ (legacy %s PEM): %v", leg.name, err)
+		}
+		if err := VerifyReleaseSumsPQWithPEM(legacyPub, sums, legacySig); err != nil {
+			t.Fatalf("VerifyReleaseSumsPQWithPEM (legacy %s PEM): %v", leg.name, err)
+		}
+		if err := VerifyReleaseSumsPQWithPEM(pubPEM, sums, legacySig); err != nil {
+			t.Fatalf("VerifyReleaseSumsPQWithPEM (cross current pub / legacy %s sig): %v", leg.name, err)
+		}
 	}
 
 	unknownPriv := bytes.ReplaceAll(privPEM, []byte(pemTypeMLDSA87Private), []byte("UNKNOWN ML-DSA-87 PRIVATE KEY"))

@@ -3,7 +3,7 @@
 並べて動かすようにする前の手順（main b9d6105 の ci.yml にあったループ）を OLD_LOOP にそのまま写し、
 同じ入力に対して、どのパッケージを・どの DSN で・どの引数でテストし、どの DB を作って消し、
 何で終わるかが一致することを、決まった種の乱数で作った多数の入力で比べる。
-並べて動くこと（同時に KUROGAKI_TEST_JOBS 個まで）は、時間ではなく、偽の go test が同時に
+並べて動くこと（同時に LIMINWALL_TEST_JOBS 個まで）は、時間ではなく、偽の go test が同時に
 いくつ動いていたかで確かめる。標準ライブラリと sh だけを使い、PostgreSQL もネットワークも使わない。
 実行: `python3 -m unittest discover -s scripts/tests -p test_ci_go_test_packages.py -v`
 """
@@ -26,8 +26,8 @@ failed=()
 for pkg in $(go list ./...); do
   db="ci_$(printf '%s' "$pkg" | sha256sum | cut -c1-16)"
   createdb "$db"
-  dsn="postgres://kurogaki@localhost:5432/${db}?sslmode=disable"
-  if ! KUROGAKI_PG_DSN="$dsn" KUROGAKI_AUTH_TEST_PG_DSN="$dsn" go test -count=1 -timeout 10m "$pkg"; then
+  dsn="postgres://liminwall@localhost:5432/${db}?sslmode=disable"
+  if ! LIMINWALL_PG_DSN="$dsn" LIMINWALL_AUTH_TEST_PG_DSN="$dsn" go test -count=1 -timeout 10m "$pkg"; then
     failed+=("$pkg")
   fi
   dropdb "$db"
@@ -51,10 +51,10 @@ list)
   ;;
 test)
   for pkg; do :; done
-  db=${KUROGAKI_PG_DSN##*/}
+  db=${LIMINWALL_PG_DSN##*/}
   db=${db%%\?*}
   if [ -e "$state/dbs/$db" ]; then have=yes; else have=no; fi
-  printf 'test\t%s\t%s\t%s\t%s\t%s\n' "$pkg" "$KUROGAKI_PG_DSN" "$KUROGAKI_AUTH_TEST_PG_DSN" "$*" "$have" >> "$state/calls"
+  printf 'test\t%s\t%s\t%s\t%s\t%s\n' "$pkg" "$LIMINWALL_PG_DSN" "$LIMINWALL_AUTH_TEST_PG_DSN" "$*" "$have" >> "$state/calls"
   if [ -n "${FAKE_BARRIER:-}" ]; then
     : > "$state/running/$db"
     i=0
@@ -115,7 +115,7 @@ class Run:
     """偽の道具を置いた 1 回分の実行。"""
 
     def __init__(self, testcase, pkgs, fail=(), jobs=None, barrier=None, hold=None, flags=()):
-        temp = tempfile.TemporaryDirectory(prefix="kurogaki-ci-go-test-")
+        temp = tempfile.TemporaryDirectory(prefix="liminwall-ci-go-test-")
         testcase.addCleanup(temp.cleanup)
         base = Path(temp.name)
         self.state = base / "state"
@@ -139,7 +139,7 @@ class Run:
             "FAKE_STATE": self.state.as_posix(),
         }
         if jobs is not None:
-            self.env["KUROGAKI_TEST_JOBS"] = str(jobs)
+            self.env["LIMINWALL_TEST_JOBS"] = str(jobs)
         if barrier is not None:
             self.env["FAKE_BARRIER"] = str(barrier)
         if hold is not None:
@@ -176,7 +176,7 @@ def run_new(testcase, pkgs, **kw):
 
 def random_case(rng):
     """パッケージの一覧と、落とすパッケージと、同時に動かす数を作る。server と db も混ぜる。"""
-    names = ["server", "db", "agent", "traffic", "cmd/kurogaki", "locale/localetest", "a", "b/c", "dbx", "server2"]
+    names = ["server", "db", "agent", "traffic", "cmd/liminwall", "locale/localetest", "a", "b/c", "dbx", "server2"]
     count = rng.randint(1, min(6, len(names)))
     pkgs = ["example.com/m/" + n for n in rng.sample(names, count)]
     fail = [p for p in pkgs if rng.random() < 0.3]
@@ -200,7 +200,7 @@ class SameAsOldLoopTests(unittest.TestCase):
             self.assertIn(line, new.stdout.splitlines(), detail)
 
     def test_random_inputs_match_old_loop(self):
-        cases = int(os.environ.get("KUROGAKI_TEST_PROPERTY_CASES", "25"))
+        cases = int(os.environ.get("LIMINWALL_TEST_PROPERTY_CASES", "25"))
         for seed in range(cases):
             pkgs, fail, jobs = random_case(random.Random(seed))
             with self.subTest(seed=seed, pkgs=pkgs, fail=fail, jobs=jobs):
@@ -234,7 +234,7 @@ class FailureTests(unittest.TestCase):
 
 
 class ParallelTests(unittest.TestCase):
-    """性能の回帰の試験：パッケージを同時に KUROGAKI_TEST_JOBS 個まで動かし、それを超えない。"""
+    """性能の回帰の試験：パッケージを同時に LIMINWALL_TEST_JOBS 個まで動かし、それを超えない。"""
 
     def test_runs_jobs_packages_at_the_same_time(self):
         pkgs = [f"example.com/m/p{i}" for i in range(6)]

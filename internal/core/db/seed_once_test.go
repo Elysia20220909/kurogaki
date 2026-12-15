@@ -163,10 +163,10 @@ var registerSeedDriver sync.Once
 
 func seedModelDB(t *testing.T, m *seedModel) *DB {
 	t.Helper()
-	registerSeedDriver.Do(func() { sql.Register("kurogaki-seed-model", seedDriver{}) })
+	registerSeedDriver.Do(func() { sql.Register("liminwall-seed-model", seedDriver{}) })
 	seedModels.Store(t.Name(), m)
 	t.Cleanup(func() { seedModels.Delete(t.Name()) })
-	sqlDB, err := sql.Open("kurogaki-seed-model", t.Name())
+	sqlDB, err := sql.Open("liminwall-seed-model", t.Name())
 	if err != nil {
 		t.Fatal(err)
 	}

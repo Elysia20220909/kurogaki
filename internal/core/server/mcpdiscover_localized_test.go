@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // mcpdiscover.go の connectMCP が返す転送設定の検証エラー文言を日本語のまま維持する

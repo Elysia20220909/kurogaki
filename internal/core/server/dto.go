@@ -6,13 +6,13 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/guard"
-	"github.com/Elysia20220909/kurogaki/internal/containment/traffic"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/guard"
+	"github.com/Elysia20220909/liminwall/internal/containment/traffic"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // DTO/serialization layer: each handler emits EXACTLY the frontend's spec shapes
-// (kurogaki/web/src/lib/types.ts). These reshape db package structs so the
+// (liminwall/web/src/lib/types.ts). These reshape db package structs so the
 // internal DB model never leaks over the API. The db structs and the frontend are
 // the canonical contracts; this file maps one onto the other.
 

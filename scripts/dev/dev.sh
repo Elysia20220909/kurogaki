@@ -11,7 +11,7 @@ cleanup() { kill 0 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 
 # バックエンド（通常の go run。フロントエンドは内蔵しない）。同時 work agent 数は「システム設定」で設定します。
-go run ./cmd/kurogaki -addr :8787 -proxy 127.0.0.1:8788 &
+go run ./cmd/liminwall -addr :8787 -proxy 127.0.0.1:8788 &
 
 # フロントエンドのホットリロード（Next の dev server。/api は :8787 へリバースプロキシ）。
 ( cd web && npm run dev ) &

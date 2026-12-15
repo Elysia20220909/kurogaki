@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/security/passwordhash"
+	"github.com/Elysia20220909/liminwall/internal/security/passwordhash"
 )
 
 // sessionCarriedOver is the only place a token bound to another hash is let

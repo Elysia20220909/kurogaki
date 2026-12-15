@@ -1,4 +1,4 @@
-"""Verify one fixed page in a running kurogaki Compose runner, without starting an agent.
+"""Verify one fixed page in a running liminwall Compose runner, without starting an agent.
 
 Usage: python scripts/dev/verify-local-page.py RUNNER [--wsl DISTRIBUTION]
 Requires Docker, the project's cached Go toolchain/modules and the runner's Chromium.
@@ -38,7 +38,7 @@ def verify(runner, distro):
         return output("docker", "container", "inspect", "--format", field, runner)
 
     if inspect('{{index .Config.Labels "com.docker.compose.service"}}') != "runner" or inspect("{{.State.Running}}") != "true":
-        raise SystemExit("select a running kurogaki Compose runner")
+        raise SystemExit("select a running liminwall Compose runner")
     runner = inspect("{{.Id}}")
     nets = json.loads(inspect("{{json .NetworkSettings.Networks}}"))
     if len(nets) != 1:
@@ -51,15 +51,15 @@ def verify(runner, distro):
     arch = output("docker", "image", "inspect", "-f", "{{.Architecture}}", image)
     browser = (ROOT / "scripts/dev/local-page-browser.cjs").read_text(encoding="utf-8")
 
-    with tempfile.TemporaryDirectory(prefix="kurogaki-local-page-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="liminwall-local-page-") as tmp:
         binary = Path(tmp) / "local-page.test"
         build(binary, arch, distro)
         fixture = output(
             "docker", "create", "--pull=never", "--network", net,
             "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
             "--user=1000:1000", "--tmpfs", "/tmp:rw,nosuid,nodev,exec,mode=1777",
-            "--add-host", "kurogaki-local-page.invalid:127.0.0.1",
-            "--env", "KUROGAKI_VERIFY_RUNNER_IP=" + runner_ip,
+            "--add-host", "liminwall-local-page.invalid:127.0.0.1",
+            "--env", "LIMINWALL_VERIFY_RUNNER_IP=" + runner_ip,
             "--entrypoint", "/bin/sh", image, "-ec",
             'i=0; while [ ! -x /tmp/fixture ] && [ $i -lt 600 ]; do i=$((i+1)); sleep .1; done; '
             'exec /tmp/fixture -test.run="^TestLocalPageProxyFixture$" -test.timeout=80s',

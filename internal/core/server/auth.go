@@ -27,7 +27,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 const (
@@ -173,7 +173,7 @@ func sessionSigningKey(master []byte) []byte {
 	if len(master) == 0 {
 		return nil
 	}
-	sub, err := hkdf.Key(func() hash.Hash { return sha3.New512() }, master, nil, "kurogaki/session-jwt/v2", 64)
+	sub, err := hkdf.Key(func() hash.Hash { return sha3.New512() }, master, nil, "liminwall/session-jwt/v2", 64)
 	if err != nil {
 		return nil
 	}
@@ -188,7 +188,7 @@ func passwordFingerprint(key []byte, passwordHash string) string {
 		return ""
 	}
 	mac := hmac.New(sha512.New, sessionSigningKey(key))
-	mac.Write([]byte("kurogaki-session-v2\x00" + passwordHash))
+	mac.Write([]byte("liminwall-session-v2\x00" + passwordHash))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
@@ -199,7 +199,7 @@ func passwordFingerprintRawV2(key []byte, passwordHash string) string {
 		return ""
 	}
 	mac := hmac.New(sha512.New, key)
-	mac.Write([]byte("kurogaki-session-v2\x00" + passwordHash))
+	mac.Write([]byte("liminwall-session-v2\x00" + passwordHash))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
@@ -210,7 +210,7 @@ func passwordFingerprintLegacy(key []byte, passwordHash string) string {
 		return ""
 	}
 	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte("kurogaki-session-v1\x00" + passwordHash))
+	mac.Write([]byte("liminwall-session-v1\x00" + passwordHash))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
@@ -239,7 +239,7 @@ func newSessionJTI() (string, error) {
 	return hex.EncodeToString(b[:]), nil
 }
 
-// signSessionJWT issues a 7-day HS512 token for user Kurogaki carrying a unique
+// signSessionJWT issues a 7-day HS512 token for user Liminwall carrying a unique
 // 128-bit jti (for RFC 0009 RED ICE revocation) and password binding (RFC 0006/0008),
 // signed with the HKDF-separated session key derived from key.
 func signSessionJWT(key []byte, passwordHash string) (string, error) {
@@ -252,7 +252,7 @@ func signSessionJWT(key []byte, passwordHash string) (string, error) {
 		PasswordFingerprint: passwordFingerprint(key, passwordHash),
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID:        jti,
-			Subject:   "Kurogaki",
+			Subject:   "Liminwall",
 			ExpiresAt: jwt.NewNumericDate(now.Add(jwtTTL)),
 			IssuedAt:  jwt.NewNumericDate(now),
 		},
@@ -409,12 +409,12 @@ func decodeAuthRequest(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-// extractToken reads the JWT from the Authorization header or kurogaki_token cookie.
+// extractToken reads the JWT from the Authorization header or liminwall_token cookie.
 func extractToken(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
 	}
-	if c, err := r.Cookie("kurogaki_token"); err == nil && c.Value != "" {
+	if c, err := r.Cookie("liminwall_token"); err == nil && c.Value != "" {
 		return c.Value
 	}
 	return ""
@@ -627,7 +627,7 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	if !allowed {
 		return
 	}
-	if req.Username != "Kurogaki" {
+	if req.Username != "Liminwall" {
 		writeErr(w, 401, authErrBadCredential)
 		return
 	}

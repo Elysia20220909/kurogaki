@@ -250,7 +250,7 @@ export default function NotifyPage() {
             <Label htmlFor="n-base">{t("global.baseUrl")}</Label>
             <Input
               id="n-base"
-              placeholder="https://kurogaki.example.com"
+              placeholder="https://liminwall.example.com"
               value={baseURL}
               onChange={(e) => setBaseURL(e.target.value)}
             />

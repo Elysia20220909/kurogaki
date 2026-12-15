@@ -1,4 +1,4 @@
-// Kurogaki ICE (RFC 0009 Phase 2) モック API の形状と状態遷移テスト。
+// Liminwall ICE (RFC 0009 Phase 2) モック API の形状と状態遷移テスト。
 // 実行: `node --test "src/lib/mock/ice.test.mjs"`（web ディレクトリで）
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -41,7 +41,7 @@ test("ICE mock status, decoys, and evidence return console shapes", async () => 
   const decoys = await mockHandle("GET", "/ice/decoys");
   assert.ok(Array.isArray(decoys.decoys) && decoys.decoys.length > 0);
   assert.equal(typeof decoys.stats.decoy_hits, "number");
-  assert.ok(String(decoys.fresh_canary).startsWith("kurogaki_canary_"));
+  assert.ok(String(decoys.fresh_canary).startsWith("liminwall_canary_"));
 
   const evidence = await mockHandle("GET", "/ice/evidence");
   assert.equal(typeof evidence.pq_pubkey_configured, "boolean");

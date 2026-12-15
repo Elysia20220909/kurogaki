@@ -103,7 +103,7 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
           # 型検査は Type check の段で済ませている。
-          KUROGAKI_SKIP_BUILD_TYPECHECK: "1"
+          LIMINWALL_SKIP_BUILD_TYPECHECK: "1"
         run: npm run build:static
 
   web-gate:

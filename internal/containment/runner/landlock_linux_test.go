@@ -160,7 +160,7 @@ func TestRunnerRejectSelfPeerAndTokenAuth(t *testing.T) {
 	w4.Close()
 	out.Reset()
 	errBuf.Reset()
-	code = relay(addrTok, []string{"bash", "-c", `echo ok-token; env | grep -c KUROGAKI_RUNNER_TOKEN || true`}, task1, []string{TokenVar + "=secret-runner-tok-123"}, r4, &out, &errBuf)
+	code = relay(addrTok, []string{"bash", "-c", `echo ok-token; env | grep -c LIMINWALL_RUNNER_TOKEN || true`}, task1, []string{TokenVar + "=secret-runner-tok-123"}, r4, &out, &errBuf)
 	r4.Close()
 	if code != 0 || !strings.Contains(out.String(), "ok-token") || !strings.Contains(out.String(), "\n0") {
 		t.Fatalf("valid token failed or leaked env: code=%d out=%q err=%q", code, out.String(), errBuf.String())

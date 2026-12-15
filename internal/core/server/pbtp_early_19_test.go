@@ -123,7 +123,7 @@ func TestPBTP19ResetPasswordScriptMatchesServerPolicy(t *testing.T) {
 		wantErr := passwordPolicyError(pw)
 		_ = os.Remove(stubLog)
 
-		cmd := exec.Command(bash, toPosix(script), "-m", "local", "--dsn", "postgres://stub/kurogaki", "-y", "-p", pw)
+		cmd := exec.Command(bash, toPosix(script), "-m", "local", "--dsn", "postgres://stub/liminwall", "-y", "-p", pw)
 		cmd.Dir = workDir
 		cmd.Env = []string{
 			"PATH=" + pathEnv,

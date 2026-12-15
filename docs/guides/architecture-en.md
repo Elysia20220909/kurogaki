@@ -2,9 +2,9 @@
 
 > [日本語](architecture.md) · English
 >
-> This describes how Kurogaki, the underlying project, works. For an overview of this repository, see the [README](../../README.en.md).
+> This describes how Liminwall, the underlying project, works. For an overview of this repository, see the [README](../../README.en.md).
 
-Kurogaki is an **autonomous penetration system driven by LLM multi-agents.** It uses a single Go backend (with the Next.js frontend embedded) over PostgreSQL, and the agent capabilities are provided by the [`norma`](https://github.com/Autumn-27/norma) SDK. At its core is a **dual-graph structure** and the two autonomy mechanisms around it: process-level information exchange between workers, and the planner's multi-round shared todolist.
+Liminwall is an **autonomous penetration system driven by LLM multi-agents.** It uses a single Go backend (with the Next.js frontend embedded) over PostgreSQL, and the agent capabilities are provided by the [`norma`](https://github.com/Autumn-27/norma) SDK. At its core is a **dual-graph structure** and the two autonomy mechanisms around it: process-level information exchange between workers, and the planner's multi-round shared todolist.
 
 ## Overall layers
 
@@ -166,4 +166,4 @@ flowchart TB
   R3["round 3 (② yields fact)　dispatch intent ③"] --> T3
 ```
 
-This lets the attack chain progress reliably even in an "event-driven + stateless session" environment — without duplication and without going out of order. This is the core of how Kurogaki completes multi-step attack chains autonomously.
+This lets the attack chain progress reliably even in an "event-driven + stateless session" environment — without duplication and without going out of order. This is the core of how Liminwall completes multi-step attack chains autonomously.

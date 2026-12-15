@@ -1,4 +1,4 @@
-# Kurogaki `/btw` ちょっと質問
+# Liminwall `/btw` ちょっと質問
 
 日本語 · [中文](README.zh.md)
 
@@ -67,4 +67,4 @@ flowchart LR
 
 自動検査、実際のモデル使用、既知の制限は [VALIDATION.md](VALIDATION.md) にまとめています。
 
-独立リクエストの方式は [Grok CLI の side-question.ts（固定コミット）](https://github.com/superagent-ai/grok-cli/blob/fb97af83f06dca873281d60168430f06c8de6324/src/utils/side-question.ts) を、実行の隔離は [OpenCode（固定コミット）](https://github.com/anomalyco/opencode/tree/b3f1a96c6dd7adeb28b36dd11add1998fc84d67b) を参考にしました。Kurogaki はコンテキストに norma の構造化メッセージを使い、フロントエンドのログからテキストをつなぐ方式は使いませんでした。
+独立リクエストの方式は [Grok CLI の side-question.ts（固定コミット）](https://github.com/superagent-ai/grok-cli/blob/fb97af83f06dca873281d60168430f06c8de6324/src/utils/side-question.ts) を、実行の隔離は [OpenCode（固定コミット）](https://github.com/anomalyco/opencode/tree/b3f1a96c6dd7adeb28b36dd11add1998fc84d67b) を参考にしました。Liminwall はコンテキストに norma の構造化メッセージを使い、フロントエンドのログからテキストをつなぐ方式は使いませんでした。

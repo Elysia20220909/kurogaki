@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/selfupdate"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/selfupdate"
 )
 
 // 页面一键更新的 HTTP 面。真正的下载/校验/换装逻辑全在 selfupdate 包里，
@@ -371,7 +371,7 @@ func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 202, map[string]any{"ok": true, "target": rel.TagName})
 }
 
-// updateRollback 主动退回上一版本（换装前备份的 kurogaki.old）。
+// updateRollback 主动退回上一版本（换装前备份的 liminwall.old）。
 func (s *Server) updateRollback(w http.ResponseWriter, r *http.Request) {
 	if !updHub.begin("") {
 		writeErr(w, 409, updateErrRollbackInProgress)

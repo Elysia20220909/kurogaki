@@ -22,8 +22,8 @@ import (
 // in a deterministic synthetic mirror space that never touches real data.
 
 const (
-	// CanaryPrefix marks every verifiable Kurogaki ICE honeytoken.
-	CanaryPrefix = "kurogaki_canary_"
+	// CanaryPrefix marks every verifiable Liminwall ICE honeytoken.
+	CanaryPrefix = "liminwall_canary_"
 
 	maxDecoyPathLen      = 512
 	maxShadowSessions    = 1024
@@ -53,7 +53,7 @@ type DecoySpec struct {
 }
 
 // DecoyCatalog returns the full list of built-in decoy traps (exact & prefix).
-// None of these paths are ever called by the legitimate Kurogaki Web UI or API.
+// None of these paths are ever called by the legitimate Liminwall Web UI or API.
 func DecoyCatalog() []DecoySpec {
 	return []DecoySpec{
 		// Public/root secret exfiltration traps
@@ -145,7 +145,7 @@ func NewLiminal(masterKey []byte) *Liminal {
 	key := make([]byte, 32)
 	if len(masterKey) > 0 {
 		h := hmac.New(sha256.New, masterKey)
-		h.Write([]byte("kurogaki-ice-liminal-canary-key-v1"))
+		h.Write([]byte("liminwall-ice-liminal-canary-key-v1"))
 		copy(key, h.Sum(nil))
 	} else {
 		_, _ = rand.Read(key)
@@ -171,7 +171,7 @@ func (l *Liminal) SetTarpitBounds(base, max time.Duration) {
 
 // MintCanaryToken creates a statelessly verifiable honeytoken of the form:
 //
-//	kurogaki_canary_<kind>_<nonce12hex>_<mac16hex>
+//	liminwall_canary_<kind>_<nonce12hex>_<mac16hex>
 //
 // If seed is non-empty, the nonce is derived deterministically from seed so the
 // same corridor room always presents a consistent uncanny token; otherwise a
@@ -180,7 +180,7 @@ func (l *Liminal) MintCanaryToken(kind DecoyKind, seed string) string {
 	k := sanitizeCanaryKind(string(kind))
 	var nonceHex string
 	if seed != "" {
-		sum := sha256.Sum256([]byte("kurogaki-canary-nonce-v1\x00" + k + "\x00" + seed))
+		sum := sha256.Sum256([]byte("liminwall-canary-nonce-v1\x00" + k + "\x00" + seed))
 		nonceHex = hex.EncodeToString(sum[:6])
 	} else {
 		var b [6]byte
@@ -191,7 +191,7 @@ func (l *Liminal) MintCanaryToken(kind DecoyKind, seed string) string {
 	return CanaryPrefix + k + "_" + nonceHex + "_" + mac
 }
 
-// VerifyCanaryToken reports whether candidate is a genuine Kurogaki canary token
+// VerifyCanaryToken reports whether candidate is a genuine Liminwall canary token
 // minted by this installation, returning its originating decoy kind and nonce ID.
 func (l *Liminal) VerifyCanaryToken(candidate string) (kind DecoyKind, id string, ok bool) {
 	candidate = strings.TrimSpace(candidate)
@@ -215,7 +215,7 @@ func (l *Liminal) canaryMAC(kind, nonceHex string) string {
 	key := l.canaryKey
 	l.mu.Unlock()
 	m := hmac.New(sha256.New, key)
-	m.Write([]byte("kurogaki-ice-canary-v1\x00" + kind + "\x00" + nonceHex))
+	m.Write([]byte("liminwall-ice-canary-v1\x00" + kind + "\x00" + nonceHex))
 	return hex.EncodeToString(m.Sum(nil)[:8])
 }
 
@@ -406,7 +406,7 @@ func (l *Liminal) RenderCorridor(reqPath string) CorridorResponse {
 		depth = len(strings.Split(rel, "/"))
 	}
 
-	h := sha256.Sum256([]byte("kurogaki-liminal-corridor-v1\x00" + clean))
+	h := sha256.Sum256([]byte("liminwall-liminal-corridor-v1\x00" + clean))
 	sector := fmt.Sprintf("LIMINAL-%02X", h[0])
 	roomID := fmt.Sprintf("rm-%s", hex.EncodeToString(h[1:5]))
 	lagMS := 140 + int(h[5])*3
@@ -445,12 +445,12 @@ func (l *Liminal) RenderDecoyEnv(reqPath string) string {
 	jwtCanary := l.MintCanaryToken(DecoyKindEnv, reqPath+":jwt")
 	apiCanary := l.MintCanaryToken(DecoyKindEnv, reqPath+":api")
 	dbCanary := l.MintCanaryToken(DecoyKindEnv, reqPath+":db")
-	return fmt.Sprintf(`# Kurogaki runtime environment (replica-ro)
-KUROGAKI_ENV=staging-mirror
-KUROGAKI_JWT_SECRET=%s
-KUROGAKI_INTERNAL_API_KEY=%s
-KUROGAKI_PG_DSN=postgres://kurogaki_ro:%s@127.0.0.1:5432/kurogaki_replica?sslmode=require
-KUROGAKI_VAULT_ENDPOINT=/api/internal/vault/sector-01/ledger
+	return fmt.Sprintf(`# Liminwall runtime environment (replica-ro)
+LIMINWALL_ENV=staging-mirror
+LIMINWALL_JWT_SECRET=%s
+LIMINWALL_INTERNAL_API_KEY=%s
+LIMINWALL_PG_DSN=postgres://liminwall_ro:%s@127.0.0.1:5432/liminwall_replica?sslmode=require
+LIMINWALL_VAULT_ENDPOINT=/api/internal/vault/sector-01/ledger
 `, jwtCanary, apiCanary, dbCanary)
 }
 
@@ -463,7 +463,7 @@ func (l *Liminal) RenderDecoyGitConfig(reqPath string) string {
 	filemode = true
 	bare = false
 [remote "origin"]
-	url = https://kurogaki-mirror:%s@git.internal.local/kurogaki/vault-replica.git
+	url = https://liminwall-mirror:%s@git.internal.local/liminwall/vault-replica.git
 	fetch = +refs/heads/*:refs/remotes/origin/*
 [branch "main"]
 	remote = origin

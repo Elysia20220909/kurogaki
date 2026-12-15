@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/ownercheck"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/ownercheck"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // RFC 0002 risk "正当な診断が止まる": a denied connection may become an allow-rule candidate.
@@ -178,7 +178,7 @@ type allowCandidateResponse struct {
 }
 
 // The whole path over the real handler and database: candidate → refused enable → ownership →
-// approved enable. Needs KUROGAKI_PG_DSN (isolated database), like the ownership tests.
+// approved enable. Needs LIMINWALL_PG_DSN (isolated database), like the ownership tests.
 func TestAllowCandidateAPI(t *testing.T) {
 	txt := map[string][]string{}
 	s, request := ownershipFixture(t, txt)

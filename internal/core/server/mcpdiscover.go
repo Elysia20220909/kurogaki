@@ -10,11 +10,11 @@ import (
 
 	"github.com/Autumn-27/norma/mcp"
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/ai/mcphttp"
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/ai/mcphttp"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // mcpClient is the shared surface of a connected MCP server (stdio, Streamable HTTP,
@@ -85,7 +85,7 @@ func mcpProcessEnv(configured json.RawMessage) map[string]string {
 }
 
 // mcpProcessEnvFor builds the child environment for a stdio MCP server, routing
-// browser MCP to KUROGAKI_BROWSER_RUNNER_ADDR when dedicated browser isolation (#248
+// browser MCP to LIMINWALL_BROWSER_RUNNER_ADDR when dedicated browser isolation (#248
 // Option B) is configured.
 func mcpProcessEnvFor(m *db.MCPServer) map[string]string {
 	return mcpProcessEnvForCtx(context.Background(), m)

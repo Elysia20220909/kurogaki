@@ -1,4 +1,4 @@
-# Kurogaki ATT&CK coverage
+# Liminwall ATT&CK coverage
 
 [日本語](README.md) · English
 
@@ -8,49 +8,49 @@ the [Sigma rules](../sigma/) — every technique is grounded in a rule whose ind
 behaviour verified in this repository's source, and the [consistency test](../tests/attack/run.sh)
 keeps the layer and the rules from drifting apart.
 
-- **`kurogaki_navigator_layer.json`** — the layer, in ATT&CK Navigator v4.5 format.
+- **`liminwall_navigator_layer.json`** — the layer, in ATT&CK Navigator v4.5 format.
 
 ## What the score means
 
 Coverage here means "this repository ships a detection that tags this technique", not "this technique is
 fully covered". The score is deliberately honest about detection strength:
 
-- **100 — Kurogaki-specific signature or behaviour.** A static indicator unique to Kurogaki (the
-  `kurogaki-enrich/1.0` / `kurogaki-selfupdate` User-Agents, the guard audit marker) or a behaviour rule built
+- **100 — Liminwall-specific signature or behaviour.** A static indicator unique to Liminwall (the
+  `liminwall-enrich/1.0` / `liminwall-selfupdate` User-Agents, the guard audit marker) or a behaviour rule built
   on one (enrichment velocity / fan-out, guard-block burst).
-- **50–65 — generic hunting lead.** Destructive-command hunting mirrored from the Kurogaki guard deny list.
+- **50–65 — generic hunting lead.** Destructive-command hunting mirrored from the Liminwall guard deny list.
   The same commands are run by legitimate administrators, so these fire on benign activity too; treat a
   hit as a lead, not an attribution. 65 marks the case where a correlation rule raises specificity by
-  pairing the command with the Kurogaki guard marker.
+  pairing the command with the Liminwall guard marker.
 
 ## Techniques covered
 
 Eight techniques across six tactics. Each maps to the rule(s) that tag it:
 
 - **Reconnaissance — T1595 (Active Scanning), T1592 (Gather Victim Host Information).**
-  [`sigma/kurogaki_enrich_user_agent.yml`](../sigma/kurogaki_enrich_user_agent.yml),
-  [`sigma/correlation/kurogaki_enrich_scan_velocity.yml`](../sigma/correlation/kurogaki_enrich_scan_velocity.yml),
-  [`sigma/correlation/kurogaki_enrich_fanout.yml`](../sigma/correlation/kurogaki_enrich_fanout.yml), and the
-  [Suricata rules](../suricata/kurogaki.rules) (sid 1000001 / 1000002).
+  [`sigma/liminwall_enrich_user_agent.yml`](../sigma/liminwall_enrich_user_agent.yml),
+  [`sigma/correlation/liminwall_enrich_scan_velocity.yml`](../sigma/correlation/liminwall_enrich_scan_velocity.yml),
+  [`sigma/correlation/liminwall_enrich_fanout.yml`](../sigma/correlation/liminwall_enrich_fanout.yml), and the
+  [Suricata rules](../suricata/liminwall.rules) (sid 1000001 / 1000002).
 - **Command and Control — T1105 (Ingress Tool Transfer).**
-  [`sigma/kurogaki_selfupdate_egress.yml`](../sigma/kurogaki_selfupdate_egress.yml).
+  [`sigma/liminwall_selfupdate_egress.yml`](../sigma/liminwall_selfupdate_egress.yml).
 - **Execution — T1059 (Command and Scripting Interpreter).**
-  [`sigma/kurogaki_guard_audit_framing.yml`](../sigma/kurogaki_guard_audit_framing.yml),
-  [`sigma/correlation/kurogaki_guard_block_burst.yml`](../sigma/correlation/kurogaki_guard_block_burst.yml),
-  [`sigma/correlation/kurogaki_guard_marker_then_destructive.yml`](../sigma/correlation/kurogaki_guard_marker_then_destructive.yml).
+  [`sigma/liminwall_guard_audit_framing.yml`](../sigma/liminwall_guard_audit_framing.yml),
+  [`sigma/correlation/liminwall_guard_block_burst.yml`](../sigma/correlation/liminwall_guard_block_burst.yml),
+  [`sigma/correlation/liminwall_guard_marker_then_destructive.yml`](../sigma/correlation/liminwall_guard_marker_then_destructive.yml).
 - **Impact — T1485 (Data Destruction), T1561.002 (Disk Wipe: Disk Structure Wipe), T1489 (Service Stop).**
   [`sigma/destructive_command_hunting.yml`](../sigma/destructive_command_hunting.yml), with T1485 also
   reinforced by
-  [`sigma/correlation/kurogaki_guard_marker_then_destructive.yml`](../sigma/correlation/kurogaki_guard_marker_then_destructive.yml).
+  [`sigma/correlation/liminwall_guard_marker_then_destructive.yml`](../sigma/correlation/liminwall_guard_marker_then_destructive.yml).
 - **Credential Access / Collection — T1557 (Adversary-in-the-Middle).**
-  [`sigma/kurogaki_recording_proxy_ca.yml`](../sigma/kurogaki_recording_proxy_ca.yml) — the MITM root-CA artifact
-  Kurogaki's embedded traffic recorder installs (`traffic/traffic.go`) to decrypt and log the worker tools'
+  [`sigma/liminwall_recording_proxy_ca.yml`](../sigma/liminwall_recording_proxy_ca.yml) — the MITM root-CA artifact
+  Liminwall's embedded traffic recorder installs (`traffic/traffic.go`) to decrypt and log the worker tools'
   traffic. A host/forensic hunting lead.
 
 ## How to use it
 
 1. Open the [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/).
-2. Choose **Open Existing Layer → Upload from local**, and select `kurogaki_navigator_layer.json` (or point
+2. Choose **Open Existing Layer → Upload from local**, and select `liminwall_navigator_layer.json` (or point
    it at the raw file URL from this repository).
 3. The scored techniques appear colour-graded by detection strength, each with a comment naming the rule
    file(s) and the defense-guide section behind it.
@@ -58,8 +58,8 @@ Eight techniques across six tactics. Each maps to the rule(s) that tag it:
 ## Scope and honesty
 
 - **Coverage is not completeness.** A technique scored here means a rule tags it, not that every variant
-  of the technique is detected. Only two Kurogaki-unique User-Agents are visible on the wire — the enrichment
-  prober (`kurogaki-enrich/1.0`) in the reconnaissance phase and the norma SDK WebFetch tool (`norma/0.4`) in
+  of the technique is detected. Only two Liminwall-unique User-Agents are visible on the wire — the enrichment
+  prober (`liminwall-enrich/1.0`) in the reconnaissance phase and the norma SDK WebFetch tool (`norma/0.4`) in
   the attack phase — while the rest of the attack traffic follows tool-default fingerprints; the durable
   detection is behavioural
   (see the defense guide, [Japanese](../../docs/security/defense.md) · [English](../../docs/security/defense-en.md), sections 1–2 and 4.1–4.2). The pure web multi-stage

@@ -2,14 +2,14 @@
 #
 # 実行専用イメージ（イメージの中ではコンパイルしない）: 常用ツールだけを入れ、**あらかじめコンパイルした Linux 単一バイナリ**を置く。
 # バイナリは上流では CI がクロスコンパイルし（純 Go、QEMU なし）、目標アーキテクチャごとに
-# ビルドコンテキストの dist/<TARGETARCH>/kurogaki に置く。こうすると、複数アーキテクチャのビルドで arm64 は apt 層だけを
+# ビルドコンテキストの dist/<TARGETARCH>/liminwall に置く。こうすると、複数アーキテクチャのビルドで arm64 は apt 層だけを
 # エミュレーションすればよく、Next/Go のコンパイルはもうエミュレーションしないので、かなり速い。
 #
 # ローカルでイメージを手でビルドするときは、先にバイナリを自分で用意する:
 #   cd web && npm run build:static && cd ..
 #   mkdir -p internal/core/server/webui && cp -r web/out internal/core/server/webui/dist
-#   CGO_ENABLED=0 GOARCH=amd64 go build -tags embedui -o dist/amd64/kurogaki ./cmd/kurogaki
-#   docker build -t kurogaki:local .
+#   CGO_ENABLED=0 GOARCH=amd64 go build -tags embedui -o dist/amd64/liminwall ./cmd/liminwall
+#   docker build -t liminwall:local .
 #
 # このリポジトリのワークフローは、このイメージをビルドしない（上流の経路を残した参考用）。
 # 普段使うのは deploy/docker/Dockerfile.local で、そちらは root で動かさない。ここは root のままである:
@@ -41,17 +41,17 @@ RUN npm install -g @playwright/mcp@0.0.83 @playwright/cli@0.1.22 playwright@1.64
     && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-# あらかじめコンパイルした、そのアーキテクチャのバイナリ（dist/amd64/kurogaki または dist/arm64/kurogaki）
-COPY dist/${TARGETARCH}/kurogaki /app/kurogaki
+# あらかじめコンパイルした、そのアーキテクチャのバイナリ（dist/amd64/liminwall または dist/arm64/liminwall）
+COPY dist/${TARGETARCH}/liminwall /app/liminwall
 # 監視付き起動スクリプト: プロセス終了後、終了コードに応じて再起動するかを決め、画面のワンクリック更新がこのスクリプトで置き換えを完了する。
-# このスクリプトは同時に SIGTERM を kurogaki へ渡す: docker stop は信号を PID 1 にだけ送るので、
-# 渡さなければ kurogaki は信号を受け取れず、穏やかに終了できず、10 秒後に SIGKILL で強制終了される。
+# このスクリプトは同時に SIGTERM を liminwall へ渡す: docker stop は信号を PID 1 にだけ送るので、
+# 渡さなければ liminwall は信号を受け取れず、穏やかに終了できず、10 秒後に SIGKILL で強制終了される。
 COPY start.sh /app/start.sh
-RUN chmod +x /app/kurogaki /app/start.sh
+RUN chmod +x /app/liminwall /app/start.sh
 COPY skills/ /app/skills/
 # data/（タスクの作業ファイルなど）の永続化ポイント。jwt.key はここには置かない。
-# jwt.key は /app/jwt.key か、KUROGAKI_KEY_DIR のフォルダーに置く。コンテナを作り直しても残すには、
-# KUROGAKI_KEY_DIR に永続するボリュームを指定する（docker-compose.yml の kurogaki-keys。RFC 0006）。
+# jwt.key は /app/jwt.key か、LIMINWALL_KEY_DIR のフォルダーに置く。コンテナを作り直しても残すには、
+# LIMINWALL_KEY_DIR に永続するボリュームを指定する（docker-compose.yml の liminwall-keys。RFC 0006）。
 VOLUME ["/app/data"]
 EXPOSE 8787 8788
 ENTRYPOINT ["/app/start.sh"]

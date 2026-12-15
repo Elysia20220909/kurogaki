@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 func investigationFixture(t *testing.T, d *DB, id int64) FindingInvestigation {

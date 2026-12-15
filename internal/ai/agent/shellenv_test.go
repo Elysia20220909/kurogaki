@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
 )
 
 // runShell は、エージェントの Bash ツールを shellEnv の環境で実際に動かし、出力を返す。
@@ -41,7 +41,7 @@ func dumpEnvCommand() string {
 // エージェントのシェルは、サーバー自身の秘密（DB の接続文字列、API キーなど）を受け取らない。
 func TestShellEnvHidesServerSecrets(t *testing.T) {
 	const marker = "shellenv-marker-not-a-real-secret"
-	for _, k := range []string{"KUROGAKI_PG_DSN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "PGPASSWORD", "DATABASE_URL", "SOME_SERVICE_TOKEN", "SOME_CLIENT_SECRET", "SOME_DB_PASSWORD"} {
+	for _, k := range []string{"LIMINWALL_PG_DSN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "PGPASSWORD", "DATABASE_URL", "SOME_SERVICE_TOKEN", "SOME_CLIENT_SECRET", "SOME_DB_PASSWORD"} {
 		t.Setenv(k, marker)
 	}
 	if out := runShell(t, dumpEnvCommand()); strings.Contains(out, marker) {
@@ -62,29 +62,29 @@ func TestShellEnvKeepsOrdinaryVariables(t *testing.T) {
 	}
 }
 
-// 運用者が診断ツール用に置いたキーは、KUROGAKI_AGENT_ENV_KEEP に名前を挙げれば届く。
+// 運用者が診断ツール用に置いたキーは、LIMINWALL_AGENT_ENV_KEEP に名前を挙げれば届く。
 func TestShellEnvKeepList(t *testing.T) {
 	t.Setenv("SHODAN_API_KEY", "kept-value")
 	t.Setenv("OTHER_API_KEY", "dropped-value")
-	t.Setenv("KUROGAKI_AGENT_ENV_KEEP", " shodan_api_key , KUROGAKI_PG_DSN")
-	t.Setenv("KUROGAKI_PG_DSN", "dsn-value")
+	t.Setenv("LIMINWALL_AGENT_ENV_KEEP", " shodan_api_key , LIMINWALL_PG_DSN")
+	t.Setenv("LIMINWALL_PG_DSN", "dsn-value")
 	out := runShell(t, dumpEnvCommand())
 	if !strings.Contains(out, "kept-value") {
-		t.Error("a key named in KUROGAKI_AGENT_ENV_KEEP must reach the shell")
+		t.Error("a key named in LIMINWALL_AGENT_ENV_KEEP must reach the shell")
 	}
 	if strings.Contains(out, "dropped-value") {
-		t.Error("a key not named in KUROGAKI_AGENT_ENV_KEEP must stay hidden")
+		t.Error("a key not named in LIMINWALL_AGENT_ENV_KEEP must stay hidden")
 	}
 	if strings.Contains(out, "dsn-value") {
-		t.Error("KUROGAKI_ variables must stay hidden even when named in the keep list")
+		t.Error("LIMINWALL_ variables must stay hidden even when named in the keep list")
 	}
 }
 
 // プロキシの変数は今までどおり入り、秘密を空にする指定より後ろに来る。
 func TestShellEnvKeepsProxyVariables(t *testing.T) {
-	t.Setenv("KUROGAKI_PG_DSN", "dsn-value")
+	t.Setenv("LIMINWALL_PG_DSN", "dsn-value")
 	env := shellEnv("", "http://127.0.0.1:8788", "/data/ca.pem")
-	for _, want := range []string{"KUROGAKI_PG_DSN=", "HTTP_PROXY=http://127.0.0.1:8788", "SSL_CERT_FILE=/data/ca.pem"} {
+	for _, want := range []string{"LIMINWALL_PG_DSN=", "HTTP_PROXY=http://127.0.0.1:8788", "SSL_CERT_FILE=/data/ca.pem"} {
 		if !slices.Contains(env, want) {
 			t.Errorf("shellEnv is missing %q", want)
 		}
@@ -93,7 +93,7 @@ func TestShellEnvKeepsProxyVariables(t *testing.T) {
 
 // ランナーを使う構成では、作業用フォルダーの名前を、中継に伝える（RFC 0004、#175）。伝えないと、
 // 中継はリンクをたどった先の名前を送り、実行のフォルダーに置かれたリンクを、ランナーが見分けられない。
-// 秘密を空にする指定（KUROGAKI_*）より後ろに来る。
+// 秘密を空にする指定（LIMINWALL_*）より後ろに来る。
 func TestShellEnvNamesTheWorkFolderForTheRelay(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(runner.DirVar, "/set/in/the/servers/environment")
@@ -106,7 +106,7 @@ func TestShellEnvNamesTheWorkFolderForTheRelay(t *testing.T) {
 	}
 }
 
-// ランナーを使わない構成では、伝えない（コマンドのシェルに、KUROGAKI_ の変数を増やさない）。
+// ランナーを使わない構成では、伝えない（コマンドのシェルに、LIMINWALL_ の変数を増やさない）。
 func TestShellEnvDoesNotNameTheWorkFolderWithoutARunner(t *testing.T) {
 	for _, kv := range shellEnv(t.TempDir(), "", "") {
 		if strings.HasPrefix(kv, runner.DirVar+"=") {
@@ -116,7 +116,7 @@ func TestShellEnvDoesNotNameTheWorkFolderWithoutARunner(t *testing.T) {
 }
 
 func TestWithoutSecrets(t *testing.T) {
-	got := WithoutSecrets([]string{"PATH=/bin", "KUROGAKI_PG_DSN=x", "kurogaki_setup_token=x", "GITHUB_TOKEN=x", "HOME=/h", "malformed"})
+	got := WithoutSecrets([]string{"PATH=/bin", "LIMINWALL_PG_DSN=x", "liminwall_setup_token=x", "GITHUB_TOKEN=x", "HOME=/h", "malformed"})
 	if want := []string{"PATH=/bin", "HOME=/h", "malformed"}; !slices.Equal(got, want) {
 		t.Errorf("WithoutSecrets = %v, want %v", got, want)
 	}
@@ -158,7 +158,7 @@ func TestShellEnvWithRunnerOverrideAndFailClosed(t *testing.T) {
 		t.Fatalf("unexpected override env: addr=%q tok=%q", lastAddr, lastTok)
 	}
 
-	// Fail-closed override explicitly blanks KUROGAKI_RUNNER_ADDR so relay exits 126
+	// Fail-closed override explicitly blanks LIMINWALL_RUNNER_ADDR so relay exits 126
 	// instead of falling back to shared runner:8790.
 	closedEnv := shellEnvWithRunner("", "", "", RunnerTarget{Override: true})
 	sawBlankAddr := false
@@ -178,7 +178,7 @@ func TestShellEnvWithRunnerOverrideAndFailClosed(t *testing.T) {
 		t.Fatalf("RunnerTargetFrom mismatch: %+v", got)
 	}
 
-	// Non-override shared runner inherits KUROGAKI_RUNNER_TOKEN_FILE only when runner.Installed.
+	// Non-override shared runner inherits LIMINWALL_RUNNER_TOKEN_FILE only when runner.Installed.
 	tokFile := t.TempDir() + "/runner.token"
 	if err := os.WriteFile(tokFile, []byte("shared-runner-secret\n"), 0o600); err != nil {
 		t.Fatalf("write runner token file: %v", err)

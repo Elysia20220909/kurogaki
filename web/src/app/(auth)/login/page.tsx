@@ -70,7 +70,7 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     try {
-      const { token } = await api.login("Kurogaki", password);
+      const { token } = await api.login("Liminwall", password);
       auth.setToken(token);
       window.location.replace("/dashboard");
     } catch (err) {
@@ -97,7 +97,7 @@ export default function LoginPage() {
           <div className="absolute size-60 rounded-full border border-primary-foreground/15" />
           <div className="absolute size-40 rounded-full border border-primary-foreground/20" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="Kurogaki" width={160} height={160} className="relative brightness-0 invert" />
+          <img src="/logo.png" alt="Liminwall" width={160} height={160} className="relative brightness-0 invert" />
         </div>
       </div>
 
@@ -111,7 +111,7 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="username">{t("login.username")}</Label>
-              <Input id="username" value="Kurogaki" readOnly className="bg-muted text-muted-foreground" />
+              <Input id="username" value="Liminwall" readOnly className="bg-muted text-muted-foreground" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="password">{t("login.password")}</Label>

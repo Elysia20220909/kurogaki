@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/ice"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 func TestDiscoverAndCacheMCP_RefusesDisabledServer(t *testing.T) {
@@ -72,7 +72,7 @@ func TestLiminalLogSanitizesControlChars(t *testing.T) {
 	// First grab a real canary token from /.env so we can test canary replay log sanitization too.
 	envRec := httptest.NewRecorder()
 	h.ServeHTTP(envRec, httptest.NewRequest(http.MethodGet, "/.env", nil))
-	re := regexp.MustCompile(`kurogaki_canary_[a-z0-9]+_[0-9a-f]{12}_[0-9a-f]{16}`)
+	re := regexp.MustCompile(`liminwall_canary_[a-z0-9]+_[0-9a-f]{12}_[0-9a-f]{16}`)
 	canary := re.FindString(envRec.Body.String())
 	if canary == "" {
 		t.Fatalf("failed to obtain canary token from /.env: %s", envRec.Body.String())

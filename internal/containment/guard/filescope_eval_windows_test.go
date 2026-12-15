@@ -64,7 +64,7 @@ func TestResolveExistingRefusesDevicePaths(t *testing.T) {
 	dir := t.TempDir()
 	for _, p := range []string{
 		`\\.\NUL`,
-		`\\.\pipe\kurogaki-filescope-test`,
+		`\\.\pipe\liminwall-filescope-test`,
 		`\\?\` + dir,
 		filepath.Join(dir, "NUL"),
 	} {

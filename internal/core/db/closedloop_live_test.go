@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/closedloop"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/defense/closedloop"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 	"github.com/google/uuid"
 )
 
@@ -231,7 +231,7 @@ func TestClosedLoopLiveUnknownStaysUnknown(t *testing.T) {
 		t.Fatal("zero logs became no_match")
 	}
 	m := investigation.DefaultMapping()
-	for _, field := range []string{"label", "LABEL", "kurogaki_verification_id", "id", "_raw", "timestamp"} {
+	for _, field := range []string{"label", "LABEL", "liminwall_verification_id", "id", "_raw", "timestamp"} {
 		r := liveTestRule("x")
 		r.Any[0].All[0].Field = field
 		if liveRuleValid(r, m) == nil {

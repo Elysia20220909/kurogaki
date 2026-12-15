@@ -4,11 +4,11 @@
 
 > このリポジトリのコントリビューションガイドの正本は日本語です。英語版は [CONTRIBUTING.en.md](docs/project/CONTRIBUTING.en.md) です。原文にない追記は、**【日本語版の補足】**と明記しています。
 
-Kurogaki 日本語版(`kurogaki`)に関心を持っていただき、ありがとうございます。この文書は、コントリビューションを
+Liminwall 日本語版(`liminwall`)に関心を持っていただき、ありがとうございます。この文書は、コントリビューションを
 始める前に知っておくべき範囲・方針・手順をまとめたものです。コントリビューションを送る前に、必ず
 [使用の範囲と法的責任](#使用の範囲と法的責任)と[ローカライズの方針](#ローカライズの方針)を先にお読みください。
 
-- バグを報告したり機能を提案したりするには → [Issue テンプレート](https://github.com/Elysia20220909/kurogaki/issues/new/choose)を使ってください。
+- バグを報告したり機能を提案したりするには → [Issue テンプレート](https://github.com/Elysia20220909/liminwall/issues/new/choose)を使ってください。
 - 翻訳・ローカライズの誤りを見つけたら → 「翻訳・ローカライズの誤り」の Issue テンプレートを使ってください。
 - セキュリティ脆弱性を見つけたら → **公開の Issue に投稿せず**、[SECURITY.md](SECURITY.md) の手順に従ってください。
 - すべての参加者は、[行動規範(CODE_OF_CONDUCT.md)](CODE_OF_CONDUCT.md)を守る必要があります。
@@ -17,7 +17,7 @@ Kurogaki 日本語版(`kurogaki`)に関心を持っていただき、ありが�
 
 ## 使用の範囲と法的責任
 
-Kurogaki は、LLM マルチエージェントが**自律的に**ペネトレーションテストを行う、攻撃的なセキュリティツールです。
+Liminwall は、LLM マルチエージェントが**自律的に**ペネトレーションテストを行う、攻撃的なセキュリティツールです。
 コントリビューターも、ユーザーと同じ範囲の制限を受けます。
 
 - コードを検証するときは、**ご自身が所有している、または書面で明示的な許可を得た対象**、もしくは
@@ -40,7 +40,7 @@ Kurogaki は、LLM マルチエージェントが**自律的に**ペネトレー
 
 ## ローカライズの方針
 
-Kurogaki は、派生元（[NOTICE](NOTICE)）の推論・エージェント判断性能を損なわずに
+Liminwall は、派生元（[NOTICE](NOTICE)）の推論・エージェント判断性能を損なわずに
 **判断性能をそのまま保ちながら、ユーザーに見える成果物だけを各言語に切り替えること**です。
 この方針から外れる翻訳のコントリビューションは、性能を落とすおそれがあるため受け付けません。
 
@@ -58,7 +58,7 @@ Kurogaki は、派生元（[NOTICE](NOTICE)）の推論・エージェント判�
   キーを追加または削除したときは、`python3 -I scripts/ci/check-i18n-parity.py` で
   `ja.json` にハングルが残っていないかを確認します。
 - **バックエンドが返す文言**は、`locale` パッケージの `locale.T` に日本語の文字列を渡します。
-  `KUROGAKI_LOCALE` が未設定でも、`ko` でも、未知の値でも日本語です。
+  `LIMINWALL_LOCALE` が未設定でも、`ko` でも、未知の値でも日本語です。
   書式文字列(`%d`・`%s`・`%w`)は、呼び出す側と合わせます。
 - **出力言語の強制は、ハードキャップではなく、プロンプトによる誘導です。**`langDirective()` は出力言語を
   **指示**するだけで、強制的に固定するわけではありません。そのため、指定した言語への忠実度は、モデルの
@@ -109,7 +109,7 @@ go test ./internal/ai/agent/
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src \
-  -v kurogaki-gomod:/go/pkg/mod -v kurogaki-gocache:/root/.cache/go-build \
+  -v liminwall-gomod:/go/pkg/mod -v liminwall-gocache:/root/.cache/go-build \
   golang:1.26 sh -c 'go build $(./scripts/ci/go-packages.sh) && go vet ./internal/ai/agent/ && go test ./internal/ai/agent/'
 ```
 
@@ -117,32 +117,32 @@ docker run --rm -v "$PWD":/src -w /src \
 
 上の `go test ./internal/ai/agent/` は、PostgreSQL につながらないと動かない **DB 統合テストを、静かにスキップします。**
 `internal/ai/agent`・`internal/core/config`・`internal/core/db`・`internal/defense/evidence`・`internal/ai/llmrec`・`internal/core/server` の6つのパッケージには、実際のデータベースがないと
-動かないテストが入っています。環境変数 `KUROGAKI_PG_DSN` もなく、設定ファイルにも `database` の項目がなければ、
+動かないテストが入っています。環境変数 `LIMINWALL_PG_DSN` もなく、設定ファイルにも `database` の項目がなければ、
 それらのテストは `--- SKIP` で飛ばされ、パッケージは `ok` で終わります。そのため、この6つのパッケージを
 直したあとで DSN なしで検証すると、**ローカルでは通る(ok)のに、PR の CI(`go` ジョブ)は失敗する**ことが
 あります。
 
-これらのテストをローカルで動かすには、PostgreSQL を立ち上げ、`KUROGAKI_PG_DSN` を渡します。以下は、
+これらのテストをローカルで動かすには、PostgreSQL を立ち上げ、`LIMINWALL_PG_DSN` を渡します。以下は、
 CI と同じ `postgres:18` を隔離ネットワークに立ち上げて動かす例で、上と同じ named volume を
 再利用します。
 
 ```bash
 # 1) 隔離ネットワークと空の postgres を立ち上げます (CI と同じイメージ・アカウント)。
-docker network create kurogaki-db 2>/dev/null || true
-docker run -d --name kurogaki-pg --network kurogaki-db \
-  -e POSTGRES_USER=kurogaki -e POSTGRES_PASSWORD=kurogaki -e POSTGRES_DB=kurogaki \
+docker network create liminwall-db 2>/dev/null || true
+docker run -d --name liminwall-pg --network liminwall-db \
+  -e POSTGRES_USER=liminwall -e POSTGRES_PASSWORD=liminwall -e POSTGRES_DB=liminwall \
   postgres:18
-until docker exec kurogaki-pg pg_isready -U kurogaki -d kurogaki >/dev/null 2>&1; do sleep 1; done
+until docker exec liminwall-pg pg_isready -U liminwall -d liminwall >/dev/null 2>&1; do sleep 1; done
 
 # 2) DSN を渡して、DB 統合パッケージを動かします (DSN の host はコンテナー名です)。
 #    直したパッケージだけ動かすには、./internal/ai/agent/ の部分を該当パッケージに変えます。
-docker run --rm --network kurogaki-db -v "$PWD":/src -w /src \
-  -v kurogaki-gomod:/go/pkg/mod -v kurogaki-gocache:/root/.cache/go-build \
-  -e KUROGAKI_PG_DSN='postgres://kurogaki:kurogaki@kurogaki-pg:5432/kurogaki?sslmode=disable' \
+docker run --rm --network liminwall-db -v "$PWD":/src -w /src \
+  -v liminwall-gomod:/go/pkg/mod -v liminwall-gocache:/root/.cache/go-build \
+  -e LIMINWALL_PG_DSN='postgres://liminwall:liminwall@liminwall-pg:5432/liminwall?sslmode=disable' \
   golang:1.26 sh -c 'go test ./internal/ai/agent/ -count=1'
 
 # 3) 片付けます。
-docker rm -f kurogaki-pg && docker network rm kurogaki-db
+docker rm -f liminwall-pg && docker network rm liminwall-db
 ```
 
 CI(`.github/workflows/ci-go.yml` の `go` ジョブ)は、すべてのパッケージを**それぞれ新しいデータベースで隔離して**、
@@ -186,7 +186,7 @@ UI の言語は日本語（`ja`）だけです。`NEXT_PUBLIC_LOCALE` に、廃�
 
 ```bash
 cp .env.example .env     # POSTGRES_PASSWORD を設定
-docker compose up -d     # kurogaki + postgres を起動 → http://localhost:8787
+docker compose up -d     # liminwall + postgres を起動 → http://localhost:8787
 ```
 
 ### CI が動かす検査
@@ -196,7 +196,7 @@ docker compose up -d     # kurogaki + postgres を起動 → http://localhost:87
   - `scripts/` と `lab/` の道具のテストです（`scripts/tests`、`scripts/lab/practice-audit-proxy.test.mjs`、`lab/attack-range/tests`、`lab/purple/tests`、`lab/purple/collector`）。Python と Node の標準ライブラリーだけを使い、ネットワークにも Docker にも接続しません。
 - [`.github/workflows/ci-go.yml`](.github/workflows/ci-go.yml)：`go` ジョブで、フォーマット、`go vet`、`go build`、パッケージごとに新しいデータベースでのテストを行います。PR と `main` への push で動きますが、文書（`*.md` と `docs/`）、`lab/`、`detections/`、`skills/`、`web/` だけを変えたときは動きません。
 - [`.github/workflows/ci-web.yml`](.github/workflows/ci-web.yml)：`web` ジョブで、型検査、`biome lint`、単体テスト、静的エクスポートのビルドを行います。PR では `web/` を変えたときだけ、`main` への push では毎回動きます。
-- [`.github/workflows/runner-isolation.yml`](.github/workflows/runner-isolation.yml)：攻撃シミュレーションのビルドを Docker で実際に起動し、コマンドのランナーが記録プロキシのほかへ出られないことを確かめます（[RFC 0004](docs/rfcs/0004-command-runner.md)）。イメージのビルドに時間がかかるので、関係するファイル（`deploy/compose/local.yml`、`deploy/compose/runner.yml`、`deploy/compose/runner-runtime.yml`、`deploy/docker/Dockerfile.local`、`scripts/dev/local-start.sh`、`scripts/lab/test-runner-isolation.sh`、`scripts/dev/proxychains-task.sh`、`internal/containment/traffic/socks.go`、`internal/containment/traffic/connect_gate.go`、`internal/containment/runner/`、`cmd/kurogaki/`、このワークフロー自身）を変えた PR で、PR ごとに 1 回だけ動きます。ドラフトでない PR を開いたときか、ドラフトを Ready for review にしたときです。そのあとの更新を確かめ直すときは、PR にラベル `run-isolation` を付けるか、手動で実行します。手元では `./scripts/lab/test-runner-isolation.sh` で同じ検査を動かせます（Docker が要ります）。
+- [`.github/workflows/runner-isolation.yml`](.github/workflows/runner-isolation.yml)：攻撃シミュレーションのビルドを Docker で実際に起動し、コマンドのランナーが記録プロキシのほかへ出られないことを確かめます（[RFC 0004](docs/rfcs/0004-command-runner.md)）。イメージのビルドに時間がかかるので、関係するファイル（`deploy/compose/local.yml`、`deploy/compose/runner.yml`、`deploy/compose/runner-runtime.yml`、`deploy/docker/Dockerfile.local`、`scripts/dev/local-start.sh`、`scripts/lab/test-runner-isolation.sh`、`scripts/dev/proxychains-task.sh`、`internal/containment/traffic/socks.go`、`internal/containment/traffic/connect_gate.go`、`internal/containment/runner/`、`cmd/liminwall/`、このワークフロー自身）を変えた PR で、PR ごとに 1 回だけ動きます。ドラフトでない PR を開いたときか、ドラフトを Ready for review にしたときです。そのあとの更新を確かめ直すときは、PR にラベル `run-isolation` を付けるか、手動で実行します。手元では `./scripts/lab/test-runner-isolation.sh` で同じ検査を動かせます（Docker が要ります）。
 - [`.github/workflows/detections.yml`](.github/workflows/detections.yml)：検知ルールか、ルールが固定したソースが変わる push と PR で、検知ルールのテストを動かします（[下の節](#検知ルール検知テストへのコントリビューション)を見てください）。
 
 ---
@@ -244,7 +244,7 @@ i18n(web): ダッシュボードのナビゲーションラベルを日本語に
 
 ## 検知ルール・検知テストへのコントリビューション
 
-このリポジトリーは、Kurogaki のような自律型 AI 攻撃を**防御・検知**するためのルールを、[`detections/`](detections/) に
+このリポジトリーは、Liminwall のような自律型 AI 攻撃を**防御・検知**するためのルールを、[`detections/`](detections/) に
 あわせて置いています。配布できる [Sigma](https://sigmahq.io) ルール([`detections/sigma/`](detections/sigma/))、
 ネットワーク用の [Suricata](https://suricata.io) ルール([`detections/suricata/`](detections/suricata/))、
 [MITRE ATT&CK](https://attack.mitre.org/) のカバレッジレイヤー([`detections/attack/`](detections/attack/))、
@@ -254,16 +254,16 @@ i18n(web): ダッシュボードのナビゲーションラベルを日本語に
 
 - **すべての指標を、観測可能な事実に根拠づけます。**ルールが使う文字列・User-Agent・行動のしきい値は、
   このリポジトリーのソースで実際に確認できるものでなければならず、推定では作りません。根拠となるソースファイルを
-  ルールの中に明記してください(例: `kurogaki-enrich/1.0` という指標は `internal/ai/enrich/enrich.go` で確認できます)。
+  ルールの中に明記してください(例: `liminwall-enrich/1.0` という指標は `internal/ai/enrich/enrich.go` で確認できます)。
   指標一致テスト([`detections/tests/indicators/`](detections/tests/indicators/))が、各指標が上流のソースとルールの
   両方に今もあるかを検査するため、上流の再同期でソースの文字列が変わると、ルールを一緒に直さない限りテストが
-  失敗します。機械可読な指標の一覧([`detections/indicators/kurogaki_indicators.csv`](detections/indicators/kurogaki_indicators.csv))を
-  変えたら、その指標をそのまま収めた MISP イベント([`detections/indicators/kurogaki_indicators.misp.json`](detections/indicators/kurogaki_indicators.misp.json))も
+  失敗します。機械可読な指標の一覧([`detections/indicators/liminwall_indicators.csv`](detections/indicators/liminwall_indicators.csv))を
+  変えたら、その指標をそのまま収めた MISP イベント([`detections/indicators/liminwall_indicators.misp.json`](detections/indicators/liminwall_indicators.misp.json))も
   一緒に更新します。MISP エクスポートのテスト([`detections/tests/misp/`](detections/tests/misp/))が、2つのファイルが行単位で
   一致するか、そしてそのイベントが pymisp で読み込める有効な MISP 文書かを、強制します。
 - **限界を正直に書きます。**Sigma ルールは `description` に、Suricata ルールはコメントに、そのルールが捉えられない
-  場合と誤検知の可能性を書きます。Kurogaki 固有のシグネチャーではなく、一般的なハンティングの手がかり(例: 破壊的なコマンド)なら、
-  そのように明記して、一度の一致だけで攻撃者を Kurogaki と断定しないようにします。
+  場合と誤検知の可能性を書きます。Liminwall 固有のシグネチャーではなく、一般的なハンティングの手がかり(例: 破壊的なコマンド)なら、
+  そのように明記して、一度の一致だけで攻撃者を Liminwall と断定しないようにします。
 - **静的検証を通します。**Sigma ルールは、SigmaHQ の検証器の基準を、問題0件で通る必要があります
   (`sigma check --validation-config detections/tests/sigma_lint/validators.yml`)。標準の `sigma check` は
   pySigma の中核の検証器だけを動かすため、タイトルの表記・フィールド/ログソースの分類・参照リンクのような
@@ -278,7 +278,7 @@ i18n(web): ダッシュボードのナビゲーションラベルを日本語に
   複数のバックエンドで変換できるかを確認するため、[`detections/README.md`](detections/README.md) のバックエンド対応の説明と
   食い違わないように保ってください。
 - **ATT&CK レイヤーも一緒に更新します。**ルールに `attack.*` タグを足す、または変えたら、
-  [`detections/attack/kurogaki_navigator_layer.json`](detections/attack/kurogaki_navigator_layer.json) の技術・スコアも
+  [`detections/attack/liminwall_navigator_layer.json`](detections/attack/liminwall_navigator_layer.json) の技術・スコアも
   合わせて更新します。整合テストが、ルール↔レイヤーの双方向の一致を強制するため、レイヤーにないルールのタグや、
   ルールにないレイヤーの技術があると失敗します。
 - **攻撃の案内と読める内容を入れません。**このリポジトリーの検知資料は、防御・検知という位置づけだけを保ちます。
@@ -308,7 +308,7 @@ pre-commit install` でインストールすると、検知ルールや、その
 
 この8つのテストは、リポジトリーの CI([`.github/workflows/detections.yml`](.github/workflows/detections.yml))が、
 `detections/` の下が変わったプッシュ・PR のたびに動かします。指標一致テストは、その指標が指す上流のソースファイル
-(`internal/ai/enrich/`・`internal/security/selfupdate/`・`internal/containment/guard/`・`internal/core/db/`・`cmd/kurogaki/main.go`)が変わるときも動き、上流の再同期が User-Agent・
+(`internal/ai/enrich/`・`internal/security/selfupdate/`・`internal/containment/guard/`・`internal/core/db/`・`cmd/liminwall/main.go`)が変わるときも動き、上流の再同期が User-Agent・
 マーカー・既定のポートを変えて、ルールが静かに古くなる場合もあわせて捉えます。したがって、ルールだけを変えてテスト・レイヤーを更新しない変更、
 SigmaHQ の慣例を壊したルール、またはソースとずれたルールは、マージの前に CI で赤く表れます。
 

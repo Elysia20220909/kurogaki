@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 const (
@@ -94,7 +94,7 @@ func ValidateFileConfig(c FileConfig) (FileConfig, error) {
 		value    *string
 		fallback string
 	}{
-		{&c.TimestampField, "timestamp"}, {&c.CorrelationField, "kurogaki_verification_id"},
+		{&c.TimestampField, "timestamp"}, {&c.CorrelationField, "liminwall_verification_id"},
 		{&c.ActionField, "action"}, {&c.EventIDField, "id"},
 	}
 	seen := map[string]bool{}

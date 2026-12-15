@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // notify_api.go の通知設定 API の応答文言とテストメッセージを日本語のまま維持する回帰防御
@@ -53,7 +53,7 @@ func TestNotifyChannelLookupErrLocalized(t *testing.T) {
 // TestNotifyTestMessageLocalized は、チャンネル接続点検用のテストメッセージを純関数で組み立て、
 // ユーザーに送信される本文（タイトル・分類・要約）が日本語であることを検査する。DB・ネットワークは不要。
 func TestNotifyTestMessageLocalized(t *testing.T) {
-	const base = "https://kurogaki.example.test"
+	const base = "https://liminwall.example.test"
 	msg := notifyTestMessage(base)
 	if len(msg.Items) != 1 {
 		t.Fatalf("テストメッセージの項目数 = %d, 期待 = 1", len(msg.Items))

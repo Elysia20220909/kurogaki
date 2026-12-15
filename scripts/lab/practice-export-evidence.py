@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export observed local practice-proxy events for one Kurogaki verification.
+"""Export observed local practice-proxy events for one Liminwall verification.
 
 This reads existing logs only. It never generates requests, creates events,
 changes timestamps, or uploads evidence. Continuous coverage applies solely to
@@ -168,7 +168,7 @@ def select_events(data, name, kind, verification_id, start, end, instance_id):
     for event, observed, raw in records(data, name):
         if (event.get("event_kind") != kind or event.get("control_scope") != CONTROL_SCOPE):
             raise ExportError(f"{name} contains records from an unexpected evidence source.")
-        if event.get("kurogaki_verification_id") != verification_id or not start <= observed <= end:
+        if event.get("liminwall_verification_id") != verification_id or not start <= observed <= end:
             continue
         if event.get("instance_id") != instance_id:
             raise ExportError(f"{name} contains matching events outside the covered proxy instance.")
@@ -184,7 +184,7 @@ def export_evidence(log_dir, verification_id, start, end, output_dir, now=None):
         if str(UUID(verification_id)) != verification_id:
             raise ValueError()
     except (ValueError, AttributeError) as exc:
-        raise ExportError("Use the exact canonical UUID shown for the Kurogaki verification.") from exc
+        raise ExportError("Use the exact canonical UUID shown for the Liminwall verification.") from exc
     if start >= end or end - start > timedelta(hours=24):
         raise ExportError("The export window must be positive and no longer than 24 hours.")
     if end > now:
@@ -261,7 +261,7 @@ def main():
     print(f"Audit events: {manifest['counts']['audit']}; alerts: {manifest['counts']['alert']}.")
     print("Upload audit.jsonl and alerts.jsonl using the exact coverage window in manifest.json.")
     if not manifest["counts"]["audit"]:
-        print("No matching audit event was observed; Kurogaki must treat the result as inconclusive.")
+        print("No matching audit event was observed; Liminwall must treat the result as inconclusive.")
     print(manifest["boundary"])
     return 0
 

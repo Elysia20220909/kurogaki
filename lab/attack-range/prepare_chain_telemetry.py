@@ -2,7 +2,7 @@
 """Prepare the existing owned Windows host for scheduled-task evidence.
 
 Run inside the configured range bridge (whose private SSH tunnel is ready):
-docker exec -i kurogaki-local-range-bridge-1 python - --apply < lab/attack-range/prepare_chain_telemetry.py
+docker exec -i liminwall-local-range-bridge-1 python - --apply < lab/attack-range/prepare_chain_telemetry.py
 Without --apply this only reads the host's telemetry configuration.
 The original settings are retained on Windows; no credentials are printed.
 """

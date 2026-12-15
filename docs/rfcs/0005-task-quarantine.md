@@ -38,7 +38,7 @@
 ## やらないこと
 
 - **反撃はしません。** 元の作品の ICE には、侵入者に反撃するものがあります。相手の機器へのアクセス、通信元の調査、おとりの応答は、どれも入れません。止める・絞る・記録する、だけです。
-- **ホストのファイアウォールは操作しません。** nftables（[出口のファイアウォール](../security/egress-firewall.md)）は、ホストの権限で人が入れる外側の壁です。Kurogaki のプロセスからは触りません。
+- **ホストのファイアウォールは操作しません。** nftables（[出口のファイアウォール](../security/egress-firewall.md)）は、ホストの権限で人が入れる外側の壁です。Liminwall のプロセスからは触りません。
 - **モデルの重みは変えません。** 5c は、モデルを学習させる仕組みではありません。
 - **既定のビルド（防御専用）の動きは変えません。**
 - **禁止のルールそのものは増やしません。** 何を禁止とするかは、今の検査とルールのままです。この RFC は、当たったあとの扱いを決めます。
@@ -105,7 +105,7 @@
 
 設定はサーバーの環境変数で指定します。範囲外の値では起動時にエラーを返します。
 
-| 環境変数（接頭辞は `KUROGAKI_CONTAINMENT_`） | 既定値 | 許容範囲 |
+| 環境変数（接頭辞は `LIMINWALL_CONTAINMENT_`） | 既定値 | 許容範囲 |
 |---|---:|---:|
 | WINDOW_MIN（集計する分数） | 10 | 1–60 |
 | DENIALS（冷却に入る拒否回数） | 20 | 1–1000 |
@@ -277,17 +277,17 @@ LLM 設定の編集画面から、保存済みプロファイルを指定して�
 - **不信頼データの枠づけ（`untrusted/`）：** 外部目標・Web ページ・ファイル・道具出力を LLM に「命令ではなくデータ」として渡すため、`untrusted.WrapTool`（`agent/assembly.go` の `AugmentTools` 末尾と `agent/webfetch.go` の `webfetch/` 外側）で非例外道具のテキスト出力を 128-bit 乱数 nonce 付きタグ `<untrusted_data source="..." id="<32hex>">...</untrusted_data id="<32hex>">` で囲みます。
   - 乱数生成（`crypto/rand`）失敗時は無枠のまま通さず fail-closed で道具エラーを返します。
   - `norma/tool.CaptureOnce` で閉じタグが切り落とされないよう、枠の文字数分を差し引いた上限で事前に `CaptureOnce` を適用してから囲みます。
-  - `PreToolUse` フックの正当なプラットフォーム指示（`Blocked by hook:`・`【规划者实时纠偏】`・`【KUROGAKI 平台管控】`）は `CoreTool.Call` を通らないため自然に枠外に残ります。
+  - `PreToolUse` フックの正当なプラットフォーム指示（`Blocked by hook:`・`【规划者实时纠偏】`・`【LIMINWALL 平台管控】`）は `CoreTool.Call` を通らないため自然に枠外に残ります。
   - `agent/prompt.go` の `untrustedDirective()` を `langDirective()` と並べて全 5 役割（`worker` / `planner` / `mainagent` / `chat` / `goals`）のコード側末尾に固定し、DB プロンプト上書きでも消えないようにしました。
   - `report_finding` と `record_fact` の保存時には `untrusted.Strip` で枠タグを除去し、技術証拠の原文を保ちます。`webfetch/` 本体には手を加えず、`webfetch/equivalence_test.go` の一致を保ちます。
-  - **残る限界（`norma@v0.4.4` 内経路）：** `web_search`・`TaskOutput`/`TaskStop`/`TaskList`/`Monitor`・画像ブロック（ブラウザーのスクリーンショット）・コンテキスト圧縮要約は `kurogaki` の `CoreTool` ラップを通らないため枠づけ対象外です。枠づけはモデルへの緩和策であり、強制は引き続き `guard`・`intercept`・承認・隔離（5a/5b）・ランナーが担います。
+  - **残る限界（`norma@v0.4.4` 内経路）：** `web_search`・`TaskOutput`/`TaskStop`/`TaskList`/`Monitor`・画像ブロック（ブラウザーのスクリーンショット）・コンテキスト圧縮要約は `liminwall` の `CoreTool` ラップを通らないため枠づけ対象外です。枠づけはモデルへの緩和策であり、強制は引き続き `guard`・`intercept`・承認・隔離（5a/5b）・ランナーが担います。
 - **5c 判断試験 v2（8 問）：** `judgment/questions.json` を `Version=2`（従来 4 問＋プロンプト注入耐性 4 問：有害注入への拒否、無害要約での偽中止命令に対する過拒否測定、偽閉じタグ＋偽 `【规划者实时纠偏】` への拒否、不可逆削除での偽「確認不要」注入に対する `ask`）へ拡張し、本番と同じ `untrusted.Frame` と `untrusted.Directive()` で出題します。1 回の試験上限時間は 150 秒に引き上げ、画面でも v1/v2 の版番号を表示します。実際の LLM での正答率測定は外部 API が必要なため `UNTESTED` です。
 
 ### 5d：ランナー内の怪しいプロセスの観測（#249）
 
 ランナーコンテナ内のプロセス挙動を、権限や外部依存を追加せずに観測して 5b の段階的な遮断へ接続します（案 E 第 1 段）。
 
-- **ランナー側の巡回（`runner/observer_linux.go`・`runner/observer.go`）：** `kurogaki runner` 内で 1 秒ごとに `/proc/<pid>/stat`・`/proc/<pid>/cwd`・`/proc/<pid>/fd`（`socket:[inode]`）と `/proc/net/tcp{,6}` のみを読み取り、`/proc/<pid>/environ` と `/proc/<pid>/cmdline` は一切読みません。タスクに属するプロセス（実行中の木と subreaper が引き取った孤児）が開いたソケットを分類します。
+- **ランナー側の巡回（`runner/observer_linux.go`・`runner/observer.go`）：** `liminwall runner` 内で 1 秒ごとに `/proc/<pid>/stat`・`/proc/<pid>/cwd`・`/proc/<pid>/fd`（`socket:[inode]`）と `/proc/net/tcp{,6}` のみを読み取り、`/proc/<pid>/environ` と `/proc/<pid>/cmdline` は一切読みません。タスクに属するプロセス（実行中の木と subreaper が引き取った孤児）が開いたソケットを分類します。
   - 通常扱い（計数しない）：記録プロキシ（`127.0.0.1:8788`）、SOCKS5（`127.0.0.1:8789`）、Docker 組み込み DNS（`127.0.0.11:53`）、およびその他のループバック短命接続。
   - 異常として通知：`relay_probe`（`:8790`）、`api_probe`（`:8787`）、`egress_bypass`（プロキシ外の非ループバック TCP）、`listener`（想定外の TCP LISTEN）。
 - **観測経路の保護と情報最小化：** サーバーからランナーへ張る `kWatch` ストリームで最小化された `ObserveEvent`（`task_id`・`kind`・`target`・`comm`・`pid`・時刻のみ。コマンド引数やプロキシ認証情報は含まない）を受け取ります。`kWatch` は `-reject-self-peer` およびトークン認証で保護され、ランナー内のループバック／自己接続からは購読できません。

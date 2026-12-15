@@ -13,8 +13,8 @@ import (
 	"unicode/utf8"
 
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 type investigatorPlanInput struct {
@@ -314,7 +314,7 @@ func (r *investigatorRun) readTool() actool.CoreTool {
 		for _, ref := range a.Refs {
 			e := r.events[ref]
 			r.rawSeen[ref] = true
-			rows = append(rows, map[string]any{"ref": ref, "file_name": e.FileName, "line": e.Line, "known_kurogaki": e.KnownKurogaki, "source_ambiguous": e.SourceAmbiguous, "raw_excerpt": certClip(e.Raw, 4096), "raw_truncated": len(e.Raw) > 4096, "timestamp": e.Timestamp})
+			rows = append(rows, map[string]any{"ref": ref, "file_name": e.FileName, "line": e.Line, "known_liminwall": e.KnownLiminwall, "source_ambiguous": e.SourceAmbiguous, "raw_excerpt": certClip(e.Raw, 4096), "raw_truncated": len(e.Raw) > 4096, "timestamp": e.Timestamp})
 		}
 		return jsonResult(rows)
 	})
@@ -360,12 +360,12 @@ func (r *investigatorRun) observationTool() actool.CoreTool {
 			if a.Kind == "observed" && !r.rawSeen[ref] {
 				return actool.Errorf(locale.T("観測の根拠の原文を、先に read_evidence で確認してください")), nil
 			}
-			known = known || r.events[ref].KnownKurogaki
+			known = known || r.events[ref].KnownLiminwall
 		}
 		if known {
-			a.Alternatives = append(a.Alternatives, locale.T("引用した根拠に Kurogaki の再現トラフィックが含まれています。このリクエスト自体を、外部からの侵害とは分類できません。"))
+			a.Alternatives = append(a.Alternatives, locale.T("引用した根拠に Liminwall の再現トラフィックが含まれています。このリクエスト自体を、外部からの侵害とは分類できません。"))
 		}
-		o := InvestigatorObservation{ID: fmt.Sprintf("observation-%d", len(r.report.Observations)+1), IntentID: r.intentID, Kind: a.Kind, Summary: a.Summary, EvidenceRefs: a.EvidenceRefs, Alternatives: a.Alternatives, NextSteps: a.NextSteps, KnownKurogaki: known}
+		o := InvestigatorObservation{ID: fmt.Sprintf("observation-%d", len(r.report.Observations)+1), IntentID: r.intentID, Kind: a.Kind, Summary: a.Summary, EvidenceRefs: a.EvidenceRefs, Alternatives: a.Alternatives, NextSteps: a.NextSteps, KnownLiminwall: known}
 		r.report.Observations = append(r.report.Observations, o)
 		r.report.NextSteps = certUniqueStrings(append(r.report.NextSteps, a.NextSteps...))
 		if a.Kind == "insufficient_data" {

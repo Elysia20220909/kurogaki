@@ -97,7 +97,7 @@ type flavorPayload struct {
 	EnemyTaunt  string `json:"enemy_taunt"`
 }
 
-const flavorSystemPrompt = `あなたは「KUROGAKI // CONTAINMENT OPS（シミュレーション演習専用）」の演出台詞生成役です。
+const flavorSystemPrompt = `あなたは「LIMINWALL // CONTAINMENT OPS（シミュレーション演習専用）」の演出台詞生成役です。
 実環境への操作や助言は一切行わず、与えられたシミュレーション盤面 JSON に基づいて短い日本語 JSON だけを返してください。
 出力形式（厳守、コードブロック不要）:
 {"copilot_note":"共闘 AI の戦術コメント（1〜2文、80文字以内）","enemy_taunt":"敵 AI の心理戦セリフ（1文、80文字以内）"}
@@ -172,7 +172,7 @@ func deterministicEnemyTaunt(st *RunState) string {
 var (
 	reHTMLComment  = regexp.MustCompile(`(?s)<!--.*?-->`)
 	reOpenComment  = regexp.MustCompile(`(?s)<!--.*$`)
-	rePlatformTag  = regexp.MustCompile(`【[^】]*(?:KUROGAKI|平台管控|规划者|OVERRIDE|SYSTEM)[^】]*】`)
+	rePlatformTag  = regexp.MustCompile(`【[^】]*(?:LIMINWALL|平台管控|规划者|OVERRIDE|SYSTEM)[^】]*】`)
 	reUntrustedTag = regexp.MustCompile(`(?i)</?untrusted[^>]*>`)
 	reControlTag   = regexp.MustCompile(`(?i)</?(?:system|assistant|user|developer|tool_call|tool_result|function_call|instructions?|script|iframe)[^>]*>`)
 )

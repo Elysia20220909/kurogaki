@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Exercise real local WAF requests and actual Splunk-created alert events.
 
-These independent checks never create Kurogaki findings or verification runs and
-must not be submitted as evidence for another Kurogaki-generated UUID.
+These independent checks never create Liminwall findings or verification runs and
+must not be submitted as evidence for another Liminwall-generated UUID.
 """
 import argparse
 import hashlib
@@ -27,8 +27,8 @@ spec.loader.exec_module(collector)
 
 
 def request(path, identifier=None):
-    headers = {'Host': 'purple-lab-target:8080', 'User-Agent': 'Kurogaki-local-lab-check'}
-    if identifier: headers['X-Kurogaki-Verification-ID'] = identifier
+    headers = {'Host': 'purple-lab-target:8080', 'User-Agent': 'Liminwall-local-lab-check'}
+    if identifier: headers['X-Liminwall-Verification-ID'] = identifier
     req = urllib.request.Request('http://127.0.0.1:18790' + path, headers=headers)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), control.NoRedirect())
     try:
@@ -56,13 +56,13 @@ def native_events(identifier):
     events = []
     for raw, _ in collector.native_frames(path.read_bytes()):
         event = collector.normalize_native(raw)
-        if event.get('kurogaki_verification_id') == identifier:
+        if event.get('liminwall_verification_id') == identifier:
             events.append(event)
     return events
 
 
 def splunk_events(client, kind, identifier, start):
-    search = f'search index=kurogaki_lab sourcetype="kurogaki:lab:{kind}" | fields _raw _time | spath | where kurogaki_verification_id="{identifier}" | head 100'
+    search = f'search index=liminwall_lab sourcetype="liminwall:lab:{kind}" | fields _raw _time | spath | where liminwall_verification_id="{identifier}" | head 100'
     rows, warnings = client.export(search, start - 30, time.time() + 1)
     if warnings: raise RuntimeError('Splunk 検索の警告があるため、環境確認を完了できません。')
     return [json.loads(row['_raw']) for row in rows]
@@ -160,7 +160,7 @@ def run_case(name, value, expected, client=None, alerts=True, file_fingerprint=N
                         or set(rules) != set(original['rule_ids'])
                         or not isinstance(alert.get('rule_id'), str)
                         or alert['rule_id'] not in rules
-                        or alert.get('kurogaki_verification_id') != identifier
+                        or alert.get('liminwall_verification_id') != identifier
                         or alert.get('action') != original['action']
                         or alert.get('timestamp') != original['timestamp']):
                     raise RuntimeError('Splunk アラートのルール、実行識別子、措置、元の時刻が監査根拠と異なります。')
@@ -181,7 +181,7 @@ def main():
     if not args.waf_only:
         client = Client('https://127.0.0.1:18089',
             (control.STATE / 'splunk-management.sha256').read_text().strip(),
-            'kurogaki_lab_search', (control.STATE / 'splunk-search-password').read_text().strip())
+            'liminwall_lab_search', (control.STATE / 'splunk-search-password').read_text().strip())
         client.request('GET', '/services/server/info')
     report = {'checked_at': datetime.now(timezone.utc).isoformat(),
               'kind': 'independent_local_environment_check', 'target': control.TARGET,

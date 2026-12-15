@@ -444,13 +444,13 @@ export default function ContainmentOpsGamePage() {
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Crosshair className="size-5 text-primary" />
-              <h1 className="font-bold text-2xl tracking-tight">{"KUROGAKI // CONTAINMENT OPS"}</h1>
+              <h1 className="font-bold text-2xl tracking-tight">{"LIMINWALL // CONTAINMENT OPS"}</h1>
               <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 font-mono text-amber-500 text-xs">
                 SIMULATION ONLY · 本番環境非接続
               </Badge>
             </div>
             <p className="text-muted-foreground text-sm">
-              Kurogaki ICE・Liminal Mirror Hall・AegisLoop（closedloop 実評価）・Judgment 試験を統合した戦術防衛シミュレーション（RFC 0011 Phase 1–3：全 5 作戦・Endless Defense・戦術モジュール・任意 LLM Live 演出）。
+              Liminwall ICE・Liminal Mirror Hall・AegisLoop（closedloop 実評価）・Judgment 試験を統合した戦術防衛シミュレーション（RFC 0011 Phase 1–3：全 5 作戦・Endless Defense・戦術モジュール・任意 LLM Live 演出）。
             </p>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={() => void loadLobby()}>

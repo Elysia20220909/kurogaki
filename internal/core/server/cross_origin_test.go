@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Browsers attach the kurogaki_token cookie to requests from any port on the same host, so a page on
+// Browsers attach the liminwall_token cookie to requests from any port on the same host, so a page on
 // another localhost port must not be able to drive state-changing API calls (or claim setup).
 func TestCrossOriginWritesRejected(t *testing.T) {
 	handler := (&Server{jwtKey: []byte("cross-origin-test-key"), m: &Manager{}}).Handler()

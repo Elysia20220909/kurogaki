@@ -3,11 +3,11 @@
 package webfetch
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../rust/kurogaki-accel/include
-#cgo LDFLAGS: ${SRCDIR}/../../../rust/kurogaki-accel/target/release/libkurogaki_accel.a
+#cgo CFLAGS: -I${SRCDIR}/../../../rust/liminwall-accel/include
+#cgo LDFLAGS: ${SRCDIR}/../../../rust/liminwall-accel/target/release/libliminwall_accel.a
 #cgo windows LDFLAGS: -lws2_32 -luserenv -lntdll -lbcrypt -lsynchronization
 #cgo linux LDFLAGS: -lm -ldl -lpthread
-#include "kurogaki_accel.h"
+#include "liminwall_accel.h"
 */
 import "C"
 import "unsafe"
@@ -26,7 +26,7 @@ func scanEndpointsDispatch(src []byte, maxMatches int, starts, lens []uint32) in
 	if len(src) < 64 {
 		return scanEndpointsGo(src, limit, starts, lens)
 	}
-	return int(C.kurogaki_webfetch_scan_endpoints(
+	return int(C.liminwall_webfetch_scan_endpoints(
 		(*C.uint8_t)(unsafe.Pointer(&src[0])),
 		C.size_t(len(src)),
 		C.size_t(limit),
@@ -46,7 +46,7 @@ func parseHTMLAndReconRust(raw []byte, extractRecon bool) (string, string) {
 	if extractRecon {
 		flag = 1
 	}
-	ok := C.kurogaki_webfetch_parse_fast(
+	ok := C.liminwall_webfetch_parse_fast(
 		(*C.uint8_t)(unsafe.Pointer(&raw[0])),
 		C.size_t(len(raw)),
 		flag,
@@ -61,13 +61,13 @@ func parseHTMLAndReconRust(raw []byte, extractRecon bool) (string, string) {
 		if mdLen > 0 {
 			md = C.GoStringN((*C.char)(unsafe.Pointer(mdPtr)), C.int(mdLen))
 		}
-		C.kurogaki_accel_free(mdPtr, mdLen)
+		C.liminwall_accel_free(mdPtr, mdLen)
 	}
 	if reconPtr != nil {
 		if reconLen > 0 {
 			recon = C.GoStringN((*C.char)(unsafe.Pointer(reconPtr)), C.int(reconLen))
 		}
-		C.kurogaki_accel_free(reconPtr, reconLen)
+		C.liminwall_accel_free(reconPtr, reconLen)
 	}
 	return md, recon
 }

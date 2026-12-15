@@ -10,11 +10,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // First-run setup and DNS rebinding. Until the admin password is set, POST /api/auth/init needs
-// a setup token that only the operator can read (the server log or KUROGAKI_SETUP_TOKEN), so the
+// a setup token that only the operator can read (the server log or LIMINWALL_SETUP_TOKEN), so the
 // first visitor to the port cannot claim the instance. HostGuard answers the API only for Hosts
 // a rebinding page cannot present.
 
@@ -22,12 +22,12 @@ const setupTokenMinLen = 16
 
 var authErrSetupToken = locale.T("初期設定のトークンが正しくありません。サーバーのログに出たトークンを入力してください")
 
-// newSetupToken returns the token init requires: KUROGAKI_SETUP_TOKEN when set (automated setup),
+// newSetupToken returns the token init requires: LIMINWALL_SETUP_TOKEN when set (automated setup),
 // otherwise a random one for this run.
 func newSetupToken(getenv func(string) string) (token string, fromEnv bool, err error) {
-	if v := strings.TrimSpace(getenv("KUROGAKI_SETUP_TOKEN")); v != "" {
+	if v := strings.TrimSpace(getenv("LIMINWALL_SETUP_TOKEN")); v != "" {
 		if len(v) < setupTokenMinLen {
-			return "", false, fmt.Errorf("KUROGAKI_SETUP_TOKEN must be at least %d characters", setupTokenMinLen)
+			return "", false, fmt.Errorf("LIMINWALL_SETUP_TOKEN must be at least %d characters", setupTokenMinLen)
 		}
 		return v, true, nil
 	}
@@ -53,7 +53,7 @@ func (s *Server) AnnounceSetup(addr string) {
 		return
 	}
 	if s.setupTokenFromEnv {
-		log.Print(locale.T("[auth] 管理者パスワードが未設定です。初期設定の画面で KUROGAKI_SETUP_TOKEN の値を入力してください"))
+		log.Print(locale.T("[auth] 管理者パスワードが未設定です。初期設定の画面で LIMINWALL_SETUP_TOKEN の値を入力してください"))
 	} else {
 		log.Printf(locale.T("[auth] 管理者パスワードが未設定です。初期設定のトークン: %s"), s.setupToken)
 	}
@@ -84,7 +84,7 @@ func loopbackListen(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// ParseAllowedHosts reads KUROGAKI_ALLOWED_HOSTS: comma-separated names (a port is ignored) that the
+// ParseAllowedHosts reads LIMINWALL_ALLOWED_HOSTS: comma-separated names (a port is ignored) that the
 // API answers to besides addresses and localhost, such as the name a reverse proxy serves.
 func ParseAllowedHosts(v string) []string {
 	var out []string
@@ -101,7 +101,7 @@ func ParseAllowedHosts(v string) []string {
 func HostGuard(next http.Handler, allowed []string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") && !hostAllowed(r.Host, allowed) {
-			log.Printf(locale.T("[auth] 許可されていない Host %q からの API 要求を拒否しました（KUROGAKI_ALLOWED_HOSTS で許可できます）"), r.Host)
+			log.Printf(locale.T("[auth] 許可されていない Host %q からの API 要求を拒否しました（LIMINWALL_ALLOWED_HOSTS で許可できます）"), r.Host)
 			writeErr(w, http.StatusForbidden, locale.T("この Host 名では API を利用できません"))
 			return
 		}

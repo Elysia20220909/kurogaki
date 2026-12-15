@@ -22,7 +22,7 @@ func narrowsKeyExchange(src string) string {
 	return ""
 }
 
-// kurogaki から外へ出る TLS は、Go の既定の鍵交換をそのまま使う。既定には耐量子とのハイブリッド
+// liminwall から外へ出る TLS は、Go の既定の鍵交換をそのまま使う。既定には耐量子とのハイブリッド
 // （X25519MLKEM768）が入っている。候補を手で絞ると、それを黙って失う。
 func TestNoCodeNarrowsTheTLSKeyExchange(t *testing.T) {
 	if got := narrowsKeyExchange("cfg.Curve" + "Preferences = nil"); got == "" {

@@ -8,7 +8,7 @@ import (
 
 	"github.com/Autumn-27/norma/harness"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // runTrace retains the latest tool call so an interrupted run can identify the

@@ -21,28 +21,28 @@ import (
 
 // AddrVar names the environment variable holding the runner's address (host:port). The relay
 // reads it, so the agent's shell environment must keep it (see agent.secretEnvKey).
-const AddrVar = "KUROGAKI_RUNNER_ADDR"
+const AddrVar = "LIMINWALL_RUNNER_ADDR"
 
 // BrowserAddrVar optionally points browser MCP traffic to a dedicated browser-runner
 // container (RFC 0004 / #248 Option B) so command execution keeps strict default seccomp.
-const BrowserAddrVar = "KUROGAKI_BROWSER_RUNNER_ADDR"
+const BrowserAddrVar = "LIMINWALL_BROWSER_RUNNER_ADDR"
 
 // TokenVar optionally holds a shared authentication secret for the runner relay
 // (#202 / #245). ForwardEnv never forwards it into commands running in the runner.
-const TokenVar = "KUROGAKI_RUNNER_TOKEN"
+const TokenVar = "LIMINWALL_RUNNER_TOKEN"
 
 // TokenFileVar optionally points to a file containing the shared runner relay
 // authentication token (#245) so secrets do not need to be placed in compose env.
-const TokenFileVar = "KUROGAKI_RUNNER_TOKEN_FILE"
+const TokenFileVar = "LIMINWALL_RUNNER_TOKEN_FILE"
 
 // BrowserTokenVar optionally holds a dedicated authentication secret for the
 // dedicated browser-runner relay (#245 / #248), kept separate from TokenVar so
 // browser MCP processes running without Landlock cannot use it against the shared runner.
-const BrowserTokenVar = "KUROGAKI_BROWSER_RUNNER_TOKEN"
+const BrowserTokenVar = "LIMINWALL_BROWSER_RUNNER_TOKEN"
 
 // BrowserTokenFileVar optionally points to a file containing the dedicated
 // browser-runner relay authentication token (#245 / #248).
-const BrowserTokenFileVar = "KUROGAKI_BROWSER_RUNNER_TOKEN_FILE"
+const BrowserTokenFileVar = "LIMINWALL_BROWSER_RUNNER_TOKEN_FILE"
 
 func readTokenFromEnv(envVar, fileVar string) string {
 	if tok := strings.TrimSpace(os.Getenv(envVar)); tok != "" {
@@ -57,13 +57,13 @@ func readTokenFromEnv(envVar, fileVar string) string {
 }
 
 // DefaultToken returns the configured shared runner relay token from
-// KUROGAKI_RUNNER_TOKEN, falling back to reading KUROGAKI_RUNNER_TOKEN_FILE.
+// LIMINWALL_RUNNER_TOKEN, falling back to reading LIMINWALL_RUNNER_TOKEN_FILE.
 func DefaultToken() string {
 	return readTokenFromEnv(TokenVar, TokenFileVar)
 }
 
 // DefaultBrowserToken returns the configured dedicated browser-runner relay token
-// from KUROGAKI_BROWSER_RUNNER_TOKEN or KUROGAKI_BROWSER_RUNNER_TOKEN_FILE. It never
+// from LIMINWALL_BROWSER_RUNNER_TOKEN or LIMINWALL_BROWSER_RUNNER_TOKEN_FILE. It never
 // falls back to DefaultToken so the browser-runner and shared runner stay isolated.
 func DefaultBrowserToken() string {
 	return readTokenFromEnv(BrowserTokenVar, BrowserTokenFileVar)
@@ -84,12 +84,12 @@ type ServeOptions struct {
 // directory is the folder a link led to, not the folder the server named, and the runner decides
 // whose HOME a command gets from the name (runHome). So a command of the runner that puts a link
 // in a run folder's place must not change what the relay sends.
-const DirVar = "KUROGAKI_RUNNER_DIR"
+const DirVar = "LIMINWALL_RUNNER_DIR"
 
 // LockdownFileVar optionally points the runner to a private persistent marker
 // file (outside the shared dataDir) so LEVEL 5 ABSOLUTE ICE survives a runner
 // process restart even before the server's background resync reconnects.
-const LockdownFileVar = "KUROGAKI_RUNNER_LOCKDOWN_FILE"
+const LockdownFileVar = "LIMINWALL_RUNNER_LOCKDOWN_FILE"
 
 // ResolveLockdownFile returns the configured persistent lockdown marker path, or "".
 func ResolveLockdownFile() string {
@@ -136,7 +136,7 @@ const (
 	kStdout
 	kStderr
 	kExit
-	// Kurogaki ICE (RFC 0009 Phase 2) runner process-group control messages.
+	// Liminwall ICE (RFC 0009 Phase 2) runner process-group control messages.
 	kKillDir // Dir = target directory; SIGKILL every active process group rooted at or under Dir, and the processes attributed to it (#249)
 	kKillAll // activate runner lockdown and SIGKILL every active process group and every process the runner started or adopted
 	kUnlock  // lift runner lockdown after explicit human recovery

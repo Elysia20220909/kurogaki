@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# Source-of-truth consistency test for the Kurogaki detection indicators
+# Source-of-truth consistency test for the Liminwall detection indicators
 # (see check.py for the assertions). It proves the one thing the Sigma, Suricata,
 # and ATT&CK tests do not: that each rule's pinned indicator is still the string
-# Kurogaki's own source actually emits. The realistic rot it catches is an upstream
+# Liminwall's own source actually emits. The realistic rot it catches is an upstream
 # re-sync that bumps the prober User-Agent or rewrites the guard marker — every
 # other test stays green while the deployed rule silently stops matching.
 #
@@ -22,7 +22,7 @@ REPO="$(cd "$HERE/../../.." && pwd)"
 PYTHON_IMAGE="${PYTHON_IMAGE:-python:3.12-slim}"
 
 docker run --rm \
-  -e KUROGAKI_REPO_ROOT=/repo \
+  -e LIMINWALL_REPO_ROOT=/repo \
   -v "$REPO/detections:/repo/detections:ro" \
   -v "$REPO/internal:/repo/internal:ro" \
   -v "$REPO/cmd:/repo/cmd:ro" \

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/traffic"
-	pgdb "github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/traffic"
+	pgdb "github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 func TestSeedAssociatesTargetAssetWithTask(t *testing.T) {

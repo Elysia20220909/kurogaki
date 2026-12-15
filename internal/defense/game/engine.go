@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/closedloop"
+	"github.com/Elysia20220909/liminwall/internal/defense/closedloop"
 )
 
 const interruptGraceMs int64 = 2500
@@ -75,7 +75,7 @@ func Catalog(progress Progress) CatalogResponse {
 	}
 	endlessUnlocked := unlocked["stage-4"] || unlocked["endless"] || p.BestRanks["stage-3"] != ""
 	return CatalogResponse{
-		Title:           "KUROGAKI // CONTAINMENT OPS",
+		Title:           "LIMINWALL // CONTAINMENT OPS",
 		SimulationOnly:  true,
 		Stages:          stages,
 		Actions:         actionCatalog(),
@@ -1422,7 +1422,7 @@ func computeAuditHash(seq, turn int, lvl ICELevel, action, summary, prev string)
 
 func canaryTag(stageID, route string) string {
 	sum := sha256.Sum256([]byte(stageID + ":" + route))
-	return "kurogaki_canary_sim_" + hex.EncodeToString(sum[:6])
+	return "liminwall_canary_sim_" + hex.EncodeToString(sum[:6])
 }
 
 func appendUnique(list []string, item string) []string {

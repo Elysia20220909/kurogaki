@@ -115,13 +115,13 @@ class BootstrapTests(unittest.TestCase):
             client = FakeSplunk()
             lab.configure(client, state, connector_url="https://purple-lab-splunk:8089")
             role = next(form for method, path, form in client.calls if method == "POST" and path == "/services/authorization/roles")
-            self.assertEqual(role["srchIndexesAllowed"], "kurogaki_lab")
+            self.assertEqual(role["srchIndexesAllowed"], "liminwall_lab")
             self.assertEqual(role["imported_roles"], "")
             self.assertEqual(set(role["capabilities"]), {"search", "rest_access_server_endpoints"})
             self.assertNotIn("schedule_search", role["capabilities"])
             hec = next(form for method, path, form in client.calls if method == "POST" and path == "/services/data/inputs/http")
-            self.assertEqual(hec["indexes"], "kurogaki_lab")
-            self.assertEqual(hec["sourcetype"], "kurogaki:lab:audit")
+            self.assertEqual(hec["indexes"], "liminwall_lab")
+            self.assertEqual(hec["sourcetype"], "liminwall:lab:audit")
             template = json.loads((state / "connector-template.json").read_text())
             self.assertNotIn("password", template)
             self.assertNotIn("token", template)
@@ -130,13 +130,13 @@ class BootstrapTests(unittest.TestCase):
         values = lab.saved_search_values()
         self.assertEqual(values["actions"], "logevent")
         self.assertEqual(values["alert.digest_mode"], "0")
-        self.assertEqual(values["action.logevent.param.sourcetype"], "kurogaki:lab:alert")
+        self.assertEqual(values["action.logevent.param.sourcetype"], "liminwall:lab:alert")
         self.assertEqual(values["action.logevent.param.event"], "$result.alert_payload$")
         self.assertIn('"event_epoch",tonumber(_time)', values["search"])
         self.assertIn('"alert_created_at",strftime(now()', values["search"])
-        self.assertIn('"kurogaki_verification_id",kurogaki_verification_id', values["search"])
-        self.assertNotIn("isnotnull(kurogaki_verification_id)", values["search"])
-        self.assertIn('kurogaki_verification_id=coalesce(kurogaki_verification_id,"")', values["search"])
+        self.assertIn('"liminwall_verification_id",liminwall_verification_id', values["search"])
+        self.assertNotIn("isnotnull(liminwall_verification_id)", values["search"])
+        self.assertIn('liminwall_verification_id=coalesce(liminwall_verification_id,"")', values["search"])
         self.assertNotIn("| collect", values["search"])
         self.assertIn("| fields _raw _time | spath |", values["search"])
         self.assertIn('"rule_id",tostring(rule_id)', values["search"])
@@ -147,7 +147,7 @@ class BootstrapTests(unittest.TestCase):
 
         class ExistingSplunk(FakeSplunk):
             def request(self, method, path, form=None, limit=None):
-                if method == "GET" and path.endswith("/http/kurogaki_lab_audit"):
+                if method == "GET" and path.endswith("/http/liminwall_lab_audit"):
                     self.calls.append((method, path, form))
                     return {"entry": [{"content": {"token": token.upper()}}]}
                 if method == "GET" and path.endswith("/saved/searches/" + lab.SAVED_SEARCH):
@@ -164,7 +164,7 @@ class BootstrapTests(unittest.TestCase):
             lab.private_write(state / "splunk-management.sha256", "a" * 64)
             client = ExistingSplunk()
             lab.configure(client, state, connector_url="https://purple-lab-splunk:8089")
-            update = next(form for method, path, form in client.calls if method == "POST" and path.endswith("/http/kurogaki_lab_audit"))
+            update = next(form for method, path, form in client.calls if method == "POST" and path.endswith("/http/liminwall_lab_audit"))
             self.assertNotIn("token", update)
             self.assertEqual(lab.private_read(state / "hec-token"), token)
             saved = next(form for method, path, form in client.calls if method == "POST" and path.endswith("/saved/searches/" + lab.SAVED_SEARCH))
@@ -194,7 +194,7 @@ class BootstrapTests(unittest.TestCase):
             lab.configure_reader_role(UnrestrictedSplunk())
 
     def test_saved_search_matching_acl_skips_post_and_conflict_requires_verification(self):
-        resource = "/servicesNS/nobody/kurogaki_lab/saved/searches/" + lab.SAVED_SEARCH
+        resource = "/servicesNS/nobody/liminwall_lab/saved/searches/" + lab.SAVED_SEARCH
         valid = {"entry": [{"acl": {"app": lab.APP, "owner": "admin", "sharing": "app",
             "perms": {"read": ["admin"], "write": ["admin"]}}}]}
         client = FakeSplunk()
@@ -216,7 +216,7 @@ class BootstrapTests(unittest.TestCase):
             lab.ensure_saved_search_acl(ConflictSplunk(False), resource)
 
     def test_only_legacy_private_copy_of_correct_app_rule_is_removed(self):
-        resource = "/servicesNS/nobody/kurogaki_lab/saved/searches/" + lab.SAVED_SEARCH
+        resource = "/servicesNS/nobody/liminwall_lab/saved/searches/" + lab.SAVED_SEARCH
         personal = resource.replace("/nobody/", "/admin/")
         client = FakeSplunk()
         client.resources[resource] = {"entry": [{"acl": {"app": lab.APP, "owner": "admin", "sharing": "app",
@@ -232,10 +232,10 @@ class BootstrapTests(unittest.TestCase):
     def test_reenable_cutoff_excludes_the_off_period(self):
         values = lab.saved_search_values(1900000000.123456)
         self.assertIn("| where _time >= 1900000000.123456 |", values["search"])
-        self.assertNotIn("KUROGAKI_ENABLED_SINCE", values["search"])
+        self.assertNotIn("LIMINWALL_ENABLED_SINCE", values["search"])
 
     def test_repeated_on_preserves_pending_events_and_reenable_excludes_off_events(self):
-        resource = "/servicesNS/nobody/kurogaki_lab/saved/searches/" + lab.SAVED_SEARCH
+        resource = "/servicesNS/nobody/liminwall_lab/saved/searches/" + lab.SAVED_SEARCH
         for disabled, expected_cutoff in ((False, 100.25), (True, 200.5)):
             with self.subTest(disabled=disabled), tempfile.TemporaryDirectory() as folder:
                 client = FakeSplunk()
@@ -255,7 +255,7 @@ class BootstrapTests(unittest.TestCase):
                 self.assertTrue(state["enabled"])
 
     def test_on_never_shrinks_unknown_active_window_and_off_retains_search(self):
-        resource = "/servicesNS/nobody/kurogaki_lab/saved/searches/" + lab.SAVED_SEARCH
+        resource = "/servicesNS/nobody/liminwall_lab/saved/searches/" + lab.SAVED_SEARCH
         client = FakeSplunk()
         client.resources[resource] = {"entry": [{"content": {"disabled": False, "search": "unexpected query"}}]}
         with tempfile.TemporaryDirectory() as folder:
@@ -269,14 +269,14 @@ class BootstrapTests(unittest.TestCase):
     def test_incomplete_export_warns_and_never_accepts_error_or_preview(self):
         client = lab.Client("https://127.0.0.1:8089", "0" * 64, "reader", "placeholder")
         with patch.object(client, "raw", return_value=b'{"messages":[{"type":"WARN","text":"untrusted"}]}\n{"result":{"id":"one"}}\n'):
-            results, warnings = client.export("search index=kurogaki_lab", "-5m", "now")
+            results, warnings = client.export("search index=liminwall_lab", "-5m", "now")
             self.assertEqual(len(results), 1)
             self.assertEqual(len(warnings), 1)
             self.assertNotIn("untrusted", warnings[0])
         for row in (b'{"preview":true,"result":{"id":"one"}}', b'{"messages":[{"type":"ERROR"}]}'):
             with patch.object(client, "raw", return_value=row):
                 with self.assertRaises(lab.LabError):
-                    client.export("search index=kurogaki_lab", "-5m", "now")
+                    client.export("search index=liminwall_lab", "-5m", "now")
 
 
 if __name__ == "__main__":

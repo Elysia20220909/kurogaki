@@ -232,7 +232,7 @@ func TestPurpleEventFilterResultJSONContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, fragment := range []string{`"engine":"kurogaki-event-filter/v1"`, `"verdict":"pass"`, `"reasons":[]`, `"dataset":"target"`, `"dataset":"control"`, `"missing_fields":[]`} {
+	for _, fragment := range []string{`"engine":"liminwall-event-filter/v1"`, `"verdict":"pass"`, `"reasons":[]`, `"dataset":"target"`, `"dataset":"control"`, `"missing_fields":[]`} {
 		if !strings.Contains(string(raw), fragment) {
 			t.Errorf("result missing %s: %s", fragment, raw)
 		}

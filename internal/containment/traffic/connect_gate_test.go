@@ -209,7 +209,7 @@ func TestProxyRefusesUntaggedTrafficFromSandbox(t *testing.T) {
 			if rec.Code != http.StatusProxyAuthRequired || !strings.HasPrefix(rec.Header().Get("Proxy-Authenticate"), "Basic ") {
 				t.Errorf("%s %s: want 407 with a Basic challenge, got %d %q", method, c.name, rec.Code, rec.Header().Get("Proxy-Authenticate"))
 			}
-			if !strings.Contains(rec.Body.String(), "【KUROGAKI 平台管控·非目标防御】") {
+			if !strings.Contains(rec.Body.String(), "【LIMINWALL 平台管控·非目标防御】") {
 				t.Errorf("%s %s: the refusal must still read as a platform decision: %q", method, c.name, rec.Body.String())
 			}
 		}

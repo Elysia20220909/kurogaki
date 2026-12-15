@@ -7,8 +7,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // Custom HTTP tool secrets at rest (RFC 0006, third stage, item 4).

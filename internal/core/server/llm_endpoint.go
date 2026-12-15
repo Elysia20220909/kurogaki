@@ -1,8 +1,8 @@
 package server
 
 import (
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // 保存済みの API Key は、保存したときと同じ宛先にだけ使う。

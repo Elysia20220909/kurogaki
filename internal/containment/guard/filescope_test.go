@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
 )
 
 // RFC 0004 の 3c：ランナーを使う構成では、サーバーのプロセスの中で動くファイルの道具が
@@ -122,7 +122,7 @@ func TestFileScopeBlocksOutsidePaths(t *testing.T) {
 			t.Errorf("%s %v: want blocked", c.tool, c.input)
 			continue
 		}
-		if !strings.HasPrefix(msg, "【KUROGAKI 平台管控·非目标防御】") {
+		if !strings.HasPrefix(msg, "【LIMINWALL 平台管控·非目标防御】") {
 			t.Errorf("%s: block must use the platform framing, got %q", c.tool, msg)
 		}
 	}

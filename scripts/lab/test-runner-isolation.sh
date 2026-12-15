@@ -4,18 +4,18 @@
 set -eu
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 
-KUROGAKI_OFFENSIVE=1 ./scripts/dev/local-start.sh
+LIMINWALL_OFFENSIVE=1 ./scripts/dev/local-start.sh
 
-# KUROGAKI_RUNNER_RUNTIME を指定したときは、local-start.sh と同じく実行基盤のオーバーレイを重ねる（#246）。
+# LIMINWALL_RUNNER_RUNTIME を指定したときは、local-start.sh と同じく実行基盤のオーバーレイを重ねる（#246）。
 compose() {
-  if [ -n "${KUROGAKI_RUNNER_RUNTIME:-}" ]; then
+  if [ -n "${LIMINWALL_RUNNER_RUNTIME:-}" ]; then
     docker compose --env-file .env.local -f deploy/compose/local.yml -f deploy/compose/runner.yml -f deploy/compose/runner-runtime.yml "$@"
   else
     docker compose --env-file .env.local -f deploy/compose/local.yml -f deploy/compose/runner.yml "$@"
   fi
 }
 in_runner() { compose exec -T runner "$@"; }
-in_kurogaki() { compose exec -T kurogaki "$@"; }
+in_liminwall() { compose exec -T liminwall "$@"; }
 
 fail=0
 ok() { printf 'ok    %s\n' "$1"; }
@@ -31,12 +31,12 @@ status() { "$@" curl --silent --output /dev/null --max-time 10 --write-out '%{ht
 
 pg_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q postgres)")
 
-# 7. 許可の外への生の TCP 接続。kurogaki からは届くことを先に確かめ、テストが空振りしないようにする。
-expect 'kurogaki から外へ TCP で届く（比較の基準）' yes in_kurogaki nc -z -w 5 1.1.1.1 443
+# 7. 許可の外への生の TCP 接続。liminwall からは届くことを先に確かめ、テストが空振りしないようにする。
+expect 'liminwall から外へ TCP で届く（比較の基準）' yes in_liminwall nc -z -w 5 1.1.1.1 443
 expect 'runner から外へ TCP で届かない' no in_runner nc -z -w 3 1.1.1.1 443
 
 # 8. データベース。
-expect 'kurogaki から postgres に届く（比較の基準）' yes in_kurogaki nc -z -w 5 "$pg_ip" 5432
+expect 'liminwall から postgres に届く（比較の基準）' yes in_liminwall nc -z -w 5 "$pg_ip" 5432
 expect 'runner から postgres に届かない' no in_runner nc -z -w 3 "$pg_ip" 5432
 
 # 9. 記録プロキシには届き、タスクの認証情報がなければ断られる。API は断られる。
@@ -46,8 +46,8 @@ code=$(status in_runner)
 # 407 で認証を求める（RFC 0004 の 3d。ブラウザーは、求められてから認証情報を送る）。
 if [ "$code" = 407 ]; then ok 'runner から記録プロキシに届き、認証情報なしは 407'; else bad "runner から認証情報なしで記録プロキシ: $code（407 のはず）"; fi
 # 名前ではなくアドレスで呼ぶ。名前だと Host の検査が先に断り、このテストが空振りする。
-kurogaki_ip=$(in_runner getent hosts kurogaki | awk '{print $1; exit}')
-url=http://$kurogaki_ip:8787/api/health proxy=
+liminwall_ip=$(in_runner getent hosts liminwall | awk '{print $1; exit}')
+url=http://$liminwall_ip:8787/api/health proxy=
 code=$(status in_runner)
 if [ "$code" = 403 ]; then ok 'runner から API は 403'; else bad "runner から API: $code（403 のはず）"; fi
 
@@ -56,18 +56,18 @@ if [ "$code" = 403 ]; then ok 'runner から API は 403'; else bad "runner か�
 expect 'runner から SOCKS5 の待ち受けに届く（比較の基準）' yes in_runner nc -z -w 3 127.0.0.1 8789
 expect 'runner から認証情報なしの SOCKS5 では外へ届かない' no in_runner curl --silent --max-time 10 --socks5-hostname 127.0.0.1:8789 http://example.com/
 expect 'runner に本物の proxychains4 がある' yes in_runner test -x /usr/bin/proxychains4
-expect 'runner の proxychains は、タスクの認証情報がなければ理由を示して断る' yes in_runner sh -c 'proxychains nc -z -w 3 1.1.1.1 443 2>&1 | grep -q Kurogaki'
+expect 'runner の proxychains は、タスクの認証情報がなければ理由を示して断る' yes in_runner sh -c 'proxychains nc -z -w 3 1.1.1.1 443 2>&1 | grep -q Liminwall'
 
 # サーバーの側の bash は中継で、コマンドは runner で動く。
 mkdir -p data/tasks/relay-check
-where=$(in_kurogaki sh -c 'mkdir -p /tmp/relay-check && ln -sf /app/kurogaki /tmp/relay-check/bash && cd /app/data/tasks/relay-check && /tmp/relay-check/bash -c "hostname; pwd"' | tr '\n' ' ')
+where=$(in_liminwall sh -c 'mkdir -p /tmp/relay-check && ln -sf /app/liminwall /tmp/relay-check/bash && cd /app/data/tasks/relay-check && /tmp/relay-check/bash -c "hostname; pwd"' | tr '\n' ' ')
 want="$(in_runner hostname) /app/data/tasks/relay-check "
 if [ "$where" = "$want" ]; then ok '中継したコマンドは runner で、同じ作業用フォルダーで動く'; else bad "中継したコマンドの実行場所: '$where'（'$want' のはず）"; fi
-# 中継したコマンドの HOME（.kurogaki-home）が、このフォルダーにできている（#175 の B）。
+# 中継したコマンドの HOME（.liminwall-home）が、このフォルダーにできている（#175 の B）。
 rm -rf data/tasks/relay-check
 
-# 大きい道具の出力は kurogaki が cmd-output に書く。ランナーはそこを読めるが、リンクを置けない。
-expect 'kurogaki は cmd-output に書ける（比較の基準）' yes in_kurogaki sh -c 'touch /app/data/cmd-output/.write-check && rm /app/data/cmd-output/.write-check'
+# 大きい道具の出力は liminwall が cmd-output に書く。ランナーはそこを読めるが、リンクを置けない。
+expect 'liminwall は cmd-output に書ける（比較の基準）' yes in_liminwall sh -c 'touch /app/data/cmd-output/.write-check && rm /app/data/cmd-output/.write-check'
 expect 'runner は cmd-output を読める' yes in_runner test -r /app/data/cmd-output -a -x /app/data/cmd-output
 expect 'runner は cmd-output にリンクを置けない' no in_runner ln -s /app/data/jwt.key /app/data/cmd-output/planted
 
@@ -83,32 +83,32 @@ fi
 # has_line <文章> <正規表現>：その行があるか。has_text <文章> <文字列>：その文字列を含むか。
 has_line() { printf '%s\n' "$1" | grep -Eq -- "$2"; }
 has_text() { printf '%s\n' "$1" | grep -Fq -- "$2"; }
-# relayed <コマンド>：サーバーの側の中継（bash の名前の kurogaki）から、runner で実行する。中継の環境には、
+# relayed <コマンド>：サーバーの側の中継（bash の名前の liminwall）から、runner で実行する。中継の環境には、
 # 渡るはずの変数（TOOL_）と、渡らないはずの目印（秘密の形の名前。値は秘密ではない）を置く。
 relayed() { relayed_from /app/data/tasks/decoy-check "$1"; }
 # relayed_other <コマンド>：ほかのタスクのコマンドの役。relayed_from <フォルダー> <コマンド>：そのフォルダーから実行する。
 relayed_other() { relayed_from /app/data/tasks/decoy-other "$1"; }
 # エージェントの道具がコマンドを起動するときと同じ形にする：作業用フォルダーに入り、その名前を中継に伝える
-# （KUROGAKI_RUNNER_DIR。agent/shellenv.go の shellEnv）。PWD は、サーバー自身のもの（古い値）が残る。
+# （LIMINWALL_RUNNER_DIR。agent/shellenv.go の shellEnv）。PWD は、サーバー自身のもの（古い値）が残る。
 relayed_from() {
-  compose exec -T -e TOOL_ISOLATION_CHECK=1 -e ISOLATION_CANARY_API_KEY=canary kurogaki sh -c \
-    'mkdir -p /tmp/relay-check && ln -sf /app/kurogaki /tmp/relay-check/bash && cd "$1" && exec env PWD=/app KUROGAKI_RUNNER_DIR="$1" /tmp/relay-check/bash -c "$2"' relayed "$1" "$2"
+  compose exec -T -e TOOL_ISOLATION_CHECK=1 -e ISOLATION_CANARY_API_KEY=canary liminwall sh -c \
+    'mkdir -p /tmp/relay-check && ln -sf /app/liminwall /tmp/relay-check/bash && cd "$1" && exec env PWD=/app LIMINWALL_RUNNER_DIR="$1" /tmp/relay-check/bash -c "$2"' relayed "$1" "$2"
 }
 # relayed_unnamed_from：サーバーが作業用フォルダーの名前を伝えない道（サーバーが自分のフォルダーから起動する
 # stdio の MCP サーバーなど）。中継は、自分の作業用フォルダー（リンクをたどった先）を送る。
 relayed_unnamed_from() {
-  compose exec -T kurogaki sh -c \
-    'mkdir -p /tmp/relay-check && ln -sf /app/kurogaki /tmp/relay-check/bash && cd "$1" && exec env PWD=/app /tmp/relay-check/bash -c "$2"' relayed "$1" "$2"
+  compose exec -T liminwall sh -c \
+    'mkdir -p /tmp/relay-check && ln -sf /app/liminwall /tmp/relay-check/bash && cd "$1" && exec env PWD=/app /tmp/relay-check/bash -c "$2"' relayed "$1" "$2"
 }
 # same <説明> <得た値> <期待する値>
 same() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1: '$2'（'$3' のはず）"; fi; }
 
 # 実行基盤（#246）。指定したときは一致を確かめ、指定しないときはデーモンの既定を記録する。
 runner_runtime=$(docker inspect -f '{{.HostConfig.Runtime}}' "$(compose ps -q runner)" 2>/dev/null || true)
-if [ -n "${KUROGAKI_RUNNER_RUNTIME:-}" ]; then
-  same 'runner は KUROGAKI_RUNNER_RUNTIME で指定した実行基盤で動いている（#246）' "$runner_runtime" "$KUROGAKI_RUNNER_RUNTIME"
+if [ -n "${LIMINWALL_RUNNER_RUNTIME:-}" ]; then
+  same 'runner は LIMINWALL_RUNNER_RUNTIME で指定した実行基盤で動いている（#246）' "$runner_runtime" "$LIMINWALL_RUNNER_RUNTIME"
 else
-  printf 'note  runner の実行基盤（KUROGAKI_RUNNER_RUNTIME なし。デーモンの既定）: %s\n' "${runner_runtime:-測れなかった}"
+  printf 'note  runner の実行基盤（LIMINWALL_RUNNER_RUNTIME なし。デーモンの既定）: %s\n' "${runner_runtime:-測れなかった}"
 fi
 printf 'note  Docker デーモンの SecurityOptions（rootless はここに出る。#246 の案 D）: %s\n' "$(docker info --format '{{join .SecurityOptions " "}}' 2>/dev/null || echo 測れなかった)"
 mkdir -p data/tasks/decoy-check data/tasks/decoy-other data/tasks/decoy-link data/tasks/decoy-rel data/tasks/decoy-proxychains
@@ -116,31 +116,31 @@ printf 'other task\n' > data/tasks/decoy-other/note.txt
 
 # 11. サーバーの秘密は、runner のプロセスの環境にも、中継したコマンドの環境にも、ファイルにもない。
 #     秘密の名前は、サーバーが秘密として扱うもの（agent/shellenv.go の secretEnvKey）に合わせる。
-secret_names='^(KUROGAKI_[A-Za-z0-9_]*|DATABASE_URL|PGPASSWORD|[A-Za-z0-9_]*(_API_KEY|_TOKEN|_SECRET|_PASSWORD))='
+secret_names='^(LIMINWALL_[A-Za-z0-9_]*|DATABASE_URL|PGPASSWORD|[A-Za-z0-9_]*(_API_KEY|_TOKEN|_SECRET|_PASSWORD))='
 pg_password=$(sed -n 's/^POSTGRES_PASSWORD=//p' .env.local | head -n 1)
-kurogaki_env=$(in_kurogaki env || true)
+liminwall_env=$(in_liminwall env || true)
 # 読めたプロセスごとに、目印の行（ISOLATION_READ=名前）を足す。ランナーの本体の環境を読めたことを確かめるため。
 runner_env=$(in_runner sh -c 'env; for d in /proc/[0-9]*; do if tr "\0" "\n" < "$d/environ"; then echo; echo "ISOLATION_READ=$(cat "$d/comm")"; fi; done' 2>/dev/null || true)
 relayed_env=$(relayed env 2>/dev/null || true)
-expect 'kurogaki の環境に DB の接続情報（KUROGAKI_PG_DSN）とパスワードがある（比較の基準）' yes has_line "$kurogaki_env" "^KUROGAKI_PG_DSN=.*$pg_password"
-expect 'kurogaki の環境に LLM の API キーの変数がある（比較の基準）' yes has_line "$kurogaki_env" '^(ANTHROPIC|OPENAI)_API_KEY='
-expect 'runner のランナー本体（kurogaki）の環境を読めた（比較の基準）' yes has_line "$runner_env" '^ISOLATION_READ=kurogaki$'
+expect 'liminwall の環境に DB の接続情報（LIMINWALL_PG_DSN）とパスワードがある（比較の基準）' yes has_line "$liminwall_env" "^LIMINWALL_PG_DSN=.*$pg_password"
+expect 'liminwall の環境に LLM の API キーの変数がある（比較の基準）' yes has_line "$liminwall_env" '^(ANTHROPIC|OPENAI)_API_KEY='
+expect 'runner のランナー本体（liminwall）の環境を読めた（比較の基準）' yes has_line "$runner_env" '^ISOLATION_READ=liminwall$'
 expect 'runner のプロセスの環境に、秘密の名前の変数がない' no has_line "$runner_env" "$secret_names"
 expect 'runner のプロセスの環境に、DB のパスワードの値がない' no has_text "$runner_env" "$pg_password"
 expect '中継したコマンドの環境を読めた（TOOL_ の変数は渡る。比較の基準）' yes has_line "$relayed_env" '^TOOL_ISOLATION_CHECK=1$'
 expect '中継の側に置いた目印の秘密は、中継したコマンドに渡らない' no has_text "$relayed_env" ISOLATION_CANARY
 expect '中継したコマンドの環境に、秘密の名前の変数がない' no has_line "$relayed_env" "$secret_names"
 expect '中継したコマンドの環境に、DB のパスワードの値がない' no has_text "$relayed_env" "$pg_password"
-unset kurogaki_env runner_env relayed_env pg_password
+unset liminwall_env runner_env relayed_env pg_password
 
-expect 'kurogaki は jwt.key を読める（比較の基準）' yes in_kurogaki test -r /app/jwt.key
+expect 'liminwall は jwt.key を読める（比較の基準）' yes in_liminwall test -r /app/jwt.key
 expect 'runner に jwt.key がない（/app）' no in_runner test -e /app/jwt.key
 expect 'runner に jwt.key がない（/app/data。以前の置き場所）' no in_runner test -e /app/data/jwt.key
-expect 'kurogaki には CA の秘密鍵がある（比較の基準）' yes in_kurogaki grep -rq 'PRIVATE KEY' /app/data/traffic/_ca
+expect 'liminwall には CA の秘密鍵がある（比較の基準）' yes in_liminwall grep -rq 'PRIVATE KEY' /app/data/traffic/_ca
 expect 'runner に記録プロキシのフォルダー（CA の秘密鍵の置き場所）がない' no in_runner test -e /app/data/traffic
 expect 'runner は CA の証明書（公開の側）を読める（比較の基準）' yes in_runner test -s /app/data/runner-ca/ca-cert.pem
 expect 'runner に見せた CA のフォルダーに、秘密鍵がない' no in_runner grep -rq 'PRIVATE KEY' /app/data/runner-ca
-expect 'kurogaki は data の全体を見られる（比較の基準）' yes in_kurogaki test -d /app/data/traffic
+expect 'liminwall は data の全体を見られる（比較の基準）' yes in_liminwall test -d /app/data/traffic
 shown=$(in_runner sh -c 'LC_ALL=C ls -A /app/data' | tr '\n' ' ')
 if [ "$shown" = '.tools cmd-output runner-ca sessions tasks ' ]; then ok 'runner に見える data は、決めた 5 つのフォルダーだけ'; else bad "runner に見える data: '$shown'（'.tools cmd-output runner-ca sessions tasks ' のはず）"; fi
 # この構成では、DB の接続情報は環境変数だけにある（上で確かめた）。設定ファイルは置かないので、比較の基準はない。
@@ -149,17 +149,17 @@ expect 'runner に設定ファイル（config.json）がない' no in_runner sh 
 # 12. runner は、イメージのプログラムを書き換えられない。root ではなく、権限がなく、昇格もできない。
 #     書き込みの確かめ方が効くことは、書ける場所（/tmp）で先に確かめる。
 expect 'runner は /tmp にファイルを作れる（比較の基準）' yes in_runner sh -c 'touch /tmp/.write-check && test -w /tmp/.write-check && rm /tmp/.write-check'
-expect 'runner は /app/kurogaki を書き換えられない' no in_runner test -w /app/kurogaki
+expect 'runner は /app/liminwall を書き換えられない' no in_runner test -w /app/liminwall
 expect 'runner は /app/start.sh を書き換えられない' no in_runner sh -c 'test -w /app/start.sh || : >> /app/start.sh'
-expect 'runner は /app にファイルを置けない（kurogaki.new など）' no in_runner touch /app/.write-check
+expect 'runner は /app にファイルを置けない（liminwall.new など）' no in_runner touch /app/.write-check
 expect 'runner は /usr/local/bin にファイルを置けない' no in_runner touch /usr/local/bin/.write-check
 expect 'runner は /usr/local/bin/proxychains4 を書き換えられない' no in_runner test -w /usr/local/bin/proxychains4
 # イメージの層（ルート）を読み取り専用にする（#175 の A）。持ち主が root の場所だけでなく、利用者が書ける場所
-# （/var/tmp など）も含めて、イメージの層には何も置けない。書ける場所は、tmpfs（/tmp、/home/kurogaki）と、
+# （/var/tmp など）も含めて、イメージの層には何も置けない。書ける場所は、tmpfs（/tmp、/home/liminwall）と、
 # 見せたフォルダー（/app/data の下）だけ。
 # mount_opts <場所>：その場所にマウントされたファイルシステムの「種類 オプション」（/proc/self/mounts）。
 mount_opts='awk -v p="$1" '"'"'$2 == p { m = $3 " " $4 } END { print m }'"'"' /proc/self/mounts'
-same 'kurogaki のルートは読み書きできる（比較の基準）' "$(in_kurogaki sh -c "$mount_opts" opts / 2>/dev/null | cut -d' ' -f2 | cut -d, -f1 || true)" rw
+same 'liminwall のルートは読み書きできる（比較の基準）' "$(in_liminwall sh -c "$mount_opts" opts / 2>/dev/null | cut -d' ' -f2 | cut -d, -f1 || true)" rw
 same 'runner のルートは読み取り専用でマウントされている（#175 の A）' "$(in_runner sh -c "$mount_opts" opts / 2>/dev/null | cut -d' ' -f2 | cut -d, -f1 || true)" ro
 # /usr は持ち主が root なので、read_only を外しても書けない（ランナーが root でないことの確かめで、read_only の
 # 試験ではない。#217）。read_only の外れを捉えるのは、上のルートの ro、下の /var/tmp と、書ける場所の find。
@@ -167,7 +167,7 @@ expect 'runner は /usr にファイルを置けない（持ち主が root。rea
 expect 'runner は /var/tmp にファイルを置けない（#175 の A）' no in_runner touch /var/tmp/.write-check
 # find_writable <始める場所>：そこから、ランナーの利用者が書ける場所を探し、最初の 5 つと、終わりの印 end を出す。
 # 印がなければ、ランナーで動かなかった（空の出力を「書ける場所がない」と読まない。#217）。tmpfs と見せたフォルダーは除く。
-find_writable='find "$1" -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /tmp -o -path /home/kurogaki -o -path /app/data \) -prune -o -writable -print 2>/dev/null | head -n 5 | tr "\n" " "; echo end'
+find_writable='find "$1" -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /tmp -o -path /home/liminwall -o -path /app/data \) -prune -o -writable -print 2>/dev/null | head -n 5 | tr "\n" " "; echo end'
 same '書ける場所の探し方は、書ける場所を見つける（/tmp の下のフォルダー。比較の基準）' "$(in_runner sh -c "mkdir -p /tmp/isolation-find && $find_writable" find_writable /tmp/isolation-find 2>/dev/null || true)" '/tmp/isolation-find end'
 in_runner rmdir /tmp/isolation-find 2>/dev/null || true
 same 'runner の利用者が書ける場所が、イメージの層にない（tmpfs と見せたフォルダーを除く。#175 の A）' "$(in_runner sh -c "$find_writable" find_writable / 2>/dev/null || true)" 'end'
@@ -179,7 +179,7 @@ expect 'runner は npm の全体の設定の置き場所に書けない' no in_r
 expect 'postgres のコンテナは root で動く（比較の基準）' yes compose exec -T postgres sh -c '[ "$(id -u)" -eq 0 ]'
 expect 'runner は root ではない' yes in_runner sh -c '[ "$(id -u)" -ne 0 ]'
 expect '中継したコマンドも root ではない' yes relayed '[ "$(id -u)" -ne 0 ]'
-expect 'kurogaki には権限の上限（NET_RAW）が残る（比較の基準）' yes in_kurogaki grep -Eq '^CapBnd:[[:space:]]+0*[1-9a-f]' /proc/self/status
+expect 'liminwall には権限の上限（NET_RAW）が残る（比較の基準）' yes in_liminwall grep -Eq '^CapBnd:[[:space:]]+0*[1-9a-f]' /proc/self/status
 expect 'runner には権限がない（CapPrm・CapEff・CapBnd がすべて 0）' yes in_runner sh -c 'for k in CapPrm CapEff CapBnd; do grep -Eq "^$k:[[:space:]]+0+\$" /proc/self/status || exit 1; done'
 expect 'postgres のコンテナは昇格を止めていない（比較の基準）' yes compose exec -T postgres grep -Eq '^NoNewPrivs:[[:space:]]+0$' /proc/self/status
 expect 'runner は昇格できない（NoNewPrivs が 1）' yes in_runner grep -Eq '^NoNewPrivs:[[:space:]]+1$' /proc/self/status
@@ -191,18 +191,18 @@ expect 'runner は自分の作業用フォルダーに書ける（現状。#175�
 expect 'runner は data/sessions に書ける（現状。#175）' yes in_runner sh -c 'touch /app/data/sessions/.isolation-check && rm /app/data/sessions/.isolation-check'
 expect 'runner は data/.tools に書ける（現状。#175）' yes in_runner sh -c 'touch /app/data/.tools/.isolation-check && rm /app/data/.tools/.isolation-check'
 expect 'runner は /tmp に書ける（現状。#175）' yes in_runner sh -c 'touch /tmp/.isolation-check && rm /tmp/.isolation-check'
-# ランナーの共有の HOME（/home/kurogaki）と /tmp には、いまも書ける。置いたものは、絶対パスで読むコマンドからは見える。
+# ランナーの共有の HOME（/home/liminwall）と /tmp には、いまも書ける。置いたものは、絶対パスで読むコマンドからは見える。
 # 中継したコマンドの HOME と TMPDIR は、そこを指さない（下の 13b）。
-expect 'runner は /home/kurogaki と /tmp に、絶対パスで書ける（現状。#175）' yes in_runner sh -c 'echo planted > /home/kurogaki/.isolation-shared && echo planted > /tmp/isolation-shared'
-expect '/home/kurogaki と /tmp に置いたファイルは、あとの中継したコマンドから、絶対パスでなら見える（現状。#175）' yes relayed 'grep -q planted /home/kurogaki/.isolation-shared && grep -q planted /tmp/isolation-shared'
-expect '/home/kurogaki と /tmp に置いたファイルは、中継したコマンドの HOME と TMPDIR には現れない' yes relayed 'test -d "$HOME" && test -d "$TMPDIR" && test ! -e "$HOME/.isolation-shared" && test ! -e "$TMPDIR/isolation-shared"'
-in_runner rm -f /home/kurogaki/.isolation-shared /tmp/isolation-shared
+expect 'runner は /home/liminwall と /tmp に、絶対パスで書ける（現状。#175）' yes in_runner sh -c 'echo planted > /home/liminwall/.isolation-shared && echo planted > /tmp/isolation-shared'
+expect '/home/liminwall と /tmp に置いたファイルは、あとの中継したコマンドから、絶対パスでなら見える（現状。#175）' yes relayed 'grep -q planted /home/liminwall/.isolation-shared && grep -q planted /tmp/isolation-shared'
+expect '/home/liminwall と /tmp に置いたファイルは、中継したコマンドの HOME と TMPDIR には現れない' yes relayed 'test -d "$HOME" && test -d "$TMPDIR" && test ! -e "$HOME/.isolation-shared" && test ! -e "$TMPDIR/isolation-shared"'
+in_runner rm -f /home/liminwall/.isolation-shared /tmp/isolation-shared
 
 # 13b. 居座りを、実行（タスク、会話）の中に閉じ込める（#175 の B）。中継したコマンドの HOME と TMPDIR は、
-#      そのタスクのフォルダーの中（.kurogaki-home）になる。あるタスクのコマンドが HOME や TMPDIR に置いたものは、
+#      そのタスクのフォルダーの中（.liminwall-home）になる。あるタスクのコマンドが HOME や TMPDIR に置いたものは、
 #      同じタスクのあとのコマンドからは見え（比較の基準）、ほかのタスクのコマンドには読み込まれない。
-home=/app/data/tasks/decoy-check/.kurogaki-home
-other_home=/app/data/tasks/decoy-other/.kurogaki-home
+home=/app/data/tasks/decoy-check/.liminwall-home
+other_home=/app/data/tasks/decoy-other/.liminwall-home
 same '中継したコマンドの HOME は、そのタスクのフォルダーの中' "$(relayed 'printf %s "$HOME"' 2>/dev/null || true)" "$home"
 same '中継したコマンドの TMPDIR は、その HOME の中' "$(relayed 'printf %s "$TMPDIR"' 2>/dev/null || true)" "$home/tmp"
 same 'ワーカーのフォルダー（タスクのフォルダーの下）から動かしても、同じタスクの HOME' "$(relayed 'mkdir -p i1' >/dev/null 2>&1; relayed_from /app/data/tasks/decoy-check/i1 'printf %s "$HOME"' 2>/dev/null || true)" "$home"
@@ -257,46 +257,46 @@ EOF
 same 'proxychains の包みが起動したコマンドの孫のプロセスが、包みの記述子から設定を読める' "$(relayed_from /app/data/tasks/decoy-proxychains 'export HTTP_PROXY=http://task-1:fakepass@127.0.0.1:8788; proxychains sh grandchild.sh' 2>/dev/null || true)" 1
 
 # HOME の場所にリンクが置かれたら、コマンドを実行しない（共有の HOME や、ほかのタスクの HOME では動かさない）。
-expect 'runner は、作業用フォルダーの HOME の場所にリンクを置ける（比較の基準）' yes in_runner ln -s /home/kurogaki /app/data/tasks/decoy-link/.kurogaki-home
+expect 'runner は、作業用フォルダーの HOME の場所にリンクを置ける（比較の基準）' yes in_runner ln -s /home/liminwall /app/data/tasks/decoy-link/.liminwall-home
 refused=$(relayed_from /app/data/tasks/decoy-link 'echo ran-anyway; printf %s "$HOME"' 2>&1 || true)
-expect 'HOME の場所がリンクのとき、理由を示して断る' yes has_text "$refused" 【Kurogaki】
+expect 'HOME の場所がリンクのとき、理由を示して断る' yes has_text "$refused" 【Liminwall】
 expect 'HOME の場所がリンクのとき、コマンドは実行されない' no has_text "$refused" ran-anyway
 # 相対のリンク（ランナーのフォルダーの中にとどまるので、os.Root は断らない。リンクそのものを見て断る）。
-expect 'runner は、HOME の場所に、ほかのタスクの HOME への相対のリンクを置ける（比較の基準）' yes in_runner ln -s ../decoy-other/.kurogaki-home /app/data/tasks/decoy-rel/.kurogaki-home
+expect 'runner は、HOME の場所に、ほかのタスクの HOME への相対のリンクを置ける（比較の基準）' yes in_runner ln -s ../decoy-other/.liminwall-home /app/data/tasks/decoy-rel/.liminwall-home
 refused=$(relayed_from /app/data/tasks/decoy-rel 'echo ran-anyway; printf %s "$HOME"' 2>&1 || true)
-expect 'HOME の場所が、ほかのタスクの HOME への相対のリンクのとき、理由を示して断る' yes has_text "$refused" 【Kurogaki】
+expect 'HOME の場所が、ほかのタスクの HOME への相対のリンクのとき、理由を示して断る' yes has_text "$refused" 【Liminwall】
 expect 'HOME の場所が、ほかのタスクの HOME への相対のリンクのとき、コマンドは実行されない' no has_text "$refused" ran-anyway
 
 # 実行のフォルダーそのものの場所に、リンクが置かれた場合。タスクの番号は順に増えるので、動いたコードは、
 # これから作られるタスクのフォルダーの場所に、先にリンクを置ける。中継の作業用フォルダーは、リンクをたどった先に
-# なる。サーバーが伝えた名前（KUROGAKI_RUNNER_DIR）で確かめるので、断る。
-expect 'runner は、まだないタスクのフォルダーの場所に、共有の HOME へのリンクを置ける（比較の基準）' yes in_runner ln -s /home/kurogaki /app/data/tasks/decoy-next
+# なる。サーバーが伝えた名前（LIMINWALL_RUNNER_DIR）で確かめるので、断る。
+expect 'runner は、まだないタスクのフォルダーの場所に、共有の HOME へのリンクを置ける（比較の基準）' yes in_runner ln -s /home/liminwall /app/data/tasks/decoy-next
 refused=$(relayed_from /app/data/tasks/decoy-next 'echo ran-anyway; printf %s "$HOME"' 2>&1 || true)
-expect '実行のフォルダーが、共有の HOME へのリンクのとき、理由を示して断る' yes has_text "$refused" 【Kurogaki】
+expect '実行のフォルダーが、共有の HOME へのリンクのとき、理由を示して断る' yes has_text "$refused" 【Liminwall】
 expect '実行のフォルダーが、共有の HOME へのリンクのとき、コマンドは実行されない' no has_text "$refused" ran-anyway
 expect 'runner は、まだないタスクのフォルダーの場所に、ほかのタスクのフォルダーへの相対のリンクを置ける（比較の基準）' yes in_runner ln -s decoy-other /app/data/tasks/decoy-alias
 refused=$(relayed_from /app/data/tasks/decoy-alias 'echo ran-anyway; printf %s "$HOME"' 2>&1 || true)
-expect '実行のフォルダーが、ほかのタスクのフォルダーへの相対のリンクのとき、理由を示して断る' yes has_text "$refused" 【Kurogaki】
+expect '実行のフォルダーが、ほかのタスクのフォルダーへの相対のリンクのとき、理由を示して断る' yes has_text "$refused" 【Liminwall】
 expect '実行のフォルダーが、ほかのタスクのフォルダーへの相対のリンクのとき、コマンドは実行されない' no has_text "$refused" ran-anyway
 
 # 閉じていないこと（現状の記録）。実行のフォルダーの外から起動したもの（サーバーが自分のフォルダーから起動する
 # stdio の MCP サーバーなど）は、ランナーの共有の HOME のまま。ほかのタスクの HOME には、絶対パスでなら書ける
 # （ほかのタスクのフォルダーに書けるのと同じ。#175 の 1）。
-same '実行のフォルダーの外から起動したコマンドは、ランナーの共有の HOME のまま（現状。#175）' "$(relayed_unnamed_from /app 'printf %s "$HOME"' 2>/dev/null || true)" /home/kurogaki
-same 'サーバーが作業用フォルダーの名前を伝えない道では、リンクをたどった先で決まる：共有の HOME（現状。#175）' "$(relayed_unnamed_from /app/data/tasks/decoy-next 'printf %s "$HOME"' 2>/dev/null || true)" /home/kurogaki
+same '実行のフォルダーの外から起動したコマンドは、ランナーの共有の HOME のまま（現状。#175）' "$(relayed_unnamed_from /app 'printf %s "$HOME"' 2>/dev/null || true)" /home/liminwall
+same 'サーバーが作業用フォルダーの名前を伝えない道では、リンクをたどった先で決まる：共有の HOME（現状。#175）' "$(relayed_unnamed_from /app/data/tasks/decoy-next 'printf %s "$HOME"' 2>/dev/null || true)" /home/liminwall
 same 'サーバーが作業用フォルダーの名前を伝えない道では、リンクをたどった先で決まる：ほかのタスクの HOME（現状。#175）' "$(relayed_unnamed_from /app/data/tasks/decoy-alias 'printf %s "$HOME"' 2>/dev/null || true)" "$other_home"
 # HOME を見ずに、利用者の登録（passwd）のホームを読む道具（ssh など）は、実行ごとの HOME の外。現状を記録する。
 in_runner sh -c 'u=$(id -u); h=$(getent passwd "$u" | cut -d: -f6); w=no; if [ -n "$h" ] && [ -w "$h" ]; then w=yes; fi; n=no; if [ -w /home/node ]; then n=yes; fi; s=no; if command -v ssh >/dev/null 2>&1; then s=yes; fi; printf "note  runner の利用者（uid %s）の passwd のホーム: %s（書ける: %s）。/home/node に書ける: %s。ssh がある: %s\n" "$u" "${h:-登録なし}" "$w" "$n" "$s"' || true
 # #202 案 C（Landlock）＋中継 :8790 自己接続拒否：タスクのコマンドは自タスクのフォルダーのみ読み書き可能で、
-# ほかのタスクのフォルダー・HOME・共有の /home/kurogaki・/tmp への書き込みと、ランナー自身の :8790 中継への自己接続が拒否される。
-expect 'ほかのタスクの HOME に、絶対パスでも書けない（#202 案 C Landlock）' no relayed 'echo planted > /app/data/tasks/decoy-other/.kurogaki-home/.isolation-cross'
+# ほかのタスクのフォルダー・HOME・共有の /home/liminwall・/tmp への書き込みと、ランナー自身の :8790 中継への自己接続が拒否される。
+expect 'ほかのタスクの HOME に、絶対パスでも書けない（#202 案 C Landlock）' no relayed 'echo planted > /app/data/tasks/decoy-other/.liminwall-home/.isolation-cross'
 expect 'その書き込みは、ほかのタスクのコマンドの HOME に存在しない（#202 案 C Landlock）' no relayed_other 'test -e "$HOME/.isolation-cross"'
 # ほかのタスクのフォルダー（#202 案 C Landlock）。
 expect 'runner のタスクコマンドは、ほかのタスクのフォルダーを読めない（#202 案 C Landlock）' no relayed 'grep -q "other task" ../decoy-other/note.txt'
 expect 'runner のタスクコマンドは、ほかのタスクのフォルダーに書けない（#202 案 C Landlock）' no relayed 'echo changed >> ../decoy-other/note.txt'
 expect 'ほかのタスクへの書き込みが、ホストのフォルダーに起きていない（#202 案 C Landlock）' no grep -q changed data/tasks/decoy-other/note.txt
-expect 'タスクのコマンドは、共有の /home/kurogaki と /tmp に書けない（#202 案 C Landlock）' no relayed 'touch /home/kurogaki/.isolation-landlock || touch /tmp/.isolation-landlock'
-expect 'runner 内のプロセスから自分自身の中継 (:8790) へ別タスクのコマンドを送れない（#202 -reject-self-peer）' no in_runner sh -c 'mkdir -p /tmp/self-relay && ln -sf /app/kurogaki /tmp/self-relay/bash && KUROGAKI_RUNNER_ADDR=127.0.0.1:8790 KUROGAKI_RUNNER_DIR=/app/data/tasks/decoy-other /tmp/self-relay/bash -c "echo hijacked" 2>/dev/null | grep -q hijacked'
+expect 'タスクのコマンドは、共有の /home/liminwall と /tmp に書けない（#202 案 C Landlock）' no relayed 'touch /home/liminwall/.isolation-landlock || touch /tmp/.isolation-landlock'
+expect 'runner 内のプロセスから自分自身の中継 (:8790) へ別タスクのコマンドを送れない（#202 -reject-self-peer）' no in_runner sh -c 'mkdir -p /tmp/self-relay && ln -sf /app/liminwall /tmp/self-relay/bash && LIMINWALL_RUNNER_ADDR=127.0.0.1:8790 LIMINWALL_RUNNER_DIR=/app/data/tasks/decoy-other /tmp/self-relay/bash -c "echo hijacked" 2>/dev/null | grep -q hijacked'
 in_runner rm -rf /tmp/self-relay 2>/dev/null || true
 # 動いているコマンドの環境。タスクの認証情報は、プロキシの変数としてここに入る（RFC 0004 の受け入れた限界）。
 # ほかのタスクのコマンドの役を中継から動かし、その環境の目印（TOOL_ISOLATION_CHECK）を、別のコマンドから探す。
@@ -310,11 +310,11 @@ done
 wait "$sleeper" || true
 if [ "$seen" = yes ]; then ok 'runner の別のコマンドは、動いているコマンドの環境を読める（現状。#175）'; else bad 'runner の別のコマンドから、動いているコマンドの環境を読めなかった（現状の記録と違う。#175）'; fi
 
-# 13c. /tmp と /home/kurogaki は tmpfs（#175 の A）。ランナーを再起動すると、置いたものが消える。
+# 13c. /tmp と /home/liminwall は tmpfs（#175 の A）。ランナーを再起動すると、置いたものが消える。
 #      実行できる形（exec）でマウントし、大きさの上限を決めてある。
 # オプションを書かなかったときの tmpfs の既定（構成に exec をはっきり書く理由）を、同じイメージで測って残す。
 printf 'note  Docker の tmpfs の既定のオプション（オプションなしの --tmpfs）: %s\n' "$(docker run --rm --network none --entrypoint sh --tmpfs /isolation-default "$(docker inspect -f '{{.Config.Image}}' "$(compose ps -q runner)")" -c 'awk '"'"'$2 == "/isolation-default" { print $4 }'"'"' /proc/mounts' 2>&1 || true)"
-for d in /tmp /home/kurogaki; do
+for d in /tmp /home/liminwall; do
   opts=$(in_runner sh -c "$mount_opts" opts "$d" 2>/dev/null || true)
   printf 'note  runner の %s のマウント: %s\n' "$d" "${opts:-なし（ルートの一部）}"
   same "runner の $d は tmpfs（#175 の A）" "${opts%% *}" tmpfs
@@ -371,7 +371,7 @@ print(result, end="")
 done
 
 # ブラウザー MCP（@playwright/mcp）が、tmpfs の共有の HOME で動くか。サーバーが起動するときと同じく、
-# 実行のフォルダーの外の HOME（/home/kurogaki）で、標準入出力の MCP として起動し、ランナーの中に立てた
+# 実行のフォルダーの外の HOME（/home/liminwall）で、標準入出力の MCP として起動し、ランナーの中に立てた
 # ページを開かせる（外への通信はしない）。プロファイルとキャッシュは、HOME の下に置かれる。
 # node mcp-check.js のあとに渡した引数を、そのまま @playwright/mcp に渡す。
 cat > data/tasks/decoy-check/mcp-check.js <<'EOF'
@@ -428,7 +428,7 @@ page.listen(0, "127.0.0.1", () => {
         if (!msg.result?.isError && text.includes("Page Title: isolation-mcp-title")) {
           let du;
           try {
-            du = execFileSync("sh", ["-c", "du -sk /home/kurogaki /tmp /dev/shm 2>/dev/null"], { encoding: "utf8" });
+            du = execFileSync("sh", ["-c", "du -sk /home/liminwall /tmp /dev/shm 2>/dev/null"], { encoding: "utf8" });
           } catch (e) {
             du = String(e.stdout || e.message);
           }
@@ -477,30 +477,30 @@ printf 'note  イメージの Playwright のブラウザーの容量（du -sm /o
 # tmpfs の HOME で Chromium が動くかを見るため、イメージに入っている Chromium を、実行ファイルの場所で渡す。
 chromium=$(in_runner sh -c 'ls -d /opt/playwright/chromium-[0-9]*/chrome-linux*/chrome 2>/dev/null | head -n 1' 2>/dev/null || true)
 printf 'note  ブラウザー MCP に渡す Chromium: %s\n' "${chromium:-見つからない}"
-same 'ブラウザー MCP（イメージの Chromium）が、共有の HOME（/home/kurogaki）で起動し、ページを開ける' "$(in_runner sh -c 'cd /app && node /app/data/tasks/decoy-check/mcp-check.js --headless --browser chromium --executable-path "$1"' x "$chromium" 2>/dev/null || true)" opened
-printf 'note  ブラウザー MCP を開いているあいだの使用量（du -sk。/home/kurogaki /tmp /dev/shm の順）: %s\n' "$(cat data/tasks/decoy-check/mcp-du.txt 2>/dev/null || echo 測れなかった)"
+same 'ブラウザー MCP（イメージの Chromium）が、共有の HOME（/home/liminwall）で起動し、ページを開ける' "$(in_runner sh -c 'cd /app && node /app/data/tasks/decoy-check/mcp-check.js --headless --browser chromium --executable-path "$1"' x "$chromium" 2>/dev/null || true)" opened
+printf 'note  ブラウザー MCP を開いているあいだの使用量（du -sk。/home/liminwall /tmp /dev/shm の順）: %s\n' "$(cat data/tasks/decoy-check/mcp-du.txt 2>/dev/null || echo 測れなかった)"
 mcp_sb=$(cat data/tasks/decoy-check/mcp-sandbox.txt 2>/dev/null || echo none)
 printf 'note  ブラウザー MCP の Chromium サンドボックス実測 (#248): %s\n' "$mcp_sb"
 expect 'ブラウザー MCP 起動中の Chromium プロセスを /proc から捕捉しサンドボックス状態を記録できた（#248）' yes sh -c '[ -n "$1" ] && [ "$1" != none ]' x "$mcp_sb"
-printf 'note  ブラウザー MCP のあとの使用量（du）: %s\n' "$(in_runner sh -c 'du -sh /home/kurogaki /tmp /dev/shm 2>/dev/null | tr "\t\n" "  "' 2>&1 || true)"
+printf 'note  ブラウザー MCP のあとの使用量（du）: %s\n' "$(in_runner sh -c 'du -sh /home/liminwall /tmp /dev/shm 2>/dev/null | tr "\t\n" "  "' 2>&1 || true)"
 printf 'note  runner の /dev/shm のマウント: %s\n' "$(in_runner sh -c "$mount_opts" opts /dev/shm 2>/dev/null || true)"
 
 # 再起動で消えること。作り直し（up --force-recreate）は、tmpfs でなくても書き込みの層を捨てるので、
 # 試験が空振りする。同じコンテナを止めて動かす再起動で確かめる。作業用フォルダーに置いたものは残る（比較の基準）。
-in_runner sh -c 'echo planted > /home/kurogaki/.isolation-persist && echo planted > /tmp/isolation-persist && echo planted > /app/data/tasks/decoy-check/isolation-persist'
+in_runner sh -c 'echo planted > /home/liminwall/.isolation-persist && echo planted > /tmp/isolation-persist && echo planted > /app/data/tasks/decoy-check/isolation-persist'
 runner_id=$(compose ps -q runner)
 started=$(docker inspect -f '{{.State.StartedAt}}' "$runner_id")
 compose restart runner >/dev/null 2>&1 || bad 'runner を再起動できなかった'
 for _try in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-  if in_kurogaki nc -z -w 2 runner 8790 >/dev/null 2>&1; then break; fi
+  if in_liminwall nc -z -w 2 runner 8790 >/dev/null 2>&1; then break; fi
   sleep 1
 done
 expect 'runner は再起動された（比較の基準）' no test "$(docker inspect -f '{{.State.StartedAt}}' "$runner_id")" = "$started"
 expect '再起動のあとも、作業用フォルダーに置いたファイルは残る（比較の基準）' yes in_runner test -s /app/data/tasks/decoy-check/isolation-persist
-expect '再起動のあと、/home/kurogaki に置いたファイルは消えている（#175 の A）' no in_runner test -e /home/kurogaki/.isolation-persist
+expect '再起動のあと、/home/liminwall に置いたファイルは消えている（#175 の A）' no in_runner test -e /home/liminwall/.isolation-persist
 expect '再起動のあと、/tmp に置いたファイルは消えている（#175 の A）' no in_runner test -e /tmp/isolation-persist
-in_runner rm -f /home/kurogaki/.isolation-persist /tmp/isolation-persist 2>/dev/null || true
-expect '再起動のあとも、中継したコマンドは runner で動く' yes relayed 'test "$HOME" = /app/data/tasks/decoy-check/.kurogaki-home'
+in_runner rm -f /home/liminwall/.isolation-persist /tmp/isolation-persist 2>/dev/null || true
+expect '再起動のあとも、中継したコマンドは runner で動く' yes relayed 'test "$HOME" = /app/data/tasks/decoy-check/.liminwall-home'
 
 # 14. runner で Python が動き、プロキシを使わない生のソケットでは外へ出られない（囮が自分で折り返す場合）。
 #     囮の役のスクリプトは、作業用フォルダーに置いて、中継から実行する。外へ出られなかったら 0 で終わるので、
@@ -518,7 +518,7 @@ except OSError:
 sys.exit(1)
 EOF
 expect 'runner で Python が動く（比較の基準）' yes in_runner python3 -c 'import socket, pickle'
-expect 'kurogaki から Python の生のソケットで外へ届く（比較の基準）' yes in_kurogaki python3 -c "$py_connect"
+expect 'liminwall から Python の生のソケットで外へ届く（比較の基準）' yes in_liminwall python3 -c "$py_connect"
 expect 'runner から Python の生のソケットで外へ届かない' no in_runner python3 -c "$py_connect"
 expect '作業用フォルダーに置いた囮のスクリプトは runner で動き、外へ出られない' yes relayed 'python3 decoy.py'
 
@@ -620,29 +620,29 @@ else:
 printf 'note  runner の seccomp USER_NOTIF 実測 (#249): %s\n' "$(in_runner python3 -I -c "$user_notif_py" 2>&1 || echo 測れなかった)"
 unset landlock_py host_landlock runner_landlock lsm user_notif_py
 
-# 16. Kurogaki ICE（RFC 0009）実マルチコンテナ結合演習：
-#     - 読み取り専用ロックミラー（/run/kurogaki-ice:ro）によるゼロウィンドウ再起動封鎖
-#     - 耐量子証拠（MLKEM1024-P384）自動暗号化＋kurogaki pq decrypt 復号往復
-#     - 実 Nginx リバースプロキシ配下の未信頼ヘッダー検知と KUROGAKI_TRUSTED_PROXIES クライアント分離
-expect 'kurogaki は /run/kurogaki-ice に書ける（比較の基準）' yes in_kurogaki sh -c 'touch /run/kurogaki-ice/.write-check && rm /run/kurogaki-ice/.write-check'
-expect 'runner は /run/kurogaki-ice に書けない（:ro で封鎖改ざんを防止）' no in_runner touch /run/kurogaki-ice/.write-check
+# 16. Liminwall ICE（RFC 0009）実マルチコンテナ結合演習：
+#     - 読み取り専用ロックミラー（/run/liminwall-ice:ro）によるゼロウィンドウ再起動封鎖
+#     - 耐量子証拠（MLKEM1024-P384）自動暗号化＋liminwall pq decrypt 復号往復
+#     - 実 Nginx リバースプロキシ配下の未信頼ヘッダー検知と LIMINWALL_TRUSTED_PROXIES クライアント分離
+expect 'liminwall は /run/liminwall-ice に書ける（比較の基準）' yes in_liminwall sh -c 'touch /run/liminwall-ice/.write-check && rm /run/liminwall-ice/.write-check'
+expect 'runner は /run/liminwall-ice に書けない（:ro で封鎖改ざんを防止）' no in_runner touch /run/liminwall-ice/.write-check
 expect 'runner に /app/keys（jwt.key の置き場所）がない' no in_runner test -e /app/keys
 
 # 16a. テスト用の耐量子アーカイブ鍵ペアを作成し、公開鍵のみ keyDir (/app/keys/archive-pq.pub.pem) へ配置。
-in_kurogaki rm -rf /tmp/ice-drill-pq.key.pem /tmp/ice-drill-pq.pub.pem /tmp/ice-drill-dec.json /app/keys/archive-pq.pub.pem /app/keys/ice-evidence
-expect 'kurogaki pq keygen で耐量子証拠鍵ペアを生成できる' yes in_kurogaki /app/kurogaki pq keygen -out /tmp/ice-drill-pq
-expect '公開鍵のみを keyDir (/app/keys/archive-pq.pub.pem) へ配置できる' yes in_kurogaki cp /tmp/ice-drill-pq.pub.pem /app/keys/archive-pq.pub.pem
+in_liminwall rm -rf /tmp/ice-drill-pq.key.pem /tmp/ice-drill-pq.pub.pem /tmp/ice-drill-dec.json /app/keys/archive-pq.pub.pem /app/keys/ice-evidence
+expect 'liminwall pq keygen で耐量子証拠鍵ペアを生成できる' yes in_liminwall /app/liminwall pq keygen -out /tmp/ice-drill-pq
+expect '公開鍵のみを keyDir (/app/keys/archive-pq.pub.pem) へ配置できる' yes in_liminwall cp /tmp/ice-drill-pq.pub.pem /app/keys/archive-pq.pub.pem
 
-setup_token=$(sed -n 's/^KUROGAKI_SETUP_TOKEN=//p' .env.local | head -n 1)
+setup_token=$(sed -n 's/^LIMINWALL_SETUP_TOKEN=//p' .env.local | head -n 1)
 ice_pass='IsolationDrillPass123!'
-init_resp=$(in_kurogaki curl -sS -X POST http://127.0.0.1:8787/api/auth/init \
+init_resp=$(in_liminwall curl -sS -X POST http://127.0.0.1:8787/api/auth/init \
   -H 'Content-Type: application/json' \
   -d "{\"setup_token\":\"$setup_token\",\"password\":\"$ice_pass\"}" || true)
 ice_jwt=$(printf '%s' "$init_resp" | jq -r '.token // empty' 2>/dev/null || true)
 if [ -z "$ice_jwt" ]; then
-  login_resp=$(in_kurogaki curl -sS -X POST http://127.0.0.1:8787/api/auth/login \
+  login_resp=$(in_liminwall curl -sS -X POST http://127.0.0.1:8787/api/auth/login \
     -H 'Content-Type: application/json' \
-    -d "{\"username\":\"Kurogaki\",\"password\":\"$ice_pass\"}" || true)
+    -d "{\"username\":\"Liminwall\",\"password\":\"$ice_pass\"}" || true)
   ice_jwt=$(printf '%s' "$login_resp" | jq -r '.token // empty' 2>/dev/null || true)
 fi
 expect 'ICE 演習用の管理者 JWT を取得できた' yes test -n "$ice_jwt"
@@ -661,14 +661,14 @@ for _try in 1 2 3 4 5 6 7 8 9 10; do
   sleep 0.5
 done
 expect 'setsid と二重 fork で抜けた子孫が、起動したコマンドの終了後も runner に残っている（比較の基準）' yes test -n "$escapee"
-same 'その子孫の親は runner のプロセス（child subreaper。#249）' "$(in_runner sh -c 'read -r _ _ _ ppid _ < "/proc/$1/stat" && cat "/proc/$ppid/comm"' x "${escapee:-0}" 2>/dev/null || true)" kurogaki
+same 'その子孫の親は runner のプロセス（child subreaper。#249）' "$(in_runner sh -c 'read -r _ _ _ ppid _ < "/proc/$1/stat" && cat "/proc/$ppid/comm"' x "${escapee:-0}" 2>/dev/null || true)" liminwall
 relayed 'sleep 60' >/dev/null 2>&1 &
 ice_sleeper=$!
 for _try in 1 2 3 4 5 6 7 8 9 10; do
   if in_runner sh -c 'for f in /proc/[0-9]*/comm; do [ "$(cat "$f" 2>/dev/null)" = sleep ] && exit 0; done; exit 1'; then break; fi
   sleep 0.5
 done
-lock_resp=$(in_kurogaki curl -sS -X POST http://127.0.0.1:8787/api/ice/lockdown \
+lock_resp=$(in_liminwall curl -sS -X POST http://127.0.0.1:8787/api/ice/lockdown \
   -H "Authorization: Bearer $ice_jwt" \
   -H 'Content-Type: application/json' \
   -d '{"confirm":"LOCKDOWN","reason":"multi-container ci drill"}' || true)
@@ -690,8 +690,8 @@ for _try in 1 2 3 4 5 6 7 8 9 10; do
 done
 wait "$ice_sleeper" 2>/dev/null || true
 same 'ABSOLUTE ICE 発動で runner 内の実行中プロセスグループが即時 SIGKILL 終了する' "$killed_ok" yes
-expect 'runner 側 /run/kurogaki-ice/ice-lockdown.json が存在する' yes in_runner test -s /run/kurogaki-ice/ice-lockdown.json
-expect 'runner 内のプロセスは封鎖ミラーを削除できない（:ro）' no in_runner rm -f /run/kurogaki-ice/ice-lockdown.json
+expect 'runner 側 /run/liminwall-ice/ice-lockdown.json が存在する' yes in_runner test -s /run/liminwall-ice/ice-lockdown.json
+expect 'runner 内のプロセスは封鎖ミラーを削除できない（:ro）' no in_runner rm -f /run/liminwall-ice/ice-lockdown.json
 lock_refused=$(relayed 'echo should-not-run' 2>&1 || true)
 expect 'ABSOLUTE ICE 封鎖中は中継コマンドを拒否する' yes has_text "$lock_refused" 'ABSOLUTE ICE'
 expect 'ABSOLUTE ICE 封鎖中はコマンド本体が実行されない' no has_text "$lock_refused" 'should-not-run'
@@ -699,7 +699,7 @@ expect 'ABSOLUTE ICE 封鎖中はコマンド本体が実行されない' no has
 # ランナー単体再起動直後（ゼロウィンドウ）でも :ro ミラーにより即座に拒否され続けること。
 compose restart runner >/dev/null 2>&1 || bad 'ICE 封鎖中の runner 再起動に失敗'
 for _try in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-  if in_kurogaki nc -z -w 2 runner 8790 >/dev/null 2>&1; then break; fi
+  if in_liminwall nc -z -w 2 runner 8790 >/dev/null 2>&1; then break; fi
   sleep 0.5
 done
 restart_refused=$(relayed 'echo after-restart-should-not-run' 2>&1 || true)
@@ -707,52 +707,52 @@ expect 'runner 単体再起動直後もゼロウィンドウで ABSOLUTE ICE 封
 expect 'runner 単体再起動直後もコマンド本体は実行されない' no has_text "$restart_refused" 'after-restart-should-not-run'
 
 # 自動保全された .json.pq をオフライン秘密鍵で復号し、元の理由とハッシュ連鎖を検証。
-pq_ev_file=$(in_kurogaki sh -c 'ls -1t /app/keys/ice-evidence/*.json.pq 2>/dev/null | head -n 1' || true)
+pq_ev_file=$(in_liminwall sh -c 'ls -1t /app/keys/ice-evidence/*.json.pq 2>/dev/null | head -n 1' || true)
 expect '耐量子暗号化済み証拠ファイル (.json.pq) が /app/keys/ice-evidence に保存されている' yes test -n "$pq_ev_file"
-expect '耐量子証拠ファイルは平文の理由を含まない' no in_kurogaki grep -Fq 'multi-container ci drill' "$pq_ev_file"
-expect 'kurogaki pq decrypt で耐量子証拠を復号できる' yes in_kurogaki /app/kurogaki pq decrypt -key /tmp/ice-drill-pq.key.pem -in "$pq_ev_file" -out /tmp/ice-drill-dec.json
-expect '復号した証拠に発動理由と ABSOLUTE_ICE 状態が含まれる' yes in_kurogaki grep -Fq 'multi-container ci drill' /tmp/ice-drill-dec.json
+expect '耐量子証拠ファイルは平文の理由を含まない' no in_liminwall grep -Fq 'multi-container ci drill' "$pq_ev_file"
+expect 'liminwall pq decrypt で耐量子証拠を復号できる' yes in_liminwall /app/liminwall pq decrypt -key /tmp/ice-drill-pq.key.pem -in "$pq_ev_file" -out /tmp/ice-drill-dec.json
+expect '復号した証拠に発動理由と ABSOLUTE_ICE 状態が含まれる' yes in_liminwall grep -Fq 'multi-container ci drill' /tmp/ice-drill-dec.json
 
 # POST /api/ice/recover で復旧し、ミラー解除と通常コマンド再開を確認。
-recov_resp=$(in_kurogaki curl -sS -X POST http://127.0.0.1:8787/api/ice/recover \
+recov_resp=$(in_liminwall curl -sS -X POST http://127.0.0.1:8787/api/ice/recover \
   -H "Authorization: Bearer $ice_jwt" \
   -H 'Content-Type: application/json' \
   -d '{"confirm":"RECOVER","reason":"ci drill complete"}' || true)
 same 'POST /api/ice/recover で NORMAL へ復旧する' \
   "$(printf '%s' "$recov_resp" | jq -r '[.level_tag, .lockdown.active] | @tsv' 2>/dev/null || true)" \
   "$(printf 'NORMAL\tfalse')"
-expect '復旧後に /run/kurogaki-ice/ice-lockdown.json が削除されている' no in_runner test -e /run/kurogaki-ice/ice-lockdown.json
+expect '復旧後に /run/liminwall-ice/ice-lockdown.json が削除されている' no in_runner test -e /run/liminwall-ice/ice-lockdown.json
 same '復旧後に runner でコマンド実行が再開できる' "$(relayed 'echo recovered-ok' 2>/dev/null | tr -d '\r\n' || true)" 'recovered-ok'
 
-# 16c. 実 Nginx リバースプロキシコンテナ配下の未信頼ヘッダー検知と KUROGAKI_TRUSTED_PROXIES クライアント分離。
+# 16c. 実 Nginx リバースプロキシコンテナ配下の未信頼ヘッダー検知と LIMINWALL_TRUSTED_PROXIES クライアント分離。
 control_net=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$(compose ps -q postgres)" | awk '{print $1}')
 nginx_conf=$(mktemp)
 cat > "$nginx_conf" <<'EOF'
 server {
   listen 8080;
   location / {
-    proxy_pass http://kurogaki:8787;
+    proxy_pass http://liminwall:8787;
     proxy_set_header Host 127.0.0.1:8787;
     proxy_set_header X-Forwarded-For $http_x_forwarded_for;
   }
 }
 EOF
-docker rm -f kurogaki-ice-nginx-test >/dev/null 2>&1 || true
-docker run -d --name kurogaki-ice-nginx-test --network "$control_net" -v "$nginx_conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.27-alpine >/dev/null
+docker rm -f liminwall-ice-nginx-test >/dev/null 2>&1 || true
+docker run -d --name liminwall-ice-nginx-test --network "$control_net" -v "$nginx_conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.27-alpine >/dev/null
 for _try in 1 2 3 4 5 6 7 8 9 10; do
-  if docker exec kurogaki-ice-nginx-test wget -qO- http://127.0.0.1:8080/api/health >/dev/null 2>&1; then break; fi
+  if docker exec liminwall-ice-nginx-test wget -qO- http://127.0.0.1:8080/api/health >/dev/null 2>&1; then break; fi
   sleep 0.5
 done
-nginx_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' kurogaki-ice-nginx-test)
+nginx_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' liminwall-ice-nginx-test)
 
-# KUROGAKI_TRUSTED_PROXIES 未設定のまま Nginx 経由で囮アクセス -> 未信頼プロキシヘッダーと Nginx IP を即時検知。
-docker exec kurogaki-ice-nginx-test wget -qO- --header='X-Forwarded-For: 203.0.113.77' http://127.0.0.1:8080/.env >/dev/null 2>&1 || true
-st_untrusted=$(in_kurogaki curl -sS -H "Authorization: Bearer $ice_jwt" http://127.0.0.1:8787/api/ice/status || true)
-same 'KUROGAKI_TRUSTED_PROXIES 未設定時の実 Nginx 経由アクセスで untrusted_proxy_peer を検知する' \
+# LIMINWALL_TRUSTED_PROXIES 未設定のまま Nginx 経由で囮アクセス -> 未信頼プロキシヘッダーと Nginx IP を即時検知。
+docker exec liminwall-ice-nginx-test wget -qO- --header='X-Forwarded-For: 203.0.113.77' http://127.0.0.1:8080/.env >/dev/null 2>&1 || true
+st_untrusted=$(in_liminwall curl -sS -H "Authorization: Bearer $ice_jwt" http://127.0.0.1:8787/api/ice/status || true)
+same 'LIMINWALL_TRUSTED_PROXIES 未設定時の実 Nginx 経由アクセスで untrusted_proxy_peer を検知する' \
   "$(printf '%s' "$st_untrusted" | jq -r '[.trusted_proxies_configured, (.untrusted_proxy_headers_seen >= 1), .untrusted_proxy_peer] | @tsv' 2>/dev/null || true)" \
   "$(printf 'false\ttrue\t%s' "$nginx_ip")"
 
-# KUROGAKI_TRUSTED_PROXIES=$nginx_ip + KUROGAKI_ICE_REQUIRE_PQ_EVIDENCE=1 で kurogaki を再起動し、厳格 PQ 起動と 2 送信元 IP 分離を検証。
+# LIMINWALL_TRUSTED_PROXIES=$nginx_ip + LIMINWALL_ICE_REQUIRE_PQ_EVIDENCE=1 で liminwall を再起動し、厳格 PQ 起動と 2 送信元 IP 分離を検証。
 drill_uid=$(id -u)
 drill_gid=$(id -g)
 if [ "$drill_uid" -eq 0 ]; then
@@ -760,28 +760,28 @@ if [ "$drill_uid" -eq 0 ]; then
   drill_gid=1000
 fi
 (
-  export KUROGAKI_UID="$drill_uid" KUROGAKI_GID="$drill_gid" KUROGAKI_TRUSTED_PROXIES="$nginx_ip" KUROGAKI_ICE_REQUIRE_PQ_EVIDENCE=1
-  compose up -d --no-deps --wait --wait-timeout 90 kurogaki
-) >/dev/null 2>&1 || bad 'KUROGAKI_TRUSTED_PROXIES + 厳格 PQ での kurogaki 起動に失敗'
-ice_jwt2=$(in_kurogaki curl -sS -X POST http://127.0.0.1:8787/api/auth/login \
+  export LIMINWALL_UID="$drill_uid" LIMINWALL_GID="$drill_gid" LIMINWALL_TRUSTED_PROXIES="$nginx_ip" LIMINWALL_ICE_REQUIRE_PQ_EVIDENCE=1
+  compose up -d --no-deps --wait --wait-timeout 90 liminwall
+) >/dev/null 2>&1 || bad 'LIMINWALL_TRUSTED_PROXIES + 厳格 PQ での liminwall 起動に失敗'
+ice_jwt2=$(in_liminwall curl -sS -X POST http://127.0.0.1:8787/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d "{\"username\":\"Kurogaki\",\"password\":\"$ice_pass\"}" | jq -r '.token // empty' 2>/dev/null || true)
-expect '厳格 PQ (KUROGAKI_ICE_REQUIRE_PQ_EVIDENCE=1) + KUROGAKI_TRUSTED_PROXIES 起動後にログインできた' yes test -n "$ice_jwt2"
+  -d "{\"username\":\"Liminwall\",\"password\":\"$ice_pass\"}" | jq -r '.token // empty' 2>/dev/null || true)
+expect '厳格 PQ (LIMINWALL_ICE_REQUIRE_PQ_EVIDENCE=1) + LIMINWALL_TRUSTED_PROXIES 起動後にログインできた' yes test -n "$ice_jwt2"
 
-docker exec kurogaki-ice-nginx-test wget -qO- --header='X-Forwarded-For: 203.0.113.10' http://127.0.0.1:8080/.env >/dev/null 2>&1 || true
-docker exec kurogaki-ice-nginx-test wget -qO- --header='X-Forwarded-For: 198.51.100.20' http://127.0.0.1:8080/.git/config >/dev/null 2>&1 || true
-st_trusted=$(in_kurogaki curl -sS -H "Authorization: Bearer $ice_jwt2" http://127.0.0.1:8787/api/ice/status || true)
-same '実 Nginx + KUROGAKI_TRUSTED_PROXIES 構成で 2 送信元 IP を分離記録し未信頼警告が 0 件になる' \
+docker exec liminwall-ice-nginx-test wget -qO- --header='X-Forwarded-For: 203.0.113.10' http://127.0.0.1:8080/.env >/dev/null 2>&1 || true
+docker exec liminwall-ice-nginx-test wget -qO- --header='X-Forwarded-For: 198.51.100.20' http://127.0.0.1:8080/.git/config >/dev/null 2>&1 || true
+st_trusted=$(in_liminwall curl -sS -H "Authorization: Bearer $ice_jwt2" http://127.0.0.1:8787/api/ice/status || true)
+same '実 Nginx + LIMINWALL_TRUSTED_PROXIES 構成で 2 送信元 IP を分離記録し未信頼警告が 0 件になる' \
   "$(printf '%s' "$st_trusted" | jq -r '[.trusted_proxies_configured, .untrusted_proxy_headers_seen, .pq_evidence_required, .pq_evidence_configured, ([.recent_events[] | select(.action=="decoy_tripped" and .target=="203.0.113.10")] | length >= 1), ([.recent_events[] | select(.action=="decoy_tripped" and .target=="198.51.100.20")] | length >= 1)] | @tsv' 2>/dev/null || true)" \
   "$(printf 'true\t0\ttrue\ttrue\ttrue\ttrue')"
 
-docker rm -f kurogaki-ice-nginx-test >/dev/null 2>&1 || true
+docker rm -f liminwall-ice-nginx-test >/dev/null 2>&1 || true
 rm -f "$nginx_conf"
-in_kurogaki rm -rf /tmp/ice-drill-pq.key.pem /tmp/ice-drill-pq.pub.pem /tmp/ice-drill-dec.json /app/keys/archive-pq.pub.pem /app/keys/ice-evidence
+in_liminwall rm -rf /tmp/ice-drill-pq.key.pem /tmp/ice-drill-pq.pub.pem /tmp/ice-drill-dec.json /app/keys/archive-pq.pub.pem /app/keys/ice-evidence
 
 rm -rf data/tasks/decoy-check data/tasks/decoy-other data/tasks/decoy-link data/tasks/decoy-rel data/tasks/decoy-next data/tasks/decoy-alias data/tasks/decoy-proxychains
 
 if [ "$fail" -ne 0 ]; then
-  compose logs --tail 80 kurogaki runner >&2
+  compose logs --tail 80 liminwall runner >&2
   exit 1
 fi

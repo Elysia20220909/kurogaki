@@ -11,17 +11,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 func defensiveAPIFixture(t *testing.T) (*Server, func(string, string, string) *httptest.ResponseRecorder) {
 	t.Helper()
-	dsn := os.Getenv("KUROGAKI_PG_DSN")
+	dsn := os.Getenv("LIMINWALL_PG_DSN")
 	if dsn == "" {
-		t.Skip("KUROGAKI_PG_DSN is required for isolated PostgreSQL integration tests")
+		t.Skip("LIMINWALL_PG_DSN is required for isolated PostgreSQL integration tests")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {
@@ -266,9 +266,9 @@ func TestDefensiveCaseMarkersGlobalWindowAndUntrustedValues(t *testing.T) {
 	start := time.Now().UTC().Add(-10 * time.Minute)
 	end := start.Add(time.Minute)
 	const marker = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-	c := investigation.Collection{Events: []investigation.Event{{ID: "in-window", Timestamp: start, VerificationID: marker, KnownKurogaki: true}, {ID: "outside", Timestamp: end, VerificationID: marker, KnownKurogaki: true}, {ID: "unregistered", Timestamp: start, VerificationID: "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee", KnownKurogaki: false}}, Stats: investigation.Stats{KnownKurogaki: 2, UnrecognizedMarkers: 1}}
+	c := investigation.Collection{Events: []investigation.Event{{ID: "in-window", Timestamp: start, VerificationID: marker, KnownLiminwall: true}, {ID: "outside", Timestamp: end, VerificationID: marker, KnownLiminwall: true}, {ID: "unregistered", Timestamp: start, VerificationID: "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee", KnownLiminwall: false}}, Stats: investigation.Stats{KnownLiminwall: 2, UnrecognizedMarkers: 1}}
 	boundDefensiveCaseMarkers(&c, []db.InvestigationVerification{{ID: marker, Start: start, End: end}})
-	if !c.Events[0].KnownKurogaki || c.Events[1].KnownKurogaki || c.Events[2].KnownKurogaki || c.Stats.KnownKurogaki != 1 || c.Stats.UnrecognizedMarkers != 2 {
+	if !c.Events[0].KnownLiminwall || c.Events[1].KnownLiminwall || c.Events[2].KnownLiminwall || c.Stats.KnownLiminwall != 1 || c.Stats.UnrecognizedMarkers != 2 {
 		t.Fatal("global marker classification ignored actual evidence window")
 	}
 	if len(c.Warnings) != 1 || !strings.Contains(c.Warnings[0], locale.T("すべての検証実行")) || strings.Contains(c.Warnings[0], locale.T("同じ脆弱性")) {

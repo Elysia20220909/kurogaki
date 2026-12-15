@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/egresstest"
+	"github.com/Elysia20220909/liminwall/internal/containment/egresstest"
 )
 
 // 本文件覆盖两条相关的加固：

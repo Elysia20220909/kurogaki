@@ -14,13 +14,13 @@ import (
 	"testing/quick"
 
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
 )
 
 // PR #83 (HEAD unit property with stubbed httpToolLookupIP):
 // For any resolved IP set, checkProxiedHTTPToolTarget refuses iff at least one IP
-// satisfies notify.IsBlockedDialIP (when KUROGAKI_HTTP_TOOL_ALLOW_LOCAL != "1");
-// task-* proxy credentials and KUROGAKI_HTTP_TOOL_ALLOW_LOCAL=1 bypass the check.
+// satisfies notify.IsBlockedDialIP (when LIMINWALL_HTTP_TOOL_ALLOW_LOCAL != "1");
+// task-* proxy credentials and LIMINWALL_HTTP_TOOL_ALLOW_LOCAL=1 bypass the check.
 
 func genPBT83IP(rng *rand.Rand) net.IP {
 	switch rng.Intn(7) {

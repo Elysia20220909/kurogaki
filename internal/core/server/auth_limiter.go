@@ -119,7 +119,7 @@ func loginLockout(excess int) time.Duration {
 
 // loginClientKey identifies the client a password check is counted against. It is the
 // connection address; a forwarding header is read only when the connection comes from a
-// reverse proxy the operator named in KUROGAKI_TRUSTED_PROXIES (see clientAddr), because a
+// reverse proxy the operator named in LIMINWALL_TRUSTED_PROXIES (see clientAddr), because a
 // client can set the header to any value. Without that setting, everyone behind one reverse
 // proxy shares a limit. IPv6 clients are grouped by /64, the block a single site typically
 // controls.

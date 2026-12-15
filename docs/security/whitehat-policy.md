@@ -1,6 +1,6 @@
-# ホワイトハット方針（Kurogaki）
+# ホワイトハット方針（Liminwall）
 
-> この文書は、本リポジトリ（Kurogaki。派生元 ARTEX / AegisLoop の系譜）が「何のために存在し、
+> この文書は、本リポジトリ（Liminwall。派生元 ARTEX / AegisLoop の系譜）が「何のために存在し、
 > 何をしないか」を定める**基準**です。以降のすべての変更（ドキュメント・コード・
 > 既定動作）は、この方針に適合しなければなりません。方針に反する機能・記述は、
 > 不具合として扱い、直します。
@@ -102,7 +102,7 @@
 
 ## 7. 上流・ライセンス・免責
 
-- 派生元：`Autumn-27/artex`（2026-12 時点で GitHub 上に公開なし） / [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)（AGPL-3.0、[`NOTICE`](../../NOTICE)）。Kurogaki も
+- 派生元：`Autumn-27/artex`（2026-12 時点で GitHub 上に公開なし） / [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)（AGPL-3.0、[`NOTICE`](../../NOTICE)）。Liminwall も
   AGPL-3.0 を継承します。
 - 本プロジェクトは無保証で提供されます。利用に伴う一切の責任は利用者が負います。
 - 本方針は、法令・契約・対象組織の規則に優先しません。それらに反する利用はできません。

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"testing/quick"
 
-	pgdb "github.com/Elysia20220909/kurogaki/internal/core/db"
+	pgdb "github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // PR #149: restoreQuarantine と quarantineSummary の性質。

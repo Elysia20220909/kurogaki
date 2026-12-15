@@ -1,14 +1,14 @@
 
 # 選択式 WAF・Splunk 演習の検証記録 · 2026-10-10
 
-既定の Kurogaki・PostgreSQL のインストールとは分離したローカル演習環境で、Juice Shop の前段の WAF、実際の監査ログの収集、Splunk の検知ルール、Kurogaki のログ照会を確認しました。この検査は独立した環境確認であり、Kurogaki の AI 診断や再検証の実行を代わりに完了するものではありません。実行方法は [演習ガイド](../lab/purple-lab.md) にあります。
+既定の Liminwall・PostgreSQL のインストールとは分離したローカル演習環境で、Juice Shop の前段の WAF、実際の監査ログの収集、Splunk の検知ルール、Liminwall のログ照会を確認しました。この検査は独立した環境確認であり、Liminwall の AI 診断や再検証の実行を代わりに完了するものではありません。実行方法は [演習ガイド](../lab/purple-lab.md) にあります。
 
 ## 検証環境と範囲
 
-- 別の Compose プロジェクト: `kurogaki-purple-lab` の Juice Shop、ModSecurity/OWASP CRS の WAF、ログ収集器、Splunk。
+- 別の Compose プロジェクト: `liminwall-purple-lab` の Juice Shop、ModSecurity/OWASP CRS の WAF、ログ収集器、Splunk。
 - 診断対象: `http://purple-lab-target:8080`。ブラウザのアドレスは `http://localhost:18790` であり、WAF を通過します。
-- 実際のログ: WAF の native 監査の原文を正規化し、`kurogaki_lab` インデックスの `kurogaki:lab:audit` へ収集しました。アラートは、実際の Splunk saved search の log event action で `kurogaki:lab:alert` に記録しました。
-- 検索アカウント: 演習インデックスだけを照会する `kurogaki_lab_search`。Kurogaki は、正確な演習証明書の SHA-256 ピンで管理 API に接続しました。
+- 実際のログ: WAF の native 監査の原文を正規化し、`liminwall_lab` インデックスの `liminwall:lab:audit` へ収集しました。アラートは、実際の Splunk saved search の log event action で `liminwall:lab:alert` に記録しました。
+- 検索アカウント: 演習インデックスだけを照会する `liminwall_lab_search`。Liminwall は、正確な演習証明書の SHA-256 ピンで管理 API に接続しました。
 - 収集器の認証マウントは、HEC トークンと証明書ピンの二つのファイルの読み取り専用アクセスに制限しました。管理者と検索アカウントのパスワードフォルダは、収集器に渡しません。
 - 既存の脆弱性 3 番と、元の対象 `juice-shop:3000` は変更していません。WAF の資産は新しく登録しました。
 
@@ -31,7 +31,7 @@
 
 ![検索専用アカウントで確認した、実際の監査・アラート 13 件](images/06-purple-lab-splunk.jpg)
 
-## Kurogaki コネクタの実際の照会
+## Liminwall コネクタの実際の照会
 
 新しい演習 Splunk の検索専用アカウントで `securitysource.Fetch` を実行しました。各事例の実行 UUID と、開始の 30 秒前から照会時点までを指定し、運用 DB や既存のログは変更していません。
 
@@ -47,9 +47,9 @@
 
 実際の Splunk JSON の自動抽出と `spath` で生じる同一値の重複は、`mvdedup` で除きます。異なる値は保存して保守的に扱い、一般テキストの既存の抽出フィールドは捨てません。検索結果の時刻は、数値オフセットとマイクロ秒を含むよう要求し、曖昧なタイムゾーン略称は推測しません。
 
-修正したアプリを再ビルドしたあと `connect` を再実行して同じ演習接続を再利用し、Kurogaki の画面でも接続テストの成功を確認しました。接続テストは、管理 API の通信・認証を確認した結果です。下の画面とは別に、上の収集関数の実際の照会を行いました。
+修正したアプリを再ビルドしたあと `connect` を再実行して同じ演習接続を再利用し、Liminwall の画面でも接続テストの成功を確認しました。接続テストは、管理 API の通信・認証を確認した結果です。下の画面とは別に、上の収集関数の実際の照会を行いました。
 
-![Kurogaki に登録したローカル Purple 演習 Splunk の接続](images/07-purple-lab-kurogaki.jpg)
+![Liminwall に登録したローカル Purple 演習 Splunk の接続](images/07-purple-lab-kurogaki.jpg)
 
 ## 単体・回帰検査
 
@@ -61,7 +61,7 @@
 | `go test ./securitysource ./investigation -count=1` | 二つのパッケージが通過。時刻オフセット、照会範囲、衝突する複数値、0 件の完了、クエリの再生成の回帰を含む |
 | `go vet ./securitysource ./investigation` | 通過 |
 | `./scripts/local-test.sh` | 別の一時 PostgreSQL を使う全体の隔離回帰検査の終了コード 0。上位テスト 156 件、失敗 0 件 |
-| ローカル Kurogaki アプリの再ビルドと再接続 | ビルドの終了コード 0。既存の演習接続の再利用と、画面の接続テスト成功を確認 |
+| ローカル Liminwall アプリの再ビルドと再接続 | ビルドの終了コード 0。既存の演習接続の再利用と、画面の接続テスト成功を確認 |
 
 この記録の Go 検査は、運用 DB と分離した一時コンテナとテスト DB で実行しました。実際の Splunk 照会は、別に演習インスタンスへ読み取りリクエストだけを行いました。最終状態は、WAF が DetectionOnly、Splunk と収集器が healthy、転送待ち 0 件でした。
 
@@ -71,4 +71,4 @@
 
 公開資料は、実際の画面と結果の数値、検証の範囲です。API キー、パスワード、JWT と秘密鍵、原本の監査ログ、検索全体のエクスポート、運用 DB は含めません。原本の確認記録とログ全体は、Git から除外した `evidence-local/purple-lab/` に、演習の認証情報は `.local-runtime/purple-lab/` に保管します。
 
-この独立した確認コマンドが作った UUID とログを、ほかの Kurogaki 再検証の根拠として代わりに提出しません。実際の Kurogaki 検証は、新しい WAF 診断で見つけた脆弱性と、その実行の UUID で進めます。今回の確認は、企業環境の検知精度、過去の侵害の発生・未発生、AI 調査の完走や事故の自動確定を保証しません。
+この独立した確認コマンドが作った UUID とログを、ほかの Liminwall 再検証の根拠として代わりに提出しません。実際の Liminwall 検証は、新しい WAF 診断で見つけた脆弱性と、その実行の UUID で進めます。今回の確認は、企業環境の検知精度、過去の侵害の発生・未発生、AI 調査の完走や事故の自動確定を保証しません。

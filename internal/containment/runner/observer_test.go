@@ -40,7 +40,7 @@ func TestClassifySocketNormalAndSuspiciousCases(t *testing.T) {
 			wantTarget: "127.0.0.1:8790",
 		},
 		{
-			name:       "kurogaki api port 8787 probe is suspicious",
+			name:       "liminwall api port 8787 probe is suspicious",
 			sock:       procSocket{LocalIP: netip.MustParseAddr("172.31.255.3"), LocalPort: 45004, RemoteIP: netip.MustParseAddr("172.31.255.2"), RemotePort: 8787, State: 0x01},
 			wantSusp:   true,
 			wantKind:   ObserveAPIProbe,

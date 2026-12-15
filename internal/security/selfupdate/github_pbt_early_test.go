@@ -21,8 +21,8 @@ type pbtRTFunc func(*http.Request) (*http.Response, error)
 func (f pbtRTFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestSelfUpdateClassifyAndFetchLatestProperty(t *testing.T) {
-	if Repo != "Elysia20220909/kurogaki" {
-		t.Fatalf("Repo = %q, want Elysia20220909/kurogaki", Repo)
+	if Repo != "Elysia20220909/liminwall" {
+		t.Fatalf("Repo = %q, want Elysia20220909/liminwall", Repo)
 	}
 	if Classify(nil) != "" {
 		t.Fatalf("Classify(nil) = %q, want empty", Classify(nil))
@@ -153,11 +153,11 @@ func TestSelfUpdateAssetNameParseSumsRoundTripProperty(t *testing.T) {
 		goarch := arches[int(archIdx)%len(arches)]
 
 		name := AssetName(tag, goos, goarch)
-		if strings.HasPrefix(name, "kurogaki-v") {
+		if strings.HasPrefix(name, "liminwall-v") {
 			t.Logf("AssetName(%q, %q, %q) = %q kept leading v", tag, goos, goarch, name)
 			return false
 		}
-		wantName := fmt.Sprintf("kurogaki-%s-%s-%s.zip", ver, goos, goarch)
+		wantName := fmt.Sprintf("liminwall-%s-%s-%s.zip", ver, goos, goarch)
 		if name != wantName {
 			t.Logf("AssetName(%q, %q, %q) = %q, want %q", tag, goos, goarch, name, wantName)
 			return false

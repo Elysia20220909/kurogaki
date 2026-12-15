@@ -1,8 +1,8 @@
 日本語 · [English](README.en.md)
 
-# Kurogaki 検知ルールのテスト
+# Liminwall 検知ルールのテスト
 
-> このリポジトリの正本は日本語です。`KUROGAKI_LOCALE=ko` と `NEXT_PUBLIC_LOCALE=ko` は廃止され、日本語になります。
+> このリポジトリの正本は日本語です。`LIMINWALL_LOCALE=ko` と `NEXT_PUBLIC_LOCALE=ko` は廃止され、日本語になります。
 
 [`../`](../) の下にある検知ルールが実際に発火するか、そしてそれに劣らず重要な、良性（benign）の
 トラフィックでは沈黙するかを、再現可能に証明する回帰テストです。回して確かめられない検知ルールは
@@ -64,7 +64,7 @@ RESULT: PASS
 
 ## Suricata: [`suricata/`](suricata/)
 
-[`suricata/run.sh`](suricata/run.sh) は [`../suricata/kurogaki.rules`](../suricata/kurogaki.rules) の
+[`suricata/run.sh`](suricata/run.sh) は [`../suricata/liminwall.rules`](../suricata/liminwall.rules) の
 ネットワークルールを端から端まで回し、五つの性質をアサートします。
 
 - **妥当性**: ルールファイル全体が `suricata -T --init-errors-fatal` で読み込まれるので、下のどのキャプチャも
@@ -77,7 +77,7 @@ RESULT: PASS
 - **存在（WebFetch）**: sid `1000003` が norma WebFetch リクエストごとに正確に一度発火し、同じキャプチャでは
   エンリッチメントプローバの sid は沈黙します。二つのネットワークシグネチャがそれぞれ発火するだけでなく、互いに特異であることを
   確認します。
-- **特異性**: ほかは同じで User-Agent だけを良性（benign）のブラウザに変えたキャプチャは、Kurogaki のアラートを
+- **特異性**: ほかは同じで User-Agent だけを良性（benign）のブラウザに変えたキャプチャは、Liminwall のアラートを
   **一つも**出しません。
 
 [`suricata/gen_pcap.py`](suricata/gen_pcap.py) は [scapy](https://scapy.net) でキャプチャを作ります。
@@ -101,7 +101,7 @@ detections/tests/suricata/run.sh
   PASS  sid 1000002 velocity: fires past 30-in-300s  (got 5, want ge 1)
   PASS  sid 1000003 presence: one alert per WebFetch request  (got 8, want eq 8)
   PASS  enrich sids stay silent on norma traffic (specificity)  (got 0, want eq 0)
-  PASS  benign browser UA produces no Kurogaki alerts  (got 0, want eq 0)
+  PASS  benign browser UA produces no Liminwall alerts  (got 0, want eq 0)
 RESULT: PASS
 ```
 
@@ -124,7 +124,7 @@ RESULT: PASS
 
 - **妥当性**: `sigma check` がツリー全体でエラー 0、条件エラー 0、issue 0 を報告します。
 - **コンパイル**: `sigma convert -t splunk` がツリー全体をエラーなしでバックエンドのクエリ言語へ変換します。
-- **指標の保存**: 各アトミック指標の文字列（`kurogaki-enrich/1.0`、`kurogaki-selfupdate`、ガードマーカー、そして記録
+- **指標の保存**: 各アトミック指標の文字列（`liminwall-enrich/1.0`、`liminwall-selfupdate`、ガードマーカー、そして記録
   プロキシの CA ファイル名 `mitmproxy-ca-cert.pem`）がコンパイルされたクエリにそのまま残るので、ルールが自分が
   根拠にした文字列を静かに失うことはできません。
 - **相関ルールのコンパイル**: [`../sigma/correlation/`](../sigma/correlation/) の行動ルールが捨てられず
@@ -154,7 +154,7 @@ detections/tests/sigma/run.sh
 ```
   PASS  sigma check: 0 errors, 0 condition errors, 0 issues
   PASS  whole tree converts to splunk (exit 0)
-  PASS  indicator present: kurogaki-enrich/1.0
+  PASS  indicator present: liminwall-enrich/1.0
   PASS  correlation rule fails to convert alone — it requires its atomic base rule
 RESULT: PASS
 ```
@@ -177,7 +177,7 @@ RESULT: PASS
 - **真陽性（true positive）**: 各ルールが自分の悪意のあるサンプルイベントをすべてマッチします。
 - **真陰性（true negative）**: 各ルールが自分の正常なサンプルイベントを一つもマッチしません。たとえば
   `.mitmproxy/` の下にある単独の `mitmproxy-ca-cert.pem` は、記録プロキシのルールを発火させ**ません**。その
-  ルールの `|all` 修飾子が、Kurogaki が使う `_ca/` ディレクトリまで一緒に要求するからであり、この判別を証明するのが
+  ルールの `|all` 修飾子が、Liminwall が使う `_ca/` ディレクトリまで一緒に要求するからであり、この判別を証明するのが
   まさにマッチテストです。
 - **相関ルールとタイムラインの対**: すべての相関ルールには [`events/correlation/<名前>.json`](sigma_match/events/correlation/)
   のタイムラインファイルがあり、すべてのタイムラインはルールへ辿れます。タイムラインの各イベントは相対秒を入れた `ts`
@@ -214,11 +214,11 @@ detections/tests/sigma_match/run.sh
 
 ```
   PASS  rule/sample pairing: 5 atomic rules, 5 event files, no orphans
-  PASS  kurogaki_enrich_user_agent: 1/1 positive events matched
-  PASS  kurogaki_recording_proxy_ca: 2/2 benign events correctly not matched
+  PASS  liminwall_enrich_user_agent: 1/1 positive events matched
+  PASS  liminwall_recording_proxy_ca: 2/2 benign events correctly not matched
   PASS  rule/timeline pairing: 4 correlation rules, 4 timeline files, no orphans
-  PASS  kurogaki_enrich_fanout: fired — 20 distinct hosts from one source within the 10-minute window
-  PASS  kurogaki_enrich_fanout: quiet — high volume, low breadth: 25 requests from one source but only 4 distinct hosts
+  PASS  liminwall_enrich_fanout: fired — 20 distinct hosts from one source within the 10-minute window
+  PASS  liminwall_enrich_fanout: quiet — high volume, low breadth: 25 requests from one source but only 4 distinct hosts
 RESULT: PASS
 ```
 
@@ -312,7 +312,7 @@ RESULT: PASS
 
 ## ATT&CK レイヤー: [`attack/`](attack/)
 
-[`attack/run.sh`](attack/run.sh) は [`../attack/kurogaki_navigator_layer.json`](../attack/kurogaki_navigator_layer.json)
+[`attack/run.sh`](attack/run.sh) は [`../attack/liminwall_navigator_layer.json`](../attack/liminwall_navigator_layer.json)
 の [ATT&CK カバレッジレイヤー](../attack/) が、カバーすると主張するルールとずれていないかを確認します。ルール
 集合からずれたカバレッジレイヤーはない方がましなので、このテストは「これらのルールがこれらの ATT&CK テクニックを
 カバーする」を、レビュアーがソースからもう一度回せるものに変えます。アサートすること:
@@ -350,32 +350,32 @@ RESULT: PASS
 ## 指標の根拠（source-of-truth）: [`indicators/`](indicators/)
 
 [`indicators/run.sh`](indicators/run.sh) は、上の三つのテストができない一つのことを証明します。各ルールが
-固定した指標が、今も Kurogaki 自身のソースが実際に出す文字列であることです。Sigma テストは指標が
+固定した指標が、今も Liminwall 自身のソースが実際に出す文字列であることです。Sigma テストは指標が
 ルールからクエリへの*コンパイル*を経て残ることを証明し、ATT&CK テストはレイヤーがルールのタグと一致することを
 証明し、Suricata テストはネットワークルールが生成したキャプチャで*発火*することを証明します。どれも、指標が
 由来したと主張するソースファイルを辿り返しはしません。これらがすべて見逃す腐敗は、プローバの User-Agent
-を `kurogaki-enrich/2.0` へ上げたりガードマーカーを書き直したりする上流の再同期です。それでもルールはすべて
+を `liminwall-enrich/2.0` へ上げたりガードマーカーを書き直したりする上流の再同期です。それでもルールはすべて
 コンパイルされ、レイヤーは今も一致し、pcap テストも今も発火します。ところが配備されたルールは実際の
-Kurogaki トラフィックへのマッチを静かに止めます。各指標について双方向にアサートします。
+Liminwall トラフィックへのマッチを静かに止めます。各指標について双方向にアサートします。
 
 - **ソースが今も出すこと**: 値が、それを作り出す上流のソースファイルに存在します（`enrich/enrich.go`
-  の `kurogaki-enrich/1.0`、`selfupdate/` の `kurogaki-selfupdate`、`guard/guard.go` のガードマーカー）。値が
+  の `liminwall-enrich/1.0`、`selfupdate/` の `liminwall-selfupdate`、`guard/guard.go` のガードマーカー）。値が
   ないことは、ルールがまだ追い付いていない上流の変更を意味します。
 - **ルールが今も固定すること**: 値が、それを根拠に立てたルールに存在するので、ルールの編集が指標をソースから
   静かに切り離すことはできません。Suricata ルールは `startswith` 接頭辞で確認し、これはそのルールが
   実際にワイヤをマッチする方式と同じです。
-- **拒否一覧の対応**: 破壊的コマンドのトークン（`rm -rf`、`mkfs`、`DROP DATABASE`、`FLUSHALL`）が Kurogaki
+- **拒否一覧の対応**: 破壊的コマンドのトークン（`rm -rf`、`mkfs`、`DROP DATABASE`、`FLUSHALL`）が Liminwall
   ガードの拒否一覧（`db/db.go`）と、それを反映したハンティングルールの両方に現れます。これらは固有の指紋
   ではなく一般的なハンティングの手がかりなので、テストはルールが実際に主張する対応関係だけをアサートします。
 - **公開一覧が根拠を保つこと**: 防御者が持っていく成果物である、機械が読む指標一覧
-  [`detections/indicators/kurogaki_indicators.csv`](../indicators/kurogaki_indicators.csv) を行単位で読み
+  [`detections/indicators/liminwall_indicators.csv`](../indicators/liminwall_indicators.csv) を行単位で読み
   直します。すべての値は引用したソースファイルにまだ存在し、引用したルールに固定されていなければならず、テストが
   根拠を確認したすべての指紋はこの一覧に現れなければなりません。そのため公開された CSV は、自分が由来したと主張する
   ソースからどちらの方向へも静かにずれることはできません。
 - **二つの関門が、固定した各ソースで発火すること**: テストが読むすべての上流ソースは、それを回す二つの関門に
   含まれます。CI ワークフローの `push`・`pull_request` の paths フィルタ（[`.github/workflows/detections.yml`](../../.github/workflows/detections.yml)）と
   ローカル pre-commit フックの `files` 正規表現（[`.pre-commit-config.yaml`](../../.pre-commit-config.yaml)）です。
-  必要な集合は指標自身から導かれるので、新しいソースを固定しながら（以前の `cmd/kurogaki/main.go` のポートが
+  必要な集合は指標自身から導かれるので、新しいソースを固定しながら（以前の `cmd/liminwall/main.go` のポートが
   そうだったように）*二つの*関門の両方へ配線しなければ、ここで失敗します。そうしなければ、そのソースだけを触る変更が
   そのソースを外した関門でテストを飛ばします。CI ではマージゲートを緑のまま通り、フックでは
   「CI と同じソース範囲」と約束しておきながらローカルでは最後まで捉えられません。
@@ -398,13 +398,13 @@ detections/tests/indicators/run.sh
 期待する出力（省略）:
 
 ```
-  PASS  enrichment prober User-Agent: 'kurogaki-enrich/1.0' emitted by enrich/enrich.go
-  PASS  detections/sigma/kurogaki_enrich_user_agent.yml pins 'kurogaki-enrich/1.0'
+  PASS  enrichment prober User-Agent: 'liminwall-enrich/1.0' emitted by enrich/enrich.go
+  PASS  detections/sigma/liminwall_enrich_user_agent.yml pins 'liminwall-enrich/1.0'
   PASS  'FLUSHALL' present in both db/db.go and detections/sigma/destructive_command_hunting.yml
-  PASS  enrich-user-agent: 'kurogaki-enrich/1.0' grounded in enrich/enrich.go
-  PASS  tested fingerprint 'kurogaki-enrich/1.0' is published in the list
-  PASS  .github/workflows/detections.yml push paths covers cmd/kurogaki/main.go
-  PASS  .pre-commit-config.yaml files covers cmd/kurogaki/main.go
+  PASS  enrich-user-agent: 'liminwall-enrich/1.0' grounded in enrich/enrich.go
+  PASS  tested fingerprint 'liminwall-enrich/1.0' is published in the list
+  PASS  .github/workflows/detections.yml push paths covers cmd/liminwall/main.go
+  PASS  .pre-commit-config.yaml files covers cmd/liminwall/main.go
 RESULT: PASS
 ```
 
@@ -414,7 +414,7 @@ RESULT: PASS
 ## MISP エクスポートの一貫性: [`misp/`](misp/)
 
 [`misp/run.sh`](misp/run.sh) は指標の第二の公開形態、そのまま取り込める MISP イベント
-[`detections/indicators/kurogaki_indicators.misp.json`](../indicators/kurogaki_indicators.misp.json) を
+[`detections/indicators/liminwall_indicators.misp.json`](../indicators/liminwall_indicators.misp.json) を
 扱います。上の指標テストが CSV をソースに根拠付けて保つなら、このテストは防御者が実際に脅威
 インテリジェンスのプラットフォームへ読み込む成果物である MISP イベントが、その CSV からずれないように保ちます。アサートすること:
 
@@ -425,7 +425,7 @@ RESULT: PASS
 - **CSV との行単位の同期**: すべての CSV 行が、意図した型・カテゴリを持つ MISP 属性ちょうど一つに
   対応し（`http.user-agent` → `user-agent`、ガードマーカーの `string` → `pattern-in-file`、`port` →
   `port`、`ip-dst|port` → 合成 `ip|port` 値を持つ `ip-dst|port`、探索スキーマの `other` → `other`）、CSV 行なしに残る MISP 属性が
-  一つもありません。イベントは CSV と一緒に手で維持するので、`kurogaki_indicators.misp.json` を同じ
+  一つもありません。イベントは CSV と一緒に手で維持するので、`liminwall_indicators.misp.json` を同じ
   コミットで合わせて更新せずに CSV 行を追加・削除・型変更すると失敗します。
 - **`to_ids` が `rule` 列を反映すること**: ルールが支える指標は `to_ids: true` であり、ルールがない
   ホストのフォレンジック行は `disable_correlation: true` と一緒に `to_ids: false` です。CSV が含意する
@@ -458,7 +458,7 @@ detections/tests/misp/run.sh
 
 八つのスイートはすべて、`detections/` を触るすべての push や pull request で CI として動きます
 （[`../../.github/workflows/detections.yml`](../../.github/workflows/detections.yml) を参照）。そして指標
-テストは、それが固定した上流のソースファイル（`enrich/`、`selfupdate/`、`guard/`、`db/`、`cmd/kurogaki/main.go`）が
+テストは、それが固定した上流のソースファイル（`enrich/`、`selfupdate/`、`guard/`、`db/`、`cmd/liminwall/main.go`）が
 変わるときにも動きます。そのため、指標を落としたり、ATT&CK レイヤーからずれたり、文書化したバックエンドで
 変換が止まったり、SigmaHQ の慣例を破ったり、ソースとの同期がずれたり、MISP イベントが CSV からずれたり、
 ワークフローがまだ監視しない新しいソースを固定したりするルール変更は、マージされる前にビルドを赤く

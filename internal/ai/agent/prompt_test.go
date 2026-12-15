@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 func TestRenderSystemOverrideAndFallback(t *testing.T) {
@@ -84,7 +84,7 @@ func TestRenderSystemOverrideAndFallback(t *testing.T) {
 	}
 }
 
-// TestLangDirectiveAppendedToUserFacingRoles pins the kurogaki localization tail:
+// TestLangDirectiveAppendedToUserFacingRoles pins the liminwall localization tail:
 // every user-facing role's system prompt must end with the code-owned Japanese
 // output-language directive, and a DB-edited body must NOT be able to drop it.
 func TestLangDirectiveAppendedToUserFacingRoles(t *testing.T) {
@@ -145,7 +145,7 @@ func TestLangDirectiveAppendedToUserFacingRoles(t *testing.T) {
 	}
 }
 
-// KUROGAKI_LOCALE=ja switches the code-owned output-language tail to Japanese while
+// LIMINWALL_LOCALE=ja switches the code-owned output-language tail to Japanese while
 // keeping every other clause (verbatim technical fragments, anti-drift) intact.
 func TestLangDirectiveJapanese(t *testing.T) {
 	defer locale.SetForTest(locale.JA)()

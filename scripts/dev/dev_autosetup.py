@@ -104,14 +104,14 @@ class Setup:
         self.repo = checked_path(repo)
         self.state = self.repo / ".local-runtime" / "dev-autosetup"
         self.pgdata = self.state / "postgres"
-        self.binary = self.state / "kurogaki"
+        self.binary = self.state / "liminwall"
         self.credfile = self.state / "admin-credentials.json"
         self.server = None
         self.setup_token = None
         self.pg_started = False
-        self.password = os.environ.get("KUROGAKI_ADMIN_PASSWORD")
+        self.password = os.environ.get("LIMINWALL_ADMIN_PASSWORD")
         self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith(("PG", "KUROGAKI_", "ANTHROPIC_", "OPENAI_"))}
+                    if not k.startswith(("PG", "LIMINWALL_", "ANTHROPIC_", "OPENAI_"))}
         self.port = self.parse_port(os.environ.get("PGPORT", "55432"))
         addr = os.environ.get("HTTP_ADDR", "127.0.0.1:8787")
         if not re.fullmatch(r"127\.0\.0\.1:[0-9]+", addr):
@@ -171,8 +171,8 @@ class Setup:
         else:
             if self.pgdata.exists():
                 raise SetupError("DB資格情報がありません。再生成せずバックアップから復元してください。")
-            self.db = json_file(dbfile, {"postgres": secrets.token_hex(32), "kurogaki": secrets.token_hex(32)})
-        if (not isinstance(self.db, dict) or set(self.db) != {"postgres", "kurogaki"}
+            self.db = json_file(dbfile, {"postgres": secrets.token_hex(32), "liminwall": secrets.token_hex(32)})
+        if (not isinstance(self.db, dict) or set(self.db) != {"postgres", "liminwall"}
                 or any(not isinstance(v, str) or not re.fullmatch(r"[a-f0-9]{64}", v) for v in self.db.values())):
             raise SetupError("DB資格情報の形式が不正です。")
         expected = {
@@ -180,7 +180,7 @@ class Setup:
             "initdb-password": self.db["postgres"] + "\n",
             "pg_hba.conf": self.HBA,
             "config.json": json.dumps({"database": {"host": "127.0.0.1", "port": self.port,
-                "user": "kurogaki", "password": self.db["kurogaki"], "dbname": "kurogaki", "sslmode": "disable"}}),
+                "user": "liminwall", "password": self.db["liminwall"], "dbname": "liminwall", "sslmode": "disable"}}),
         }
         for name, value in expected.items():
             path = self.state / name
@@ -248,12 +248,12 @@ class Setup:
                 env=self.env | {"PGPASSFILE": "/dev/null"})
             if result.returncode == 0:
                 raise SetupError("パスワードなしのDB接続が成功したため停止します。")
-        if self.sql("SELECT 1 FROM pg_roles WHERE rolname='kurogaki';") != "1":
-            self.sql(f"CREATE ROLE kurogaki LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '{self.db['kurogaki']}';")
-        if self.sql("SELECT 1 FROM pg_database WHERE datname='kurogaki';") != "1":
+        if self.sql("SELECT 1 FROM pg_roles WHERE rolname='liminwall';") != "1":
+            self.sql(f"CREATE ROLE liminwall LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '{self.db['liminwall']}';")
+        if self.sql("SELECT 1 FROM pg_database WHERE datname='liminwall';") != "1":
             self.pg("createdb", "-w", "-h", "127.0.0.1", "-p", str(self.port),
-                    "-U", "postgres", "-O", "kurogaki", "kurogaki")
-        if self.sql("SELECT current_user;", user="kurogaki", database="kurogaki") != "kurogaki":
+                    "-U", "postgres", "-O", "liminwall", "liminwall")
+        if self.sql("SELECT current_user;", user="liminwall", database="liminwall") != "liminwall":
             raise SetupError("アプリ用DB認証の確認に失敗しました。")
         log("PostgreSQL 準備完了（SCRAM認証・専用DB所有者）")
 
@@ -289,12 +289,12 @@ class Setup:
             shutil.rmtree(dist)
         shutil.copytree(out, dist)
         checked_path(self.binary)
-        self.run(["go", "build", "-tags", "embedui", "-o", str(self.binary), "./cmd/kurogaki"])
-        backend_env = self.env | {"KUROGAKI_CONFIG": str(self.state / "config.json"),
-                                  "KUROGAKI_SKILL_DIR": str(self.repo / "skills"),
-                                  "KUROGAKI_SETUP_TOKEN": self.setup_token}
+        self.run(["go", "build", "-tags", "embedui", "-o", str(self.binary), "./cmd/liminwall"])
+        backend_env = self.env | {"LIMINWALL_CONFIG": str(self.state / "config.json"),
+                                  "LIMINWALL_SKILL_DIR": str(self.repo / "skills"),
+                                  "LIMINWALL_SETUP_TOKEN": self.setup_token}
         backend_env.pop("PGPASSFILE", None)
-        logfile = self.state / "kurogaki.log"
+        logfile = self.state / "liminwall.log"
         if not logfile.exists():
             private_file(logfile, create="")
         private_file(logfile)
@@ -319,7 +319,7 @@ class Setup:
     def wait_ready(self):
         for _ in range(self.timeout):
             if self.server.poll() is not None:
-                raise SetupError("バックエンド起動失敗。専用の kurogaki.log を確認してください。")
+                raise SetupError("バックエンド起動失敗。専用の liminwall.log を確認してください。")
             try:
                 result = self.request("/api/auth/status")
             except SetupError:
@@ -342,7 +342,7 @@ class Setup:
         if type(status.get("initialized")) is not bool:
             raise SetupError("管理者APIの状態が不正です。")
         saved = json_file(self.credfile) if self.credfile.exists() else None
-        if saved is not None and (not isinstance(saved, dict) or saved.get("username") != "Kurogaki"
+        if saved is not None and (not isinstance(saved, dict) or saved.get("username") != "Liminwall"
                                   or not isinstance(saved.get("password"), str)):
             raise SetupError("保存済み管理者資格情報の形式が不正です。")
         password = self.password if self.password is not None else (saved or {}).get("password")
@@ -356,13 +356,13 @@ class Setup:
                 raise SetupError("管理者パスワードは8文字以上を指定してください。")
             # Persist BEFORE init: retry an interrupted request with the same password.
             if saved is None:
-                json_file(self.credfile, {"username": "Kurogaki", "password": password})
+                json_file(self.credfile, {"username": "Liminwall", "password": password})
             self.require_token(self.request(
                 "/api/auth/init", {"password": password, "setup_token": self.setup_token}))
         elif password is None:
             log("管理者は設定済み。資格情報がないためログイン検証は未実施（初期化・再生成なし）")
             return
-        self.require_token(self.request("/api/auth/login", {"username": "Kurogaki", "password": password}))
+        self.require_token(self.request("/api/auth/login", {"username": "Liminwall", "password": password}))
         log("ログイン確認 OK（パスワード・JWTは表示しません）")
 
     @staticmethod
@@ -394,7 +394,7 @@ class Setup:
             else:
                 log("専用バックエンドは起動済み（停止・再ビルドなし）")
             self.admin()
-            log(f"セットアップ完了 → {self.base}/ （ユーザー名 Kurogaki）")
+            log(f"セットアップ完了 → {self.base}/ （ユーザー名 Liminwall）")
             if self.credfile.exists():
                 log(f"資格情報の保存先: {self.credfile} （600）")
             log(f"DB・ログ・JWT・実行データの保存先: {self.state}")

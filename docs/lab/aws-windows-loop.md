@@ -1,7 +1,7 @@
 # AWS Windows 演習と Closed-loop 接続
 
 
-AWS 演習環境は、**実際の Windows 行為 → ログ収集 → 検知ルールの改善 → 新しい実行のアラート比較** を確認するための別環境です。このウェブの `/closed-loop/?tab=range` で、既存の Windows・Splunk 演習環境へ接続する任意のブリッジを使います。Kurogaki と PostgreSQL だけを使う既定インストールと、HTTP 脆弱性の再検証・ファイル評価機能はそのまま維持します。UI の既定言語は日本語です。
+AWS 演習環境は、**実際の Windows 行為 → ログ収集 → 検知ルールの改善 → 新しい実行のアラート比較** を確認するための別環境です。このウェブの `/closed-loop/?tab=range` で、既存の Windows・Splunk 演習環境へ接続する任意のブリッジを使います。Liminwall と PostgreSQL だけを使う既定インストールと、HTTP 脆弱性の再検証・ファイル評価機能はそのまま維持します。UI の既定言語は日本語です。
 
 この文書は接続の構造と実行手順を説明します。既存の AWS Windows で三つの Atomic 手法の実行、実際の Splunk アラート収集、候補ルールの配備、新しい実行を検証しました。その演習の検知結果は **1/3 → 3/3** であり、範囲と根拠は [実際の検証記録](../evidence/aws-windows-loop-2026-10-11.md)（韓国語）にまとめています。
 
@@ -29,13 +29,13 @@ setup ツールは既存 Terraform 状態の所有タグを確認し、固定 SS
 
 任意の [`deploy/compose/range-bridge.yml`](../../deploy/compose/range-bridge.yml) は次をつなぎます。
 
-- Kurogaki サーバの `KUROGAKI_RANGE_BRIDGE_URL` と `KUROGAKI_RANGE_BRIDGE_TOKEN_FILE`。
+- Liminwall サーバの `LIMINWALL_RANGE_BRIDGE_URL` と `LIMINWALL_RANGE_BRIDGE_TOKEN_FILE`。
 - ブリッジの非公開設定ファイルとトークンファイル、固定 SSH 接続鍵とホスト確認資料、実行履歴の保存フォルダ。
 - Docker 内部のブリッジサービス。別の公開ポート、Docker ソケット、クラウド作成 API は使いません。
 
 プロジェクト別の非公開ブリッジ設定の `compose.env` が用意されていれば、`scripts/dev/local-start.sh` は任意の Compose も一緒に読みます。設定のない既定インストールでは、AWS Windows の接続状態が未設定と表示され、他の機能は使えます。
 
-ブラウザは Kurogaki にログインしたあと、固定 API を呼び出します。ブリッジトークンは Kurogaki サーバがファイルから読み、内部リクエストにだけ使います。AWS プロファイル、管理資格、SSH 鍵、Splunk パスワードをブラウザ応答に含めません。接続状態が準備完了と表示されることだけで、特定テストの実行や検知成功が証明されるわけではありません。
+ブラウザは Liminwall にログインしたあと、固定 API を呼び出します。ブリッジトークンは Liminwall サーバがファイルから読み、内部リクエストにだけ使います。AWS プロファイル、管理資格、SSH 鍵、Splunk パスワードをブラウザ応答に含めません。接続状態が準備完了と表示されることだけで、特定テストの実行や検知成功が証明されるわけではありません。
 
 ## 推奨: PowerShell → 予約タスク → 遅延実行
 
@@ -66,7 +66,7 @@ setup ツールは既存 Terraform 状態の所有タグを確認し、固定 SS
 ウェブの AWS 接続状態を先に確認してブリッジトンネルを用意したあと、ローカルのプロジェクトフォルダで次のコマンドを実行します。ブリッジコンテナ名が異なる場合は、その名前を使います。
 
 ```sh
-docker exec -i kurogaki-local-range-bridge-1 python - --apply < lab/attack-range/prepare_chain_telemetry.py
+docker exec -i liminwall-local-range-bridge-1 python - --apply < lab/attack-range/prepare_chain_telemetry.py
 ```
 
 `--apply` を外すと設定だけを照会します。準備ツールは既存の監査・モジュールロギング設定と Sysmon XML を `C:\AegisLoop\telemetry` に残します。有効な Sysmon 設定のパスと SHA-256 を確認したあと、既存フィルタを維持した新しい XML に JSON ファイル収集条件を追加し、別の Splunk 入力アプリを用意します。初めて入力を追加するときは、Windows の SplunkForwarder サービスを再起動します。この設定は以後のウェブ検証でも使えるよう維持されます。すでに終わった実行で欠けたログを遡って作らないため、収集設定を補ったあとは新しい基準実行を開始します。
@@ -122,7 +122,7 @@ Security 4688 と PowerShell 4104 は、収集された追加ログとして確�
 
 ## 管理権限と運用範囲
 
-演習 Splunk のルール変更権限は、任意ブリッジの非公開設定の中に限ります。既存 Kurogaki の一般 Splunk 検索接続は読み取り専用のまま維持します。このブリッジは、企業 SIEM へ任意の SPL を配備したり、運用ルールや対応ポリシーを自由に変えたりするインターフェースではありません。
+演習 Splunk のルール変更権限は、任意ブリッジの非公開設定の中に限ります。既存 Liminwall の一般 Splunk 検索接続は読み取り専用のまま維持します。このブリッジは、企業 SIEM へ任意の SPL を配備したり、運用ルールや対応ポリシーを自由に変えたりするインターフェースではありません。
 
 今回の連動は既存の演習資源を使い、新しい AWS リソースや IAM 権限を作りません。既存 AWS 資源の維持と終了は、演習の所有者が別手順で管理します。ブリッジ接続やローカルコンテナの終了だけでは、AWS 資源は削除されません。
 
@@ -130,7 +130,7 @@ Security 4688 と PowerShell 4104 は、収集された追加ログとして確�
 
 ## 固定 API
 
-次のパスは Kurogaki の既存ログイン認証を使います。ブリッジの接続アドレスと認証トークンは、要求者が指定しません。
+次のパスは Liminwall の既存ログイン認証を使います。ブリッジの接続アドレスと認証トークンは、要求者が指定しません。
 
 | 要求 | 動作 |
 |---|---|

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	pgdb "github.com/Elysia20220909/kurogaki/internal/core/db"
+	pgdb "github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // RFC 0005, "障害時の振る舞いと復旧". These tests need no database.

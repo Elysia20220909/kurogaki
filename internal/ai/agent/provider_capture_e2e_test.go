@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/Autumn-27/norma/llm"
-	"github.com/Elysia20220909/kurogaki/internal/ai/llmrec"
+	"github.com/Elysia20220909/liminwall/internal/ai/llmrec"
 )
 
 // End-to-end through a real norma provider: the Capture rides the context into

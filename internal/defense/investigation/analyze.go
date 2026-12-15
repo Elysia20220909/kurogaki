@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // Analyze links every observation to selected evidence. Follow-on hypotheses
@@ -30,12 +30,12 @@ func Analyze(plan Plan, scope Scope, c Collection) Analysis {
 		if e.Path == "" {
 			label = locale.T("パスのない対象関連イベント — 追加フィールドの確認が必要です")
 		}
-		if e.KnownKurogaki {
-			label = locale.T("既知の Kurogaki 検証マーカー · ") + label
-			a.KnownKurogakiCount++
+		if e.KnownLiminwall {
+			label = locale.T("既知の Liminwall 検証マーカー · ") + label
+			a.KnownLiminwallCount++
 		}
-		a.Timeline = append(a.Timeline, TimelineEntry{Timestamp: e.Timestamp, EvidenceRef: e.Ref, EventID: e.ID, Summary: label, KnownKurogaki: e.KnownKurogaki})
-		if e.KnownKurogaki {
+		a.Timeline = append(a.Timeline, TimelineEntry{Timestamp: e.Timestamp, EvidenceRef: e.Ref, EventID: e.ID, Summary: label, KnownLiminwall: e.KnownLiminwall})
+		if e.KnownLiminwall {
 			continue
 		}
 		a.ObservedCount++
@@ -83,8 +83,8 @@ func Analyze(plan Plan, scope Scope, c Collection) Analysis {
 	if missingCompletion > 0 {
 		a.Limitations = append(a.Limitations, fmt.Sprintf(locale.T("イベント %d 件で応答完了・送信バイト数の情報が揃っていないため、実際の配信範囲を判断できません。"), missingCompletion))
 	}
-	if a.KnownKurogakiCount > 0 {
-		a.Limitations = append(a.Limitations, locale.T("保存済みの Kurogaki 実行 UUID と一致したマーカーはタイムラインに別表示し、疑わしい流れから除外しました。ヘッダーのマーカー自体は、リクエスト元の身元を認証するものではありません。"))
+	if a.KnownLiminwallCount > 0 {
+		a.Limitations = append(a.Limitations, locale.T("保存済みの Liminwall 実行 UUID と一致したマーカーはタイムラインに別表示し、疑わしい流れから除外しました。ヘッダーのマーカー自体は、リクエスト元の身元を認証するものではありません。"))
 	}
 	keys := make([]string, 0, len(groups))
 	for k := range groups {
@@ -148,7 +148,7 @@ func Analyze(plan Plan, scope Scope, c Collection) Analysis {
 				r.Summary = locale.T("対象イベントはありますがリクエストパスがないため、脆弱なパスへのアクセスの有無を確認できません。")
 			} else {
 				r.Status = "not_observed"
-				r.Summary = locale.T("確認した調査範囲では、既知の Kurogaki マーカーを除く関連パスのイベントは観測されませんでした。侵害がなかったという意味ではありません。")
+				r.Summary = locale.T("確認した調査範囲では、既知の Liminwall マーカーを除く関連パスのイベントは観測されませんでした。侵害がなかったという意味ではありません。")
 			}
 		case "multi_path":
 			if len(sequenceRefs) > 0 {
@@ -168,7 +168,7 @@ func Analyze(plan Plan, scope Scope, c Collection) Analysis {
 	if scope.PathPrefix == "" || scope.PathPrefix == "/" {
 		a.Limitations = append(a.Limitations, locale.T("特定の脆弱パスが指定されていません。資産全体のパス観測であり、脆弱性との関連性は別途確認が必要です。"))
 	}
-	a.Summary = fmt.Sprintf(locale.T("調査範囲のイベント %d 件と、既知の Kurogaki 検証マーカー %d 件を分離しました。侵害の有無は、観測根拠と追加調査で判断します。"), a.ObservedCount, a.KnownKurogakiCount)
+	a.Summary = fmt.Sprintf(locale.T("調査範囲のイベント %d 件と、既知の Liminwall 検証マーカー %d 件を分離しました。侵害の有無は、観測根拠と追加調査で判断します。"), a.ObservedCount, a.KnownLiminwallCount)
 	if !c.Complete {
 		a.Summary += locale.T(" 収集に欠落があるため、「観測なし」を確定できません。")
 		a.NextSteps = append(a.NextSteps, locale.T("収集の警告を解消し、同じ資産・期間の証跡を再提出してください。"))

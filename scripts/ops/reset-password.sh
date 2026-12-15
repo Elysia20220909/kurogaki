@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Kurogaki 管理者パスワード再設定スクリプト
+# Liminwall 管理者パスワード再設定スクリプト
 #
-# ログインのユーザー名は Kurogaki 固定です。パスワードのハッシュは、データベース settings テーブルの
+# ログインのユーザー名は Liminwall 固定です。パスワードのハッシュは、データベース settings テーブルの
 # auth.password_hash キーに保存されます。このスクリプトはデータベースに接続し、pgcrypto で DB 内に bcrypt ハッシュを作って
 # そのキーへ書き戻します。サーバーは bcrypt のハッシュを受け入れ、次にログインしたときに Argon2id へ作り直します
 # （docs/rfcs/0007-password-hashing.md）。Argon2id を読めない古い版へ戻したときも、このスクリプトでログインを取り戻せます。
 #
 # デプロイ方法は二つです:
 #   local（既定） -- ホストの psql でデータベースへ直接接続します。接続情報の優先順位は次のとおりです:
-#                    コマンド引数 > --dsn/$KUROGAKI_PG_DSN > config.json の database.*
+#                    コマンド引数 > --dsn/$LIMINWALL_PG_DSN > config.json の database.*
 #   docker        -- `docker compose exec`（または `docker exec`）で postgres
 #                    コンテナ内の psql を実行します（compose は既定で 5432 をホストに出さないため、コンテナ内で実行します）。
 #
 # 使用例:
 #   ./scripts/ops/reset-password.sh              # ローカル。config.json/環境を自動で読み、新しいパスワードを対話入力
 #   ./scripts/ops/reset-password.sh -p 'NewPass!' # ローカル。新しいパスワードを直接指定
-#   ./scripts/ops/reset-password.sh --dsn postgres://u:p@h:5432/kurogaki
-#   ./scripts/ops/reset-password.sh -H 127.0.0.1 -P 5433 -U autopentest -W pass -d kurogaki
+#   ./scripts/ops/reset-password.sh --dsn postgres://u:p@h:5432/liminwall
+#   ./scripts/ops/reset-password.sh -H 127.0.0.1 -P 5433 -U autopentest -W pass -d liminwall
 #   ./scripts/ops/reset-password.sh -m docker    # docker デプロイ（.env の POSTGRES_* を読む）
 #   ./scripts/ops/reset-password.sh -m docker -c pgコンテナ名 --exec docker
 #
@@ -113,7 +113,7 @@ apply_config_fields() {
 
 # ---- モードの自動判定 ---------------------------------------------------------
 if [[ -z "$MODE" ]]; then
-  if [[ -n "$DSN$HOST$USER$DBNAME" || -n "${KUROGAKI_PG_DSN:-}" || -f "${CONFIG:-config.json}" ]]; then
+  if [[ -n "$DSN$HOST$USER$DBNAME" || -n "${LIMINWALL_PG_DSN:-}" || -f "${CONFIG:-config.json}" ]]; then
     MODE="local"
   elif command -v docker >/dev/null 2>&1 && [[ -f docker-compose.yml ]]; then
     MODE="docker"
@@ -125,7 +125,7 @@ info "デプロイモード: $MODE"
 
 # ---- 新しいパスワードの取得 -----------------------------------------------------------
 if [[ -z "$NEWPASS" ]]; then
-  read -r -s -p "新しいパスワード（ユーザー名は Kurogaki 固定）:" NEWPASS; echo >&2
+  read -r -s -p "新しいパスワード（ユーザー名は Liminwall 固定）:" NEWPASS; echo >&2
   [[ -n "$NEWPASS" ]] || die "パスワードは空にできません"
   read -r -s -p "確認のためもう一度:" NEWPASS2; echo >&2
   [[ "$NEWPASS" == "$NEWPASS2" ]] || die "二度の入力が一致しません"
@@ -140,13 +140,13 @@ PASS_BYTES=$(printf '%s' "$NEWPASS" | wc -c | tr -d ' ')
 (( PASS_BYTES <= 72 )) || die "パスワードは72バイト以下にしてください"
 
 # 環境変数でパスワードを psql に渡します（\getenv で読み、argv/ps には入りません）
-export KUROGAKI_RESET_NEWPASS="$NEWPASS"
+export LIMINWALL_RESET_NEWPASS="$NEWPASS"
 
 # DB 内で bcrypt を作って upsert します。パスワードは :'newpw' で自動エスケープされます。CREATE EXTENSION は冪等で、
 # データベースロールに拡張の作成権限がないとここで失敗します（案内は下の run の失敗分岐を参照）。
 SQL=$(cat <<SQL
 \\set ON_ERROR_STOP on
-\\getenv newpw KUROGAKI_RESET_NEWPASS
+\\getenv newpw LIMINWALL_RESET_NEWPASS
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 INSERT INTO settings(key, value)
 VALUES ('$PASS_KEY', crypt(:'newpw', gen_salt('bf', $BCRYPT_COST)))
@@ -156,9 +156,9 @@ SQL
 
 # ---- 実行 -----------------------------------------------------------------
 if [[ "$MODE" == "local" ]]; then
-  # 接続情報の優先順位: コマンド引数 > --dsn/$KUROGAKI_PG_DSN > config.json
+  # 接続情報の優先順位: コマンド引数 > --dsn/$LIMINWALL_PG_DSN > config.json
   if [[ -z "$DSN" && -z "$HOST$USER$DBNAME" ]]; then
-    [[ -n "${KUROGAKI_PG_DSN:-}" ]] && DSN="$KUROGAKI_PG_DSN"
+    [[ -n "${LIMINWALL_PG_DSN:-}" ]] && DSN="$LIMINWALL_PG_DSN"
   fi
   if [[ -z "$DSN" && -z "$HOST$USER$DBNAME" ]]; then
     cfg="${CONFIG:-config.json}"
@@ -186,7 +186,7 @@ if [[ "$MODE" == "local" ]]; then
 
   info "対象データベース: $target"
   if [[ "$ASSUME_YES" -ne 1 ]]; then
-    read -r -p "このデータベースで Kurogaki のパスワードを再設定しますか? [y/N]" ans
+    read -r -p "このデータベースで Liminwall のパスワードを再設定しますか? [y/N]" ans
     [[ "$ans" == "y" || "$ans" == "Y" ]] || die "キャンセルしました"
   fi
 
@@ -208,29 +208,29 @@ else
     fi
   fi
 
-  # コンテナ内 psql の資格情報: コマンド引数を優先し、次に .env の POSTGRES_*、最後に compose 既定（kurogaki）
+  # コンテナ内 psql の資格情報: コマンド引数を優先し、次に .env の POSTGRES_*、最後に compose 既定（liminwall）
   if [[ -f .env ]]; then
     # shellcheck disable=SC1091
     set -a; . ./.env; set +a
   fi
-  DUSER="${USER:-${POSTGRES_USER:-kurogaki}}"
-  DNAME="${DBNAME:-${POSTGRES_DB:-kurogaki}}"
+  DUSER="${USER:-${POSTGRES_USER:-liminwall}}"
+  DNAME="${DBNAME:-${POSTGRES_DB:-liminwall}}"
   [[ -n "$DBPASS" ]] && export PGPASSWORD="$DBPASS"
   [[ -z "${PGPASSWORD:-}" && -n "${POSTGRES_PASSWORD:-}" ]] && export PGPASSWORD="$POSTGRES_PASSWORD"
 
   info "対象: コンテナ $CONTAINER 内の psql -U $DUSER -d $DNAME（exec=$EXEC_KIND）"
   if [[ "$ASSUME_YES" -ne 1 ]]; then
-    read -r -p "このコンテナのデータベースで Kurogaki のパスワードを再設定しますか? [y/N]" ans
+    read -r -p "このコンテナのデータベースで Liminwall のパスワードを再設定しますか? [y/N]" ans
     [[ "$ans" == "y" || "$ans" == "Y" ]] || die "キャンセルしました"
   fi
 
   # -e は名前だけを渡し値は渡しません → 現在の環境から継承するので、パスワードは docker コマンドの argv に出ません。
   declare -a EXEC_CMD
   if [[ "$EXEC_KIND" == "compose" ]]; then
-    EXEC_CMD=(docker compose exec -T -e KUROGAKI_RESET_NEWPASS -e PGPASSWORD "$CONTAINER"
+    EXEC_CMD=(docker compose exec -T -e LIMINWALL_RESET_NEWPASS -e PGPASSWORD "$CONTAINER"
               psql -U "$DUSER" -d "$DNAME" -v ON_ERROR_STOP=1 -q)
   else
-    EXEC_CMD=(docker exec -i -e KUROGAKI_RESET_NEWPASS -e PGPASSWORD "$CONTAINER"
+    EXEC_CMD=(docker exec -i -e LIMINWALL_RESET_NEWPASS -e PGPASSWORD "$CONTAINER"
               psql -U "$DUSER" -d "$DNAME" -v ON_ERROR_STOP=1 -q)
   fi
 
@@ -239,5 +239,5 @@ else
   fi
 fi
 
-unset KUROGAKI_RESET_NEWPASS
-echo "✓ Kurogaki 管理者パスワードを再設定しました。ユーザー名 Kurogaki と新しいパスワードでログインしてください（サービスの再起動は不要です）。"
+unset LIMINWALL_RESET_NEWPASS
+echo "✓ Liminwall 管理者パスワードを再設定しました。ユーザー名 Liminwall と新しいパスワードでログインしてください（サービスの再起動は不要です）。"

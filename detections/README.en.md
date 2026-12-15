@@ -1,4 +1,4 @@
-# Kurogaki detection rules
+# Liminwall detection rules
 
 [日本語](README.md) · English
 
@@ -9,15 +9,15 @@ string or behaviour verified in this repository's source, not inferred.
 
 ## Atomic rules
 
-- **`sigma/kurogaki_enrich_user_agent.yml`** — inbound `kurogaki-enrich/1.0` User-Agent from Kurogaki asset
+- **`sigma/liminwall_enrich_user_agent.yml`** — inbound `liminwall-enrich/1.0` User-Agent from Liminwall asset
   enrichment (`enrich/enrich.go`). Target-side, supporting indicator. `level: high`.
-- **`sigma/kurogaki_selfupdate_egress.yml`** — outbound `kurogaki-selfupdate` User-Agent from the self-update
+- **`sigma/liminwall_selfupdate_egress.yml`** — outbound `liminwall-selfupdate` User-Agent from the self-update
   routine (`selfupdate/github.go`). Host/forensic egress indicator. `level: medium`.
-- **`sigma/kurogaki_guard_audit_framing.yml`** — the platform-guard control marker written to the audit log
+- **`sigma/liminwall_guard_audit_framing.yml`** — the platform-guard control marker written to the audit log
   on a blocked tool call (`guard/guard.go`). Host/forensic indicator. `level: high`.
-- **`sigma/destructive_command_hunting.yml`** — destructive shell/DB commands mirroring the Kurogaki guard's
-  built-in deny list (`db/db.go` seed). Generic hunting lead, not a Kurogaki signature. `level: medium`.
-- **`sigma/kurogaki_recording_proxy_ca.yml`** — creation of the recording proxy's MITM CA file under the
+- **`sigma/destructive_command_hunting.yml`** — destructive shell/DB commands mirroring the Liminwall guard's
+  built-in deny list (`db/db.go` seed). Generic hunting lead, not a Liminwall signature. `level: medium`.
+- **`sigma/liminwall_recording_proxy_ca.yml`** — creation of the recording proxy's MITM CA file under the
   `_ca/mitmproxy-ca-cert.pem` layout (`traffic/traffic.go`). Host/forensic artifact; the bare filename is
   shared with standalone mitmproxy, so it is a hunting lead. `level: medium`.
 
@@ -28,44 +28,44 @@ Static strings can be changed; behaviour is harder to hide. These Sigma **correl
 (sections 4.1–4.2 and 4.4). Each references an atomic rule above by its `id`, so convert the whole
 `sigma/` tree — not a single correlation file — to resolve the reference (see below).
 
-- **`sigma/correlation/kurogaki_enrich_scan_velocity.yml`** — a burst of `kurogaki-enrich/1.0` probes from one
+- **`sigma/correlation/liminwall_enrich_scan_velocity.yml`** — a burst of `liminwall-enrich/1.0` probes from one
   source in a short window (enrichment runs at concurrency 4 with no rate limit). The velocity the
   single-request rule misses. `event_count`, `level: high`.
-- **`sigma/correlation/kurogaki_enrich_fanout.yml`** — one source carrying the enrichment User-Agent to many
+- **`sigma/correlation/liminwall_enrich_fanout.yml`** — one source carrying the enrichment User-Agent to many
   *distinct* hosts: machine-speed fan-out across an asset list, where breadth (not just volume) is the
   tell. `value_count`, `level: high`.
-- **`sigma/correlation/kurogaki_guard_block_burst.yml`** — repeated platform-guard control markers on one
-  host, i.e. an active Kurogaki run tripping its guard rather than a document that merely quotes the marker.
+- **`sigma/correlation/liminwall_guard_block_burst.yml`** — repeated platform-guard control markers on one
+  host, i.e. an active Liminwall run tripping its guard rather than a document that merely quotes the marker.
   `event_count`, `level: high`.
-- **`sigma/correlation/kurogaki_guard_marker_then_destructive.yml`** — the guard marker and a destructive
+- **`sigma/correlation/liminwall_guard_marker_then_destructive.yml`** — the guard marker and a destructive
   command co-occurring on one host within a window (defense guide §4.2, multi-stage). Combining an
-  Kurogaki-specific marker with the otherwise-generic destructive-command signal raises specificity.
+  Liminwall-specific marker with the otherwise-generic destructive-command signal raises specificity.
   `temporal`, `level: high`.
 
 Thresholds and windows are conservative defaults — tune them to your baseline. The pure web multi-stage
 case in §4.2 (enumerate → probe → authenticate) still needs base rules specific to your environment,
-because that pattern does not reduce to a single Kurogaki-unique User-Agent. A generic behavioral Sigma base
+because that pattern does not reduce to a single Liminwall-unique User-Agent. A generic behavioral Sigma base
 template to start from is provided in [defense guide §4.2](../docs/security/defense-en.md#42-siem-correlation-rules);
-it is kept out of this tested rule tree because it cannot be grounded in Kurogaki source.
+it is kept out of this tested rule tree because it cannot be grounded in Liminwall source.
 
 ## Network rules (Suricata)
 
-Sigma covers host and log telemetry. The two Kurogaki User-Agents observable on the wire both ship as
-[Suricata](https://suricata.io) rules in [`suricata/`](suricata/): the enrichment prober's `kurogaki-enrich/1.0`
+Sigma covers host and log telemetry. The two Liminwall User-Agents observable on the wire both ship as
+[Suricata](https://suricata.io) rules in [`suricata/`](suricata/): the enrichment prober's `liminwall-enrich/1.0`
 (`enrich/enrich.go`) with a presence signature plus a high-rate enumeration variant (sid 1000001–1000002),
 and the norma SDK WebFetch tool's attack-phase `norma/0.4` (`github.com/Autumn-27/norma/tool/webfetch.go`) with a presence signature
 (sid 1000003). Other worker tools (Bash-run `curl`, `nmap`) use their own User-Agents and carry no
-Kurogaki-unique fingerprint, so the network layer is intentionally narrow to these two UAs; see
+Liminwall-unique fingerprint, so the network layer is intentionally narrow to these two UAs; see
 [`suricata/README.md`](suricata/README.md) for the scope, the TLS caveat, and how to validate with
 `suricata -T` and a reference pcap.
 
 ## ATT&CK coverage
 
 The techniques these rules tag are collected into a [MITRE ATT&CK](https://attack.mitre.org/) Navigator
-layer in [`attack/kurogaki_navigator_layer.json`](attack/) — eight techniques across six tactics
+layer in [`attack/liminwall_navigator_layer.json`](attack/) — eight techniques across six tactics
 (Reconnaissance, Command and Control, Execution, Impact, Credential Access, Collection), each grounded in a rule's `attack.*` tags and
-scored by detection strength (Kurogaki-specific signature vs. generic hunting lead). Open it in the
-[ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) to see which Kurogaki behaviour each
+scored by detection strength (Liminwall-specific signature vs. generic hunting lead). Open it in the
+[ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) to see which Liminwall behaviour each
 rule covers; see [`attack/README.md`](attack/README.md) for the scoring, the technique-to-rule map, and
 the honest scope (coverage is not completeness). A [consistency test](tests/attack/run.sh) keeps the layer
 from drifting away from the rule set.
@@ -73,17 +73,17 @@ from drifting away from the rule set.
 ## Indicator list (machine-readable)
 
 For defenders who want the atomic indicators rather than the detection logic,
-[`indicators/kurogaki_indicators.csv`](indicators/) collects the unique fingerprints Kurogaki emits into one
+[`indicators/liminwall_indicators.csv`](indicators/) collects the unique fingerprints Liminwall emits into one
 CSV to drop into a threat-intelligence platform, a SIEM lookup, or a host-triage checklist — the enrichment
 and self-update User-Agents, the guard audit marker, the server/proxy default endpoints, the recording-proxy
 CA certificate, and the PostgreSQL exploration-graph schema fingerprint — each row recording the source file
 it is grounded in and the rule (if any) built on it. The same indicators ship as a
 ready-to-import [MISP](https://www.misp-project.org/) event
-([`indicators/kurogaki_indicators.misp.json`](indicators/)), so a defender running MISP (or exporting on to
+([`indicators/liminwall_indicators.misp.json`](indicators/)), so a defender running MISP (or exporting on to
 STIX from it) does not have to map the CSV columns by hand — the rule-backed fingerprints are flagged
 `to_ids`, the host-forensic ports and schema fingerprint are not. Generic hunting leads (the
 destructive commands) and the norma SDK's shared `norma/0.4` WebFetch User-Agent — a wire signature carried
-by Suricata sid 1000003, not a Kurogaki-unique string — are deliberately kept out of the import-ready list to
+by Suricata sid 1000003, not a Liminwall-unique string — are deliberately kept out of the import-ready list to
 avoid false positives; see
 [`indicators/README.md`](indicators/README.md) for the columns, the MISP type mapping, the honest caveats,
 and the consistency test that keeps both the CSV and the MISP event from drifting.
@@ -91,8 +91,8 @@ and the consistency test that keeps both the CSV and the MISP event from driftin
 ## Host triage
 
 The rules above serve defenders with a SIEM, a network sensor, or a threat-intel platform. For the other
-responder — the one at a single suspected host's shell, with no SIEM — [`triage/kurogaki_host_triage.py`](triage/)
-is a read-only script that answers "did Kurogaki run here?" from local state. It operationalizes the same
+responder — the one at a single suspected host's shell, with no SIEM — [`triage/liminwall_host_triage.py`](triage/)
+is a read-only script that answers "did Liminwall run here?" from local state. It operationalizes the same
 fingerprints, **plus the three host/DB indicators the CSV deliberately carries without a Sigma rule**
 (the server listen port, the recording-proxy endpoint, and the PostgreSQL exploration schema),
 which are not log- or network-observable and can only be checked on the box. It also flags the recorder's
@@ -129,18 +129,18 @@ The rules ship with reproducible tests in [`tests/`](tests/), each needing only 
   rule set, and each technique must name a rule file that exists. Adding a rule without updating the layer
   (or vice versa) fails the test.
 - **Indicator source-of-truth** ([`tests/indicators/run.sh`](tests/indicators/run.sh)) checks that each rule's
-  pinned indicator is still the string the upstream source emits — `kurogaki-enrich/1.0` in `enrich/enrich.go`,
-  `kurogaki-selfupdate` in `selfupdate/`, the guard marker in `guard/guard.go`, the destructive tokens in
+  pinned indicator is still the string the upstream source emits — `liminwall-enrich/1.0` in `enrich/enrich.go`,
+  `liminwall-selfupdate` in `selfupdate/`, the guard marker in `guard/guard.go`, the destructive tokens in
   `db/db.go` — and is still pinned in the rule. It catches the drift the other three miss: an upstream re-sync
   that changes a User-Agent or marker while every rule still compiles and fires. The same test re-reads the
-  machine-readable [`indicators/kurogaki_indicators.csv`](indicators/kurogaki_indicators.csv) and asserts every
+  machine-readable [`indicators/liminwall_indicators.csv`](indicators/liminwall_indicators.csv) and asserts every
   published row is still grounded in its source and rule, so the artifact a defender imports cannot drift
   either. Finally it asserts that every upstream source it reads is listed in the CI workflow's `push` and
   `pull_request` paths filter, so a PR touching only a newly pinned source cannot skip the test and let that
   drift pass the merge gate. This makes "grounded in a string verified in this repository's source, not
   inferred" (above) a guard, not a promise.
 - **MISP export consistency** ([`tests/misp/run.sh`](tests/misp/run.sh)) proves the MISP event
-  ([`indicators/kurogaki_indicators.misp.json`](indicators/kurogaki_indicators.misp.json)) is a valid MISP document —
+  ([`indicators/liminwall_indicators.misp.json`](indicators/liminwall_indicators.misp.json)) is a valid MISP document —
   it loads under [pymisp](https://github.com/MISP/PyMISP), whose object model rejects any attribute type that
   is not a real MISP type, so the artifact really imports rather than merely looking like MISP — and that it
   stays row-for-row in sync with the CSV above: same values, the intended MISP type/category per indicator,
@@ -177,17 +177,17 @@ Each script exits non-zero on any failed assertion. See [`tests/README.md`](test
 ## How to read these honestly
 
 - **Static indicators can be changed.** An operator can set a different User-Agent, so the absence of
-  `kurogaki-enrich/1.0` or `kurogaki-selfupdate` does **not** mean safety. The durable signal is *behaviour* —
+  `liminwall-enrich/1.0` or `liminwall-selfupdate` does **not** mean safety. The durable signal is *behaviour* —
   a single source chaining recon → enumeration → probing → auth/injection attempts, adapting to responses,
   running without pause. That layer is described in the defense guide (sections 1, 2, and 4.1–4.2); the
   `sigma/correlation/` rules above ship it as deployable correlations (velocity, fan-out, guard-block
   burst, and a guard-marker-with-destructive-command multi-stage), and the pure web multi-stage case
   still needs base rules specific to your environment.
-- **The destructive-command rule is generic hunting.** It mirrors Kurogaki's guard deny list, but the same
+- **The destructive-command rule is generic hunting.** It mirrors Liminwall's guard deny list, but the same
   commands are run by legitimate administrators. Treat a hit as a lead, allow-list your environment, and
-  do not attribute it to Kurogaki on its own.
-- **Port indicators are host-forensic, not Sigma.** The Kurogaki server default `:8787` and the recording
-  proxy `127.0.0.1:8788` (`cmd/kurogaki/main.go`) are best checked on a suspected host with `ss`/`netstat`,
+  do not attribute it to Liminwall on its own.
+- **Port indicators are host-forensic, not Sigma.** The Liminwall server default `:8787` and the recording
+  proxy `127.0.0.1:8788` (`cmd/liminwall/main.go`) are best checked on a suspected host with `ss`/`netstat`,
   so they are documented in the defense guide and listed in the [indicator CSV](indicators/) for triage,
   rather than shipped as a noisy network rule. The [host-triage script](triage/) runs exactly those
   host-local checks (ports, recording-proxy artifacts, log markers, and the PostgreSQL schema) for a
@@ -211,7 +211,7 @@ sigma check --validation-config detections/tests/sigma_lint/validators.yml detec
 
 # compile to a target query language, e.g. Splunk
 sigma plugin install splunk
-sigma convert -t splunk --without-pipeline detections/sigma/kurogaki_enrich_user_agent.yml
+sigma convert -t splunk --without-pipeline detections/sigma/liminwall_enrich_user_agent.yml
 
 # convert the whole tree so the correlation rules can resolve the atomic rules they reference by id
 sigma convert -t splunk --without-pipeline detections/sigma/
@@ -240,10 +240,10 @@ by [`tests/sigma_backends/run.sh`](tests/sigma_backends/run.sh):
 # atomic rules only, e.g. for Microsoft Sentinel / Defender (kusto backend)
 sigma plugin install kusto
 sigma convert -t kusto --without-pipeline \
-  detections/sigma/kurogaki_enrich_user_agent.yml \
-  detections/sigma/kurogaki_selfupdate_egress.yml \
-  detections/sigma/kurogaki_guard_audit_framing.yml \
-  detections/sigma/kurogaki_recording_proxy_ca.yml \
+  detections/sigma/liminwall_enrich_user_agent.yml \
+  detections/sigma/liminwall_selfupdate_egress.yml \
+  detections/sigma/liminwall_guard_audit_framing.yml \
+  detections/sigma/liminwall_recording_proxy_ca.yml \
   detections/sigma/destructive_command_hunting.yml
 ```
 

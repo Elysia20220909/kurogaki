@@ -33,7 +33,7 @@ class ExportTests(unittest.TestCase):
         event = {
             "timestamp": exporter.iso(START + timedelta(seconds=seconds)),
             "id": "event-1", "instance_id": "process-1", "event_kind": kind,
-            "kurogaki_verification_id": verification_id,
+            "liminwall_verification_id": verification_id,
             "control_scope": exporter.CONTROL_SCOPE, "action": "allowed",
         }
         if kind == "alert":

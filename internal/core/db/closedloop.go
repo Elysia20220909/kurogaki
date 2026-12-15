@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/closedloop"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/closedloop"
 )
 
 var ErrClosedLoopNotFound = errors.New(locale.T("Closed-loop の反復記録が見つかりません"))

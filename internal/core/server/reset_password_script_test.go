@@ -48,7 +48,7 @@ func TestResetPasswordScriptAppliesServerPolicy(t *testing.T) {
 				t.Fatalf("case disagrees with the server policy: server says %q", want)
 			}
 			_ = os.Remove(stubLog)
-			cmd := exec.Command(bash, script, "-m", "local", "--dsn", "postgres://stub/kurogaki", "-y", "-p", tc.password)
+			cmd := exec.Command(bash, script, "-m", "local", "--dsn", "postgres://stub/liminwall", "-y", "-p", tc.password)
 			cmd.Dir = t.TempDir()
 			// LC_ALL=C makes sure the script does not depend on a UTF-8 locale.
 			cmd.Env = []string{"PATH=" + stubDir + ":/usr/bin:/bin", "STUB_LOG=" + stubLog, "LC_ALL=C"}

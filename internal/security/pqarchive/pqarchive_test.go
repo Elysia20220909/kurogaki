@@ -68,7 +68,7 @@ func TestDecryptRejectsWrongKeyTamperTruncationAndTrailingBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	plain := bytes.Repeat([]byte("kurogaki-evidence-block-0123456789abcdef"), 500) // > 4 chunks at 4 KiB
+	plain := bytes.Repeat([]byte("liminwall-evidence-block-0123456789abcdef"), 500) // > 4 chunks at 4 KiB
 	var ctBuf bytes.Buffer
 	if err := EncryptStream(&ctBuf, bytes.NewReader(plain), pub, minChunkSize); err != nil {
 		t.Fatal(err)

@@ -1,10 +1,10 @@
 日本語 · [English](README.en.md)
 
-# Kurogaki 検知ルール（Sigma / ホスト・ログ・SIEM）
+# Liminwall 検知ルール（Sigma / ホスト・ログ・SIEM）
 
-> このリポジトリの正本は日本語です。`KUROGAKI_LOCALE=ko` と `NEXT_PUBLIC_LOCALE=ko` は廃止され、日本語になります。
+> このリポジトリの正本は日本語です。`LIMINWALL_LOCALE=ko` と `NEXT_PUBLIC_LOCALE=ko` は廃止され、日本語になります。
 
-このディレクトリは、Kurogaki 検知の束でホスト・ログ・SIEM の層を担います。ここに載る
+このディレクトリは、Liminwall 検知の束でホスト・ログ・SIEM の層を担います。ここに載る
 [Sigma](https://sigmahq.io) ルールは、防御ガイド（[defense.md](../../docs/security/defense.md)（日本語）・[defense-en.md](../../docs/security/defense-en.md)（英語））第4節の疑似ルールをベンダー中立の形式へ正式化したもので、各自の
 SIEM・EDR のクエリ言語へ変換して使います。すべての指標は推定ではなく、このリポジトリのソースで実際に確認した
 文字列または行動に根拠を置きます。ネットワーク層は [`../suricata/`](../suricata/) にあり、ATT&CK レイヤーと
@@ -17,22 +17,22 @@ SIEM・EDR のクエリ言語へ変換して使います。すべての指標は
 ルール一つが、観測できる事実一つに対応します。個別に変換しても、ツリー全体の一部として変換しても
 かまいません。
 
-- **[`kurogaki_enrich_user_agent.yml`](kurogaki_enrich_user_agent.yml)**: *Kurogaki Asset Enrichment Probe
-  User-Agent*。資産エンリッチメント（`enrich/enrich.go`）が送るインバウンドの `kurogaki-enrich/1.0` User-Agent です。
+- **[`liminwall_enrich_user_agent.yml`](liminwall_enrich_user_agent.yml)**: *Liminwall Asset Enrichment Probe
+  User-Agent*。資産エンリッチメント（`enrich/enrich.go`）が送るインバウンドの `liminwall-enrich/1.0` User-Agent です。
   対象側で観測する補助指標です。`level: high`。
-- **[`kurogaki_selfupdate_egress.yml`](kurogaki_selfupdate_egress.yml)**: *Kurogaki Self-Update Egress
-  User-Agent*。自己更新ルーチン（`selfupdate/github.go`）が外へ出すアウトバウンドの `kurogaki-selfupdate`
+- **[`liminwall_selfupdate_egress.yml`](liminwall_selfupdate_egress.yml)**: *Liminwall Self-Update Egress
+  User-Agent*。自己更新ルーチン（`selfupdate/github.go`）が外へ出すアウトバウンドの `liminwall-selfupdate`
   User-Agent です。ホスト・フォレンジックの egress 指標です。`level: medium`。
-- **[`kurogaki_guard_audit_framing.yml`](kurogaki_guard_audit_framing.yml)**: *Kurogaki Platform Guard
+- **[`liminwall_guard_audit_framing.yml`](liminwall_guard_audit_framing.yml)**: *Liminwall Platform Guard
   Audit-Log Framing*。ツール呼び出しが遮断されたとき監査ログに記録される、プラットフォームガードの統制マーカーです
   （`guard/guard.go`）。ホスト・フォレンジック指標です。`level: high`。
-- **[`kurogaki_recording_proxy_ca.yml`](kurogaki_recording_proxy_ca.yml)**: *Kurogaki Recording-Proxy MITM CA
+- **[`liminwall_recording_proxy_ca.yml`](liminwall_recording_proxy_ca.yml)**: *Liminwall Recording-Proxy MITM CA
   Certificate Artifact*。記録プロキシが `_ca/mitmproxy-ca-cert.pem` の配置で生成する MITM CA ファイルです
   （`traffic/traffic.go`）。ホスト・フォレンジックの成果物であり、ファイル名自体は単独実行の mitmproxy とも共有されるため、
   ハンティングの手がかり（hunting lead）として扱います。`level: medium`。
 - **[`destructive_command_hunting.yml`](destructive_command_hunting.yml)**: *Destructive Command
-  Execution (Kurogaki Guard-List Hunting)*。Kurogaki ガードの組み込み拒否一覧（`db/db.go` のシード）を反映した破壊的な
-  シェル・DB コマンドです。Kurogaki 固有のシグネチャ**ではなく**、一般的なハンティングの手がかりです。`level: medium`。
+  Execution (Liminwall Guard-List Hunting)*。Liminwall ガードの組み込み拒否一覧（`db/db.go` のシード）を反映した破壊的な
+  シェル・DB コマンドです。Liminwall 固有のシグネチャ**ではなく**、一般的なハンティングの手がかりです。`level: medium`。
 
 ## 相関（correlation）ルール（行動ベース）· [`correlation/`](correlation/)
 
@@ -41,27 +41,27 @@ SIEM・EDR のクエリ言語へ変換して使います。すべての指標は
 相関ファイル一つではなく **`sigma/` ツリー全体を変換して**参照が解けます（[Sigma テスト](../tests/sigma/) が
 まさにこの依存をアサートします）。
 
-- **[`correlation/kurogaki_enrich_scan_velocity.yml`](correlation/kurogaki_enrich_scan_velocity.yml)**:
-  *Enrichment Scan Velocity*。一つの送信元が短い窓の中で `kurogaki-enrich/1.0` プローブを浴びせる場合です
+- **[`correlation/liminwall_enrich_scan_velocity.yml`](correlation/liminwall_enrich_scan_velocity.yml)**:
+  *Enrichment Scan Velocity*。一つの送信元が短い窓の中で `liminwall-enrich/1.0` プローブを浴びせる場合です
   （エンリッチメントは同時実行数 4 で、レート制限なしに動きます）。単発ルールが見逃す速度を捉えます。`event_count`、
   `level: high`。
-- **[`correlation/kurogaki_enrich_fanout.yml`](correlation/kurogaki_enrich_fanout.yml)**: *Enrichment
+- **[`correlation/liminwall_enrich_fanout.yml`](correlation/liminwall_enrich_fanout.yml)**: *Enrichment
   Fan-Out*。一つの送信元がエンリッチメント User-Agent を、互いに異なる複数のホストへ広げる場合です。リクエスト量ではなく
   接触した互いに異なるホスト数が信号であり、資産一覧を機械的な速度でなぞる幅を捉えます。`value_count`、
   `level: high`。
-- **[`correlation/kurogaki_guard_block_burst.yml`](correlation/kurogaki_guard_block_burst.yml)**:
+- **[`correlation/liminwall_guard_block_burst.yml`](correlation/liminwall_guard_block_burst.yml)**:
   *Guard-Block Burst*。一つのホストでプラットフォームガードの統制マーカーが繰り返される場合です。マーカーを引用しただけの
-  文書ではなく、実際に動いている Kurogaki の実行が自分のガードに触れている状況を指します。`event_count`、
+  文書ではなく、実際に動いている Liminwall の実行が自分のガードに触れている状況を指します。`event_count`、
   `level: high`。
-- **[`correlation/kurogaki_guard_marker_then_destructive.yml`](correlation/kurogaki_guard_marker_then_destructive.yml)**:
+- **[`correlation/liminwall_guard_marker_then_destructive.yml`](correlation/liminwall_guard_marker_then_destructive.yml)**:
   *Guard Marker With Destructive Command*。ガードマーカーと破壊的コマンドが、一つのホストで一つの窓の中に一緒に
-  現れる場合です（防御ガイド第4.2節、多段階）。Kurogaki 固有のマーカーを、もともとは一般的な破壊的コマンドの信号と
+  現れる場合です（防御ガイド第4.2節、多段階）。Liminwall 固有のマーカーを、もともとは一般的な破壊的コマンドの信号と
   組み合わせるので特異度が上がります。`temporal`、`level: high`。
 
 閾値と窓は保守的な既定値なので、自分のベースラインに合わせて調整してください。純粋なウェブ多段階の場合（列挙 →
-プロービング → 認証）は、今も環境ごとの基本ルールが必要です。そのパターンは Kurogaki 固有の User-Agent 一つに
+プロービング → 認証）は、今も環境ごとの基本ルールが必要です。そのパターンは Liminwall 固有の User-Agent 一つに
 還元されないからです。出発点に使う一般的な行動ベースの基本テンプレートは [防御ガイド第4.2節](../../docs/security/defense.md)（[日本語](../../docs/security/defense.md)・[English](../../docs/security/defense-en.md)）に
-あり、Kurogaki のソースに根拠を置けないため、この検証済みツリーからは意図的に外しました。
+あり、Liminwall のソースに根拠を置けないため、この検証済みツリーからは意図的に外しました。
 
 ## 範囲と正直さ: 配備する前に読んでください
 
@@ -69,11 +69,11 @@ SIEM・EDR のクエリ言語へ変換して使います。すべての指標は
   指標がないからといって安全だという意味では**ありません**。長く残る信号は、`correlation/` ルールが基準にする
   行動です。一つの送信元が偵察から列挙、プロービング、認証・注入の試みへと続き、応答に適応し、休まず
   動く流れがそれです。
-- **破壊的コマンドのルールは一般的なハンティングです。** Kurogaki ガードの拒否一覧を反映しますが、同じコマンドを正当な
-  管理者も実行します。ヒットは手がかりとして扱い、自分の環境を許可リストで濾し、それだけで Kurogaki
+- **破壊的コマンドのルールは一般的なハンティングです。** Liminwall ガードの拒否一覧を反映しますが、同じコマンドを正当な
+  管理者も実行します。ヒットは手がかりとして扱い、自分の環境を許可リストで濾し、それだけで Liminwall
   だと断定しないでください。
 - **ポートとスキーマはネットワークではなくホストのフォレンジックです。** サーバーの既定ポート `:8787` と記録プロキシ
-  `127.0.0.1:8788`（`cmd/kurogaki/main.go`）、そして PostgreSQL の探索グラフスキーマは、疑わしいホストで直接
+  `127.0.0.1:8788`（`cmd/liminwall/main.go`）、そして PostgreSQL の探索グラフスキーマは、疑わしいホストで直接
   確認するほうがよいです。そのため騒がしいルールの代わりに [指標 CSV](../indicators/) と
   [ホストのトリアージスクリプト](../triage/) で提供します。
 - **`logsource` とフィールド名は一般値です。** ルールは一般的な `category`・`product` のログソースとフィールド名

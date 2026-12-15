@@ -1,7 +1,7 @@
 package filetools
 
 // norma v0.4.4 の tool/helpers.go と tool/tool.go から、道具が使う補助の関数を写したもの（Copyright
-// 2026 Autumn-27、Apache License 2.0。全文は LICENSE-APACHE-2.0）。kurogaki で変えたのは、パッケージの
+// 2026 Autumn-27、Apache License 2.0。全文は LICENSE-APACHE-2.0）。liminwall で変えたのは、パッケージの
 // 名前と、使う関数だけを残したこと。
 
 import (

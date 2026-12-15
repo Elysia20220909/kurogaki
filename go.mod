@@ -1,4 +1,4 @@
-module github.com/Elysia20220909/kurogaki
+module github.com/Elysia20220909/liminwall
 
 go 1.26.10
 

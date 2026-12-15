@@ -15,16 +15,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/pqarchive"
+	"github.com/Elysia20220909/liminwall/internal/containment/ice"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/pqarchive"
 )
 
 const (
 	iceEvidenceDirName      = "ice-evidence"
 	iceEvidenceIndexName    = "index.json"
 	iceEvidenceMaxIndex     = 200
-	iceRequirePQEvidenceVar = "KUROGAKI_ICE_REQUIRE_PQ_EVIDENCE"
+	iceRequirePQEvidenceVar = "LIMINWALL_ICE_REQUIRE_PQ_EVIDENCE"
 	keyDirPQPubKeyFilename  = "archive-pq.pub.pem"
 )
 
@@ -83,7 +83,7 @@ func writeFileAtomic0600(path string, data []byte) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".kurogaki-ice-ev-*")
+	tmp, err := os.CreateTemp(dir, ".liminwall-ice-ev-*")
 	if err != nil {
 		return err
 	}
@@ -121,8 +121,8 @@ func iceRequirePQEvidence() bool {
 }
 
 // ValidateICEStartupConfig fails fast at server startup when strict PQ evidence
-// mode (KUROGAKI_ICE_REQUIRE_PQ_EVIDENCE=1) is enabled without a valid recipient
-// public key in KUROGAKI_ARCHIVE_PQ_PUBKEY or <keyDir>/archive-pq.pub.pem.
+// mode (LIMINWALL_ICE_REQUIRE_PQ_EVIDENCE=1) is enabled without a valid recipient
+// public key in LIMINWALL_ARCHIVE_PQ_PUBKEY or <keyDir>/archive-pq.pub.pem.
 func ValidateICEStartupConfig(keyDir string) error {
 	if !iceRequirePQEvidence() {
 		return nil
@@ -140,7 +140,7 @@ func ValidateICEStartupConfig(keyDir string) error {
 }
 
 // resolveICEPQPublicKey looks up a recipient post-quantum HPKE public key from
-// (1) KUROGAKI_ARCHIVE_PQ_PUBKEY env var, or (2) <keyDir>/archive-pq.pub.pem.
+// (1) LIMINWALL_ARCHIVE_PQ_PUBKEY env var, or (2) <keyDir>/archive-pq.pub.pem.
 // The server only ever reads the public key; the private key stays offline.
 func (s *Server) resolveICEPQPublicKey() (pub *pqarchive.PublicKey, source string, err error) {
 	if strings.TrimSpace(os.Getenv(archivePQPubKeyVar)) != "" {
@@ -177,10 +177,10 @@ func (s *Server) icePQEvidenceStatus() (configured bool, suite string, source st
 
 // preserveICEEvidence writes an immutable point-in-time snapshot of the ICE
 // audit ledger and Liminal deception telemetry into <keyDir>/ice-evidence/
-// (outside browsable dataDir). When KUROGAKI_ARCHIVE_PQ_PUBKEY or
+// (outside browsable dataDir). When LIMINWALL_ARCHIVE_PQ_PUBKEY or
 // <keyDir>/archive-pq.pub.pem is available, the evidence bundle is encrypted
 // immediately with hybrid post-quantum HPKE (pqarchive.EncryptStream).
-// When KUROGAKI_ICE_REQUIRE_PQ_EVIDENCE=1 is set, plaintext fallback is refused
+// When LIMINWALL_ICE_REQUIRE_PQ_EVIDENCE=1 is set, plaintext fallback is refused
 // (fail-closed) if no valid public key is available.
 func (s *Server) preserveICEEvidence(level ice.Level, trigger, scope, target, reason string) (*ICEEvidenceRecord, error) {
 	dir := s.iceEvidenceDir()
@@ -190,7 +190,7 @@ func (s *Server) preserveICEEvidence(level ice.Level, trigger, scope, target, re
 	now := time.Now().UTC()
 	ts := now.Format(time.RFC3339Nano)
 	bundle := iceEvidenceBundle{
-		SchemaVersion: "kurogaki-ice-evidence/v1",
+		SchemaVersion: "liminwall-ice-evidence/v1",
 		GeneratedAt:   ts,
 		BuildVersion:  BuildVersion,
 		Trigger:       trigger,

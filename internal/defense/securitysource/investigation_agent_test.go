@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 func TestInvestigationAgentFiltersRemainLiteralAndScoped(t *testing.T) {

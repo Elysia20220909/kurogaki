@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // RFC 0006, second stage: the web-search API keys and the notification channel
@@ -364,7 +364,7 @@ func TestServerSealsChannelConfigAndAsksAgainAfterKeyChange(t *testing.T) {
 	if err != nil || !ch.ConfigUnreadable {
 		t.Fatalf("the channel should be unreadable for this server (err = %v)", err)
 	}
-	newNotifier(s2).stepRealtime(ctx, ch, 10, "https://kurogaki.example")
+	newNotifier(s2).stepRealtime(ctx, ch, 10, "https://liminwall.example")
 	var state, lastErr string
 	if err := m.pg.QueryRow(`SELECT state, COALESCE(last_error,'') FROM notification_deliveries WHERE channel_id=$1 AND event_id=$2`, id, eventID).Scan(&state, &lastErr); err != nil {
 		t.Fatal(err)

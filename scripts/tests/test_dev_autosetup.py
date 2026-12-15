@@ -23,7 +23,7 @@ spec.loader.exec_module(m)
 
 class SetupTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="kurogaki test ' $() ")
+        self.temp = tempfile.TemporaryDirectory(prefix="liminwall test ' $() ")
         self.addCleanup(self.temp.cleanup)
         self.repo = Path(self.temp.name)
         self.env = patch.dict(os.environ, {}, clear=True)
@@ -87,7 +87,7 @@ class SetupTests(unittest.TestCase):
             m.private_file(secret)
 
     def test_permissive_credentials_refused_without_chmod(self):
-        self.save(self.setup.credfile, {"username": "Kurogaki", "password": "secret"})
+        self.save(self.setup.credfile, {"username": "Liminwall", "password": "secret"})
         self.setup.credfile.chmod(0o644)
         self.setup.request = Mock(return_value={"initialized": True})
         with self.assertRaises(m.SetupError):
@@ -129,13 +129,13 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(self.setup.credfile.exists())
 
     def test_rerun_preserves_credentials_and_only_logs_in(self):
-        self.save(self.setup.credfile, {"username": "Kurogaki", "password": "existing"})
+        self.save(self.setup.credfile, {"username": "Liminwall", "password": "existing"})
         before = self.setup.credfile.read_bytes()
         self.setup.request = Mock(side_effect=[{"initialized": True}, {"token": "jwt"}])
         self.setup.admin()
         self.assertEqual(self.setup.credfile.read_bytes(), before)
         self.assertEqual(self.setup.request.call_args.args,
-                         ("/api/auth/login", {"username": "Kurogaki", "password": "existing"}))
+                         ("/api/auth/login", {"username": "Liminwall", "password": "existing"}))
 
     def test_initialized_without_credentials_does_not_generate_or_claim_login(self):
         self.setup.request = Mock(return_value={"initialized": True})
@@ -157,7 +157,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(self.setup.credfile.read_bytes(), before)
 
     def test_mismatched_pending_password_and_bad_login_fail(self):
-        self.save(self.setup.credfile, {"username": "Kurogaki", "password": "old"})
+        self.save(self.setup.credfile, {"username": "Liminwall", "password": "old"})
         self.setup.password = "new"
         self.setup.request = Mock(return_value={"initialized": False})
         with self.assertRaises(m.SetupError):
@@ -234,9 +234,9 @@ class SetupTests(unittest.TestCase):
 
     def test_postgres_uses_scram_checks_both_transports_and_no_shell(self):
         self.setup.pgbin = Path("/fake bin")
-        self.setup.db = {"kurogaki": "a" * 64}
+        self.setup.db = {"liminwall": "a" * 64}
         self.setup.sql = Mock(side_effect=[
-            f"{self.setup.pgdata}\t{self.setup.state / 'pg_hba.conf'}\t127.0.0.1", "0", "", "", "", "kurogaki"])
+            f"{self.setup.pgdata}\t{self.setup.state / 'pg_hba.conf'}\t127.0.0.1", "0", "", "", "", "liminwall"])
         calls = []
         def pg(name, *args, **kwargs):
             calls.append((name, args, kwargs))
@@ -258,9 +258,9 @@ class SetupTests(unittest.TestCase):
         self.assertTrue(all(kw["env"]["PGPASSFILE"] == "/dev/null" for kw in negative))
 
     def test_subprocess_errors_redact_secrets_and_child_env(self):
-        with patch.dict(os.environ, {"KUROGAKI_ADMIN_PASSWORD": "secret", "OPENAI_API_KEY": "api-key", "PGPASSWORD": "db"}):
+        with patch.dict(os.environ, {"LIMINWALL_ADMIN_PASSWORD": "secret", "OPENAI_API_KEY": "api-key", "PGPASSWORD": "db"}):
             setup = m.Setup(self.repo)
-        self.assertNotIn("KUROGAKI_ADMIN_PASSWORD", setup.env)
+        self.assertNotIn("LIMINWALL_ADMIN_PASSWORD", setup.env)
         self.assertNotIn("PGPASSWORD", setup.env)
         self.assertNotIn("OPENAI_API_KEY", setup.env)
         with patch.object(m.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "secret", "private-jwt")):
@@ -361,14 +361,14 @@ class SetupTests(unittest.TestCase):
         proc = self.repo / "proc-fixture"
         proc.mkdir()
         (proc / "stat").write_text("123 (name with spaces) " + " ".join(["S"] + ["0"] * 18 + ["999"]))
-        (proc / "cmdline").write_bytes(b"/kurogaki\0-addr\0" + b"127.0.0.1:8787\0")
-        (proc / "exe").symlink_to("/kurogaki")
+        (proc / "cmdline").write_bytes(b"/liminwall\0-addr\0" + b"127.0.0.1:8787\0")
+        (proc / "exe").symlink_to("/liminwall")
         with patch.object(m, "Path", return_value=proc):
             identity = m.process_identity(123)
             self.assertEqual(identity["pid"], 123)
             self.assertEqual(identity["start"], "999")
-            self.assertEqual(identity["exe"], "/kurogaki")
-            self.assertEqual(identity["cmdline"], ["/kurogaki", "-addr", "127.0.0.1:8787"])
+            self.assertEqual(identity["exe"], "/liminwall")
+            self.assertEqual(identity["cmdline"], ["/liminwall", "-addr", "127.0.0.1:8787"])
             with patch.object(m.os, "readlink", side_effect=PermissionError):
                 self.assertIsNone(m.process_identity(123))
 
@@ -448,7 +448,7 @@ class DockerCompatibilityTests(unittest.TestCase):
             old_jwt = (repo / ".local-runtime" / "jwt.key").read_bytes()
             run()
             self.assertEqual((repo / ".env.local").read_bytes(), old_env)
-            self.assertEqual(old_env.count(b"KUROGAKI_SETUP_TOKEN="), 1)
+            self.assertEqual(old_env.count(b"LIMINWALL_SETUP_TOKEN="), 1)
             self.assertEqual((repo / ".local-runtime" / "jwt.key").read_bytes(), old_jwt)
             self.assertEqual(stat.S_IMODE((repo / ".env.local").stat().st_mode), 0o600)
             calls = (repo / "calls").read_text().splitlines()

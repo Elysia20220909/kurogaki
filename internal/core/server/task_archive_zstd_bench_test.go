@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	pgdb "github.com/Elysia20220909/kurogaki/internal/core/db"
+	pgdb "github.com/Elysia20220909/liminwall/internal/core/db"
 	"github.com/klauspost/compress/zstd"
 )
 

@@ -20,7 +20,7 @@ import (
 // never reaches a substituted host and preserves the template host.
 
 func TestHTTPToolRejectsUserinfoInURLProperty(t *testing.T) {
-	t.Setenv("KUROGAKI_HTTP_TOOL_ALLOW_LOCAL", "1")
+	t.Setenv("LIMINWALL_HTTP_TOOL_ALLOW_LOCAL", "1")
 
 	var allowedHits, attackerHits atomic.Int32
 	allowed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

@@ -10,7 +10,7 @@
 // 不允许把 webhook URL 之类的东西缓存进实现自身的字段。
 package notify
 
-import "github.com/Elysia20220909/kurogaki/internal/core/locale"
+import "github.com/Elysia20220909/liminwall/internal/core/locale"
 
 // 渠道类型标识。取值同时是 notification_channels.kind 的合法集合，由 server 侧
 // 白名单校验（与 findings.status 同理，不用 DB CHECK，方便后续加渠道）。
