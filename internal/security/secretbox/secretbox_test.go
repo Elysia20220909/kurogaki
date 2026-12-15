@@ -338,4 +338,4 @@ func TestSealedFormatV2DomainSeparationAndDeterminism(t *testing.T) {
 	}
 }
 
-var knownAnswerDigest = []string{"8163e0f1", "01d8307c", "056d2d7a", "001c1d19", "4768bec8", "1145bbe4", "5522d70f", "78c3bd57"}
+var knownAnswerDigest = []string{"20f7b77a", "102d7095", "3841ab23", "edb474d2", "de92ed3d", "23b30156", "518d706d", "dddd5bc2"}

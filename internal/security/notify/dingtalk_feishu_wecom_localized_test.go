@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // asciiStatusChangeItem は漢字のない（ASCII）状態変更項目を作る。

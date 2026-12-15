@@ -9,8 +9,8 @@ import (
 
 	acperm "github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/ai/untrusted"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/ai/untrusted"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // compactIntents distills intents to {id, summary, state, asset_ids, parents,

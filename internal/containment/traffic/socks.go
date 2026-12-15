@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/torpolicy"
+	"github.com/Elysia20220909/liminwall/internal/containment/torpolicy"
 )
 
 // The SOCKS5 gate (RFC 0004, stage 3b). The command runner's network has no way out but this

@@ -17,8 +17,8 @@ import (
 	"time"
 
 	"github.com/Autumn-27/norma/hook"
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // PR #92: alwaysAsk に含まれる道具（delete_assets_by_host）は、承認ゲートの設定・

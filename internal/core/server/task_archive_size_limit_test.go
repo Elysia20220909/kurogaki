@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	pgdb "github.com/Elysia20220909/kurogaki/internal/core/db"
+	pgdb "github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // #98：ランナーを使う構成（RFC 0004）では、ランナーが data/tasks/<id> に、ディスクをほとんど使わない

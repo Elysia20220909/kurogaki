@@ -8,11 +8,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/closedloop"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/closedloop"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 )
 
 func (s *Server) registerClosedLoopLive(mux *http.ServeMux) {
@@ -206,7 +206,7 @@ func (s *Server) stopClosedLoopLive(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, c)
 }
 
-// This is the actual evidence path: a finished fresh Kurogaki execution, a pinned
+// This is the actual evidence path: a finished fresh Liminwall execution, a pinned
 // read-only source and bounded native audit/alert + structured shadow queries.
 // File mode consumes only the existing independently validated upload endpoint.
 func (s *Server) collectClosedLoopLive(w http.ResponseWriter, r *http.Request) {

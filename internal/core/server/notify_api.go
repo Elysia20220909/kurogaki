@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
 )
 
 // 本文件是推送功能的 HTTP 接口。全部路由挂在 requireAuth 之后（见 Handler()），
@@ -43,7 +43,7 @@ var (
 var (
 	notifyTestName    = locale.T("テストメッセージ · チャンネル設定は正常")
 	notifyTestClass   = locale.T("接続テスト")
-	notifyTestSummary = locale.T("Kurogaki の通知チャンネルのテストメッセージです。このメッセージを受け取れたなら、チャンネルの設定は正常です。")
+	notifyTestSummary = locale.T("Liminwall の通知チャンネルのテストメッセージです。このメッセージを受け取れたなら、チャンネルの設定は正常です。")
 )
 
 // notifyChannelDTO 是渠道的对外表述。
@@ -519,7 +519,7 @@ func notifyTestMessage(baseURL string) notify.Message {
 			VulnClass: notifyTestClass,
 			Severity:  "low",
 			Summary:   notifyTestSummary,
-			Assets:    []string{"kurogaki.example.com"},
+			Assets:    []string{"liminwall.example.com"},
 			DetailURL: baseURL,
 		}},
 		HomeURL: baseURL,

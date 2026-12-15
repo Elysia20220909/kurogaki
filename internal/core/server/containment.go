@@ -2,9 +2,9 @@ package server
 
 import (
 	"errors"
-	"github.com/Elysia20220909/kurogaki/internal/containment/containment"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/containment/containment"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
 	"log"
 	"net/http"
 	"net/netip"

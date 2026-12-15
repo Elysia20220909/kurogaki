@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // assetInterceptCandidates 提取一条待插入资产输入项的 域名/IP/URL 候选串，用于资产拦截匹配。

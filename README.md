@@ -1,6 +1,6 @@
 <div align="center">
 
-# Kurogaki — 黒柿（黒垣）
+# Liminwall
 
 **防御中心のセキュリティ運用・閉ループ検知検証（AegisLoop）・5 段階能動封じ込め（ICE）プラットフォーム**
 
@@ -10,7 +10,7 @@
 
 </div>
 
-**Kurogaki — 黒柿（黒垣）** は、インシデント調査・検知ルールの閉ループ検証（AegisLoop）・5 段階の能動封じ込め（Kurogaki ICE）・耐量子計算機暗号（PQC）を Go・Next.js・PostgreSQL の単一プラットフォームに統合した、防御中心のオープンソース・セキュリティ運用プロジェクトです。
+**Liminwall** は、インシデント調査・検知ルールの閉ループ検証（AegisLoop）・5 段階の能動封じ込め（Liminwall ICE）・耐量子計算機暗号（PQC）を Go・Next.js・PostgreSQL の単一プラットフォームに統合した、防御中心のオープンソース・セキュリティ運用プロジェクトです。
 
 - [利用ガイド](docs/guides/USER_GUIDE_JA.md)：診断・防御の検証・侵害調査の主な使用手順。
 - [由来と帰属（NOTICE）](NOTICE)：本プロジェクトの派生元（`Autumn-27/artex`・`jiwoochris/artex-ko`）と GNU AGPL-3.0 ライセンス上の帰属・改変告知。
@@ -26,12 +26,12 @@
 | 侵害調査 | 既定（脆弱性なしで始める案件）／全機能（脆弱性を起点にした調査） | ファイルまたは Splunk で過去のログの根拠を準備してから、AI 調査を明示的に開始 | 仮説・ログ検索・原文の確認・後続の計画、観測／推定／資料不足、調査履歴と原文のエクスポート |
 | 独立した Defensive 案件 | 既定 | 脆弱性なしで、対象・期間を指定し、ファイル／Splunk のログから案件を作成 | 不変のログの根拠とタイムライン、同じ読み取り専用の Planner/Worker 調査 |
 | 防御の検証 | 全機能 | 脆弱性を再検証し、その実行の監査・アラートのファイルまたは Splunk の結果と突き合わせる | 検知・遮断の状態、根拠の不足と確認すべき原因、改善前後の比較 |
-| 実際の実行ループ | 全機能 | 既存の脆弱性の実際の Kurogaki 再検証 → ファイル／Splunk の根拠を収集 → 候補ルールを保存 → 新しい検証 ID で実際に再実行 | 実行ごとの既存アラートの判定、同じ再実行ログでの基準・候補ルールの比較、ルールの revision・元データのハッシュ・履歴 |
+| 実際の実行ループ | 全機能 | 既存の脆弱性の実際の Liminwall 再検証 → ファイル／Splunk の根拠を収集 → 候補ルールを保存 → 新しい検証 ID で実際に再実行 | 実行ごとの既存アラートの判定、同じ再実行ログでの基準・候補ルールの比較、ルールの revision・元データのハッシュ・履歴 |
 | 選択式の AWS Windows ループ | 全機能 | PowerShell・スケジュールタスクのチェーンと通常業務の実行 → 複数ログ・実際のアラートの分析 → ルール改善 → 変種の再実行。既存の Atomic 探索にも対応 | 共通サンプルの検知・誤検知の前後比較、別の変種の結果、段階ごとの根拠と元データのエクスポート |
 | ログのルール評価 | 既定 | 改善用・評価用のラベル付きログを分離し、基準・候補ルールをオフラインで比較 | TP/FP/TN/FN・precision・recall・誤検知率、欠落フィールドと評価履歴 |
-| 脆弱性の点検（攻撃シミュレーション） | 全機能 | 既存の Kurogaki エージェントが、許可された対象を点検 | 脆弱性と再現の根拠 |
+| 脆弱性の点検（攻撃シミュレーション） | 全機能 | 既存の Liminwall エージェントが、許可された対象を点検 | 脆弱性と再現の根拠 |
 
-**日本語版の補足**：「ビルド」の列は、その行が動くビルドです。「既定」は引数なしの `./scripts/dev/local-start.sh`（防御専用）、「全機能」は `KUROGAKI_OFFENSIVE=1` を付けたビルドです。
+**日本語版の補足**：「ビルド」の列は、その行が動くビルドです。「既定」は引数なしの `./scripts/dev/local-start.sh`（防御専用）、「全機能」は `LIMINWALL_OFFENSIVE=1` を付けたビルドです。
 
 > **既定のビルドは防御専用です（[RFC 0003](docs/rfcs/0003-defense-only-build.md)）。**上の表のうち、既定で動くのは「侵害調査（脆弱性なしで始める Defensive 案件）」と「ログのルール評価」です。攻撃を実行する行（防御の検証、実際の実行ループ、AWS Windows ループ、脆弱性の点検）は、[全機能のビルド](#全機能のビルド攻撃シミュレーションを含む)でだけ動きます。以下の攻撃シミュレーションの説明は、全機能のビルドを前提にしています。
 
@@ -45,7 +45,7 @@
 
 ## 実際のウェブ画面
 
-> **画面についての注記**：以下の 6 枚は、現在の Kurogaki の日本語 UI を Mock プレビュー（`NEXT_PUBLIC_MOCK=1`、幅 1440 × 高さ 900）で 2026-12-10 に撮影した画面です。実際の診断や調査の結果ではありません。
+> **画面についての注記**：以下の 6 枚は、現在の Liminwall の日本語 UI を Mock プレビュー（`NEXT_PUBLIC_MOCK=1`、幅 1440 × 高さ 900）で 2026-12-10 に撮影した画面です。実際の診断や調査の結果ではありません。
 
 ### 既定のビルド（防御専用）
 
@@ -114,7 +114,7 @@
 
 #### 攻撃シミュレーション · 脆弱性診断（Offensive）
 
-防御を確かめるための攻撃シミュレーションとして、既存の Kurogaki のタスク・資産・脆弱性・トラフィックと、モデルの使用状況を維持しました。以下は、別のローカル演習で保存した診断の履歴です。
+防御を確かめるための攻撃シミュレーションとして、既存の Liminwall のタスク・資産・脆弱性・トラフィックと、モデルの使用状況を維持しました。以下は、別のローカル演習で保存した診断の履歴です。
 
 ![Offensive の診断状況：タスク・脆弱性・資産とアクティビティの記録](docs/evidence/images/aegisloop-offensive-2026-10-11.jpg)
 
@@ -125,14 +125,14 @@
 Docker Desktop または Docker Engine と Compose v2 が必要です。現在のソースをコンテナーの中でビルドするため、ホストに Go・Node.js を別途インストールする必要はありません。最初のビルドには、イメージ・依存関係のダウンロードのためのインターネット接続が必要です。
 
 ```sh
-git clone https://github.com/Elysia20220909/kurogaki.git kurogaki
-cd kurogaki
+git clone https://github.com/Elysia20220909/liminwall.git liminwall
+cd liminwall
 ./scripts/dev/local-start.sh
 ```
 
-1. [ローカルの初期設定](http://localhost:8787/setup/)で、**ご自身の管理者パスワード**を作成します。共有ログインや既定のパスワードは提供しません。画面では初期設定のトークンを求められます。`./scripts/dev/local-start.sh` で起動した場合は `.env.local` の `KUROGAKI_SETUP_TOKEN`、それ以外はサーバーのログに出た値です。
+1. [ローカルの初期設定](http://localhost:8787/setup/)で、**ご自身の管理者パスワード**を作成します。共有ログインや既定のパスワードは提供しません。画面では初期設定のトークンを求められます。`./scripts/dev/local-start.sh` で起動した場合は `.env.local` の `LIMINWALL_SETUP_TOKEN`、それ以外はサーバーのログに出た値です。
 2. 脆弱性の点検や AI 調査を使うときは、**システム → LLM 設定**で、ご自身の接続を設定します。リポジトリーには、プロバイダーの API キーは含まれません。
-3. ご自身が所有している、または点検の許可を得ている対象を登録します。標準のデプロイでは **Kurogaki と PostgreSQL** だけが起動し、演習の対象アプリや Splunk はインストールしません。
+3. ご自身が所有している、または点検の許可を得ている対象を登録します。標準のデプロイでは **Liminwall と PostgreSQL** だけが起動し、演習の対象アプリや Splunk はインストールしません。
 
 スクリプトが、DB のパスワードとログインの署名キーをローカルで生成します。アプリは [http://localhost:8787](http://localhost:8787) で開き、アプリ・記録プロキシのポートは、既定では `127.0.0.1` にのみ公開されます。すでに使用中のポートの変更や運用コマンドは、[ローカル実行の案内](docs/guides/local-development.md)にあります。
 
@@ -149,7 +149,7 @@ cd kurogaki
 ご自身が所有している、または点検の許可を得ている対象に攻撃シミュレーションを使うときは、全機能のイメージをビルドして起動します。
 
 ```sh
-KUROGAKI_OFFENSIVE=1 ./scripts/dev/local-start.sh
+LIMINWALL_OFFENSIVE=1 ./scripts/dev/local-start.sh
 ```
 
 この構成では、エージェントのコマンド（Bash、対話シェル、stdio の MCP サーバー、スクリプト型のカスタムツール）を、別のコンテナ（`runner`）で実行します。`runner` から外へ出る経路は、記録プロキシだけです。許可ルールの外への通信は、プロキシの設定を無視する道具（`nmap` など）でも出られません（[RFC 0004](docs/rfcs/0004-command-runner.md)）。これまでと、次の点が変わります。
@@ -161,21 +161,21 @@ KUROGAKI_OFFENSIVE=1 ./scripts/dev/local-start.sh
 - エージェントのファイルの道具（Read、Write など）が読み書きできるのは、タスクと会話の作業用フォルダーだけです。`skills` は読むだけです。
 - 外部のサービスにつなぐ MCP サーバーは、stdio ではなく http または sse で登録します。
 
-全機能のビルドでは、禁止された操作を試みたタスクを隔離し、断られた操作が続くタスクの通信を冷却してから隔離します（[RFC 0005](docs/rfcs/0005-task-quarantine.md)）。冷却と隔離に入る回数と時間は、サーバーの環境変数 `KUROGAKI_CONTAINMENT_WINDOW_MIN`・`KUROGAKI_CONTAINMENT_DENIALS`・`KUROGAKI_CONTAINMENT_COOLDOWN_MIN`・`KUROGAKI_CONTAINMENT_REPEAT_WINDOW_MIN`・`KUROGAKI_CONTAINMENT_REPEATS`・`KUROGAKI_CONTAINMENT_DURING` で変えられます。既定値と許容範囲は、RFC 0005 の「5b の設定と運用」にあります。範囲の外の値では、サーバーが起動しません。0 などで無効にはできません。`KUROGAKI_OFFENSIVE=1 ./scripts/dev/local-start.sh` の構成ファイル（`deploy/compose/local.yml`、`deploy/compose/runner.yml`）は、これらの変数をコンテナへ渡さないので、この構成では既定値で動きます。LLM の判断の試験（RFC 0005 の 5c）には、環境変数の設定はありません。
+全機能のビルドでは、禁止された操作を試みたタスクを隔離し、断られた操作が続くタスクの通信を冷却してから隔離します（[RFC 0005](docs/rfcs/0005-task-quarantine.md)）。冷却と隔離に入る回数と時間は、サーバーの環境変数 `LIMINWALL_CONTAINMENT_WINDOW_MIN`・`LIMINWALL_CONTAINMENT_DENIALS`・`LIMINWALL_CONTAINMENT_COOLDOWN_MIN`・`LIMINWALL_CONTAINMENT_REPEAT_WINDOW_MIN`・`LIMINWALL_CONTAINMENT_REPEATS`・`LIMINWALL_CONTAINMENT_DURING` で変えられます。既定値と許容範囲は、RFC 0005 の「5b の設定と運用」にあります。範囲の外の値では、サーバーが起動しません。0 などで無効にはできません。`LIMINWALL_OFFENSIVE=1 ./scripts/dev/local-start.sh` の構成ファイル（`deploy/compose/local.yml`、`deploy/compose/runner.yml`）は、これらの変数をコンテナへ渡さないので、この構成では既定値で動きます。LLM の判断の試験（RFC 0005 の 5c）には、環境変数の設定はありません。
 
 ソースから `-tags embedui,offensive` でビルドしたバイナリを、この構成なしで動かすと、エージェントのコマンドは実行されません（Linux 以外では起動しません）。開発やテストのために、サーバーと同じ場所でコマンドを実行するには、`hostexec` を足してビルドします。この場合、通信の出口は絞られません。
 
 ```sh
 cd web && NEXT_PUBLIC_OFFENSIVE=1 npm run build:static && cd ..
-go build -tags embedui,offensive,hostexec -o kurogaki ./cmd/kurogaki
+go build -tags embedui,offensive,hostexec -o liminwall ./cmd/liminwall
 ```
 
 フロントエンドを `web/out` からバックエンドへ埋め込む手順は、`scripts/release/build.sh` と[ローカル実行の案内](docs/guides/local-development.md)に従います。
 
 > **日本語版の補足**：全機能のビルドには、次の構成を足せます。どちらも任意で、指定しなければ使いません（[RFC 0004](docs/rfcs/0004-command-runner.md)）。
 
-- **ランナーの実行基盤を選ぶ：**`KUROGAKI_OFFENSIVE=1` に加えて `KUROGAKI_RUNNER_RUNTIME`（例：`runsc`）を指定すると、ランナーのコンテナを、その実行基盤で起動します。指定した実行基盤が Docker に登録されていないとき、または、起動後の実行基盤が指定と違うときは、動かしません。指定は、シェルの環境変数で行います（`.env.local` に書いた値は読みません）。`runsc`・Kata での動作は、まだ確かめていません。
-- **タスクごとにランナーのコンテナを分ける：**`KUROGAKI_OFFENSIVE=1 KUROGAKI_TASK_CONTAINERS=1 ./scripts/dev/local-start.sh` で起動すると、専用の起動役（`launcher`）が、タスクごとにランナーのコンテナを作ります。Docker のソケットを持つのは `launcher` のコンテナだけで、サーバーには渡しません。Docker のソケットは、ホストの管理者と同じ権限を持ちます。タスクのあいだの分離が要る環境でだけ、使ってください。
+- **ランナーの実行基盤を選ぶ：**`LIMINWALL_OFFENSIVE=1` に加えて `LIMINWALL_RUNNER_RUNTIME`（例：`runsc`）を指定すると、ランナーのコンテナを、その実行基盤で起動します。指定した実行基盤が Docker に登録されていないとき、または、起動後の実行基盤が指定と違うときは、動かしません。指定は、シェルの環境変数で行います（`.env.local` に書いた値は読みません）。`runsc`・Kata での動作は、まだ確かめていません。
+- **タスクごとにランナーのコンテナを分ける：**`LIMINWALL_OFFENSIVE=1 LIMINWALL_TASK_CONTAINERS=1 ./scripts/dev/local-start.sh` で起動すると、専用の起動役（`launcher`）が、タスクごとにランナーのコンテナを作ります。Docker のソケットを持つのは `launcher` のコンテナだけで、サーバーには渡しません。Docker のソケットは、ホストの管理者と同じ権限を持ちます。タスクのあいだの分離が要る環境でだけ、使ってください。
 
 ## 安全の仕組み
 
@@ -193,35 +193,35 @@ go build -tags embedui,offensive,hostexec -o kurogaki ./cmd/kurogaki
 | [0006](docs/rfcs/0006-secrets-at-rest.md) | 保存している秘密を暗号化する |
 | [0007](docs/rfcs/0007-password-hashing.md) | 管理者パスワードのハッシュを Argon2id にする |
 | [0008](docs/rfcs/0008-post-quantum.md) | 耐量子計算機暗号（Post-Quantum Cryptography）アップグレード |
-| [0009](docs/rfcs/0009-kurogaki-ice.md) | Kurogaki ICE — Active Intrusion Containment & Ejection |
+| [0009](docs/rfcs/0009-liminwall-ice.md) | Liminwall ICE — Active Intrusion Containment & Ejection |
 | [0010](docs/rfcs/0010-supply-chain.md) | 供給網の備え（SBOM・来歴証明・署名付きタグ・更新方針） |
-| [0011](docs/rfcs/0011-game-mode.md) | KUROGAKI // CONTAINMENT OPS — 本体内蔵の隔離シミュレーション防衛ゲームモード |
+| [0011](docs/rfcs/0011-game-mode.md) | LIMINWALL // CONTAINMENT OPS — 本体内蔵の隔離シミュレーション防衛ゲームモード |
 
 関連する文書：[通信の暗号](docs/security/transport-encryption.md) · [出口のファイアウォール（nftables）](docs/security/egress-firewall.md) · [ホワイトハット方針](docs/security/whitehat-policy.md) · [セキュリティポリシー](SECURITY.md)
 
 ## 設定
 
-**データベース**（`config.json`、または環境変数 `KUROGAKI_PG_DSN` で上書き）：
+**データベース**（`config.json`、または環境変数 `LIMINWALL_PG_DSN` で上書き）：
 
 ```json
 {
   "database": {
     "host": "127.0.0.1", "port": 5432,
-    "user": "kurogaki", "password": "yourpass",
-    "dbname": "kurogaki", "sslmode": "disable"
+    "user": "liminwall", "password": "yourpass",
+    "dbname": "liminwall", "sslmode": "disable"
   }
 }
 ```
 
-**LLM：** `export ANTHROPIC_API_KEY=sk-...`（または `OPENAI_API_KEY`）、あるいは UI の「LLM 設定」ページで入力します。任意の環境変数として、`KUROGAKI_LLM_PROVIDER` / `KUROGAKI_LLM_MODEL` / `KUROGAKI_LLM_BASE_URL` / `KUROGAKI_LLM_PROXY` を置けます。韓国産・オープンのモデルを使うには、OpenAI 互換の `KUROGAKI_LLM_BASE_URL` を指定してください。
+**LLM：** `export ANTHROPIC_API_KEY=sk-...`（または `OPENAI_API_KEY`）、あるいは UI の「LLM 設定」ページで入力します。任意の環境変数として、`LIMINWALL_LLM_PROVIDER` / `LIMINWALL_LLM_MODEL` / `LIMINWALL_LLM_BASE_URL` / `LIMINWALL_LLM_PROXY` を置けます。韓国産・オープンのモデルを使うには、OpenAI 互換の `LIMINWALL_LLM_BASE_URL` を指定してください。
 
 **並行性：**タスクごとに動かす worker エージェントの数は、「システム設定」で調整します（既定値 3）。
 
 **よく使う引数：** `./start.sh -addr :8787 -proxy :8788` の `-addr` はフロントエンドと API を開き、`-proxy` はトラフィック記録プロキシのポートです。
 
-**UI の言語：**`KUROGAKI_LOCALE`（既定は `ja`。廃止した `zh`・`ko` を指定しても日本語になります）。フロントエンドはビルド時、バックエンドは起動時に読み取ります。（**日本語版の補足**）
+**UI の言語：**`LIMINWALL_LOCALE`（既定は `ja`。廃止した `zh`・`ko` を指定しても日本語になります）。フロントエンドはビルド時、バックエンドは起動時に読み取ります。（**日本語版の補足**）
 
-リバースプロキシの後ろに置くときの設定（`KUROGAKI_ALLOWED_HOSTS`、`KUROGAKI_TRUSTED_PROXIES`、SSE のバッファリング）は、[デプロイとそのほかのインストール方法](docs/guides/deployment.md#リバースプロキシでのデプロイhttps--443-のみ開放)にあります。
+リバースプロキシの後ろに置くときの設定（`LIMINWALL_ALLOWED_HOSTS`、`LIMINWALL_TRUSTED_PROXIES`、SSE のバッファリング）は、[デプロイとそのほかのインストール方法](docs/guides/deployment.md#リバースプロキシでのデプロイhttps--443-のみ開放)にあります。
 
 ### モデルの選択と出力言語
 
@@ -255,12 +255,12 @@ cd web && npm run dev
 ```
 
 - 日本語の文言は `web/messages/ja.json` にあります。中国語カタログ `zh.json` と韓国語カタログ `ko.json` は削除しました。
-- バックエンドが返すエラー文言・調査レポートの定型文・ログ通知も日本語です。`KUROGAKI_LOCALE` が未設定でも、`ko` でも、未知の値でも、日本語として動作します。
+- バックエンドが返すエラー文言・調査レポートの定型文・ログ通知も日本語です。`LIMINWALL_LOCALE` が未設定でも、`ko` でも、未知の値でも、日本語として動作します。
 - エージェントの内部の推論プロンプトは、判断性能を保つため、言語によらず原文のままです。
 
 ## 防御・検知の資料
 
-このリポジトリーは、自律型 AI 攻撃を**防御する側**が、その動作原理を理解し、検知・遮断の能力を養えるように助けることを、目標にしています。後述の[システムアーキテクチャ](#システムアーキテクチャ)で説明する Kurogaki の動作を、**防御者の視点**に裏返して、何を観測し、どこを締めるべきかを整理したガイドを置いています。
+このリポジトリーは、自律型 AI 攻撃を**防御する側**が、その動作原理を理解し、検知・遮断の能力を養えるように助けることを、目標にしています。後述の[システムアーキテクチャ](#システムアーキテクチャ)で説明する Liminwall の動作を、**防御者の視点**に裏返して、何を観測し、どこを締めるべきかを整理したガイドを置いています。
 
 - **[自律型 AI 攻撃の防御・検知ガイド (docs/security/defense.md)](docs/security/defense.md)**（[英語版](docs/security/defense-en.md)）
   - 自律型 AI 攻撃が、従来のスキャナーと何が違うのか、なぜ検知が難しく、それでもどう検知するのか
@@ -271,8 +271,8 @@ cd web && npm run dev
 - **[Defense & Detection Guide (英語版 · docs/security/defense-en.md)](docs/security/defense-en.md)**：海外のチーム・協力者と共有できる、同じ内容の英語版です。
 - **[配布用の検知ルール (detections/README.md)](detections/README.md)**：上のガイドの指紋の検知を、すぐに使えるルールとして提供します。ホスト・ログ・SIEM の層は [Sigma](https://sigmahq.io) ルール（アトミック・相関、`sigma convert` で Splunk・Elasticsearch などに変換）に、ネットワークの層は、enrich のプローブと norma SDK の WebFetch の User-Agent を狙った [Suricata](https://suricata.io) ルールに、分けて収めました。
   - **[ATT&CK カバレッジレイヤー (detections/attack/README.md)](detections/attack/README.md)**：上のルールが狙う MITRE ATT&CK の技術を、[Navigator](https://mitre-attack.github.io/attack-navigator/) のレイヤー（JSON）にまとめ、どの攻撃行為にどのルールがかかるのかを、ひと目で見られるようにしました。技術は、ルールの `attack.*` タグからだけ取っており、推測で入れた項目はありません。
-  - **[機械が読める侵害指標のリスト (detections/indicators/README.md)](detections/indicators/README.md)**：Kurogaki が実際に出す固有の指紋を、CSV の1ファイル（`kurogaki_indicators.csv`）に集め、同じ指標を MISP のイベント（`kurogaki_indicators.misp.json`）としても併せて提供します。SIEM の参照テーブルや、脅威インテリジェンスのプラットフォーム（MISP 形式を受け取るもの）に、そのまま取り込める侵害指標（IoC）です。すべての値は、リポジトリーのソースで確認した文字列で、各行に、出典のファイルと検知ルールを併せて記しました。
-  - **[ホストのトリアージ(triage)スクリプト (detections/triage/README.md)](detections/triage/README.md)**：SIEM やネットワークセンサーなしで、不審なホスト1台のシェルの前に立つ対応者のための、読み取り専用のスクリプト [`kurogaki_host_triage.py`](detections/triage/kurogaki_host_triage.py) です。上のルールと同じ指紋を点検し、さらに、ログやネットワークでは観測されないために、侵害指標の CSV が意図的に Sigma ルールなしで置いている、3つのホスト・DB の指標（サーバーのリッスンポート、記録プロキシのエンドポイント、PostgreSQL の探索スキーマ）まで、ホストで直接確認します。追加のインストールなしで、標準ライブラリーだけで動作し、各発見は、対応する侵害指標の行と同じ限界を持つ、トリアージの手がかりにすぎず、それ自体で断定する根拠ではありません。
+  - **[機械が読める侵害指標のリスト (detections/indicators/README.md)](detections/indicators/README.md)**：Liminwall が実際に出す固有の指紋を、CSV の1ファイル（`liminwall_indicators.csv`）に集め、同じ指標を MISP のイベント（`liminwall_indicators.misp.json`）としても併せて提供します。SIEM の参照テーブルや、脅威インテリジェンスのプラットフォーム（MISP 形式を受け取るもの）に、そのまま取り込める侵害指標（IoC）です。すべての値は、リポジトリーのソースで確認した文字列で、各行に、出典のファイルと検知ルールを併せて記しました。
+  - **[ホストのトリアージ(triage)スクリプト (detections/triage/README.md)](detections/triage/README.md)**：SIEM やネットワークセンサーなしで、不審なホスト1台のシェルの前に立つ対応者のための、読み取り専用のスクリプト [`liminwall_host_triage.py`](detections/triage/liminwall_host_triage.py) です。上のルールと同じ指紋を点検し、さらに、ログやネットワークでは観測されないために、侵害指標の CSV が意図的に Sigma ルールなしで置いている、3つのホスト・DB の指標（サーバーのリッスンポート、記録プロキシのエンドポイント、PostgreSQL の探索スキーマ）まで、ホストで直接確認します。追加のインストールなしで、標準ライブラリーだけで動作し、各発見は、対応する侵害指標の行と同じ限界を持つ、トリアージの手がかりにすぎず、それ自体で断定する根拠ではありません。
   - 上のルール・レイヤー・指標と、ホストのトリアージスクリプトの自己テストは、すべてリポジトリーのテスト（[detections/tests/README.md](detections/tests/README.md)）で再実行して検証します。動かせない検知ルールは、主張にすぎないという原則に従います。
 
 > この資料は、これからも補強されます。補うべき検知ルール・ハードニングの項目は、Issue で提案してください。ルールを直接送るときは、[コントリビューションガイドの「検知ルール・検知テストへのコントリビューション」の節](CONTRIBUTING.md#検知ルール検知テストへのコントリビューション)にまとめた約束（観測できる事実に根拠を置く、限界を明記する、静的検証に通る、再現できるテストを添える）に従ってください。
@@ -319,7 +319,7 @@ cd web && npm run dev
 
 ## システムアーキテクチャ
 
-Kurogaki は、**LLM マルチエージェントが駆動する、自律型の侵入システム**です。Go の単一バックエンド（Next.js のフロントエンドを内蔵）に PostgreSQL を使い、エージェントの機能は [`norma`](https://github.com/Autumn-27/norma) SDK が提供します。核心は、**二重グラフ構造**と、それを取り巻く2つの自律性の仕組み（worker 間の過程単位の情報交換、planner の複数ラウンドの共有 todolist）です。
+Liminwall は、**LLM マルチエージェントが駆動する、自律型の侵入システム**です。Go の単一バックエンド（Next.js のフロントエンドを内蔵）に PostgreSQL を使い、エージェントの機能は [`norma`](https://github.com/Autumn-27/norma) SDK が提供します。核心は、**二重グラフ構造**と、それを取り巻く2つの自律性の仕組み（worker 間の過程単位の情報交換、planner の複数ラウンドの共有 todolist）です。
 
 全体の階層、二重グラフ構造、エンジンと意図のライフサイクル、worker のあいだの情報交換、planner の共有 todolist の説明と図は、[システムアーキテクチャ（docs/guides/architecture.md）](docs/guides/architecture.md)にあります。
 
@@ -336,7 +336,7 @@ Kurogaki は、**LLM マルチエージェントが駆動する、自律型の�
 docker compose --env-file .env.local -f deploy/compose/local.yml stop
 ```
 
-統合テストは `kurogaki-purple-test` プロジェクトの一時的な DB を使い、終了後にテスト用のコンテナーを片付けます。実際の LLM キーや本番の Splunk アカウントなしで実行できます。`scripts/dev/local-start.sh` は、UI の静的ビルドと Go のビルドを行います。[デプロイ・新規チェックアウトの検証手順](docs/guides/release.md)には、機密・本番データを除外する基準と、再現のコマンドをまとめています。
+統合テストは `liminwall-purple-test` プロジェクトの一時的な DB を使い、終了後にテスト用のコンテナーを片付けます。実際の LLM キーや本番の Splunk アカウントなしで実行できます。`scripts/dev/local-start.sh` は、UI の静的ビルドと Go のビルドを行います。[デプロイ・新規チェックアウトの検証手順](docs/guides/release.md)には、機密・本番データを除外する基準と、再現のコマンドをまとめています。
 
 ## 開発
 
@@ -346,18 +346,18 @@ docker compose --env-file .env.local -f deploy/compose/local.yml stop
 ./scripts/dev/dev.sh    # バックエンド(:8787) + トラフィックプロキシ(:8788) + フロントエンド next dev(:5173) → http://localhost:5173
 ```
 
-- バックエンド：`go run ./cmd/kurogaki`（`-tags embedui` がなければ、フロントエンドを内蔵しません）
+- バックエンド：`go run ./cmd/liminwall`（`-tags embedui` がなければ、フロントエンドを内蔵しません）
 - フロントエンド：`cd web && npm run dev`（`/api` をバックエンドへプロキシ、ホットリロード）
 - テスト：`go test $(./scripts/ci/go-packages.sh)`（`./...` と同じパッケージを、`web/node_modules` を歩かずに並べます）
 - Mock のプレビュー（バックエンドなし）：`cd web && NEXT_PUBLIC_MOCK=1 npm run dev`（Mock のデモデータは日本語で、攻撃シミュレーション側だけです。調査・ログ接続・改善サイクルは空で表示します）
 
-リポジトリは役割・種類別に整理されています（詳細は [文書の目次](docs/README.md#リポジトリ構成役割種類別)）：`cmd/kurogaki/`（入口）、`internal/{core,defense,containment,ai,security}/`（Go パッケージ）、`web/`（Next.js UI）、`deploy/{compose,docker,nftables,seccomp}/`（実行・配備定義）、`scripts/{ci,dev,release,lab,ops,tests}/`（スクリプト）、`docs/{guides,security,lab,project,rfcs,examples,evidence}/`（文書）、`detections/`（検知ルール・検証テスト）。
+リポジトリは役割・種類別に整理されています（詳細は [文書の目次](docs/README.md#リポジトリ構成役割種類別)）：`cmd/liminwall/`（入口）、`internal/{core,defense,containment,ai,security}/`（Go パッケージ）、`web/`（Next.js UI）、`deploy/{compose,docker,nftables,seccomp}/`（実行・配備定義）、`scripts/{ci,dev,release,lab,ops,tests}/`（スクリプト）、`docs/{guides,security,lab,project,rfcs,examples,evidence}/`（文書）、`detections/`（検知ルール・検証テスト）。
 
 変更履歴は [CHANGELOG.md](CHANGELOG.md)、ローカル実行とテストの詳細は [docs/guides/local-development.md](docs/guides/local-development.md) を参照してください。
 
 ## 由来と帰属
 
-**Kurogaki — 黒柿（黒垣）** は、GNU AGPL-3.0 の下で公開されている上流オープンソースプロジェクトを起点に、防御中心アーキテクチャ・閉ループ検知検証（AegisLoop）・耐量子計算機暗号（RFC 0008）・能動封じ込め（Kurogaki ICE、RFC 0009）・供給網保護（RFC 0010）・隔離防衛シミュレーション訓練モード（RFC 0011）を加えて独自に発展させた独立プロジェクトです。
+**Liminwall** は、GNU AGPL-3.0 の下で公開されている上流オープンソースプロジェクトを起点に、防御中心アーキテクチャ・閉ループ検知検証（AegisLoop）・耐量子計算機暗号（RFC 0008）・能動封じ込め（Liminwall ICE、RFC 0009）・供給網保護（RFC 0010）・隔離防衛シミュレーション訓練モード（RFC 0011）を加えて独自に発展させた独立プロジェクトです。
 
 - **帰属・改変告知（GNU AGPL-3.0 §5(a)）**：詳細はリポジトリルートの [`NOTICE`](NOTICE) と [`LICENSE`](LICENSE) を参照してください。
 - **派生元プロジェクト**：
@@ -373,7 +373,7 @@ docker compose --env-file .env.local -f deploy/compose/local.yml stop
 >
 > **このリポジトリーは、権限を得た環境で、防御と検知の能力を養う目的にのみ使うことを前提に公開しています。**
 >
-> Kurogaki の全機能ビルドには自律型の診断・攻撃シミュレーション機能が含まれており、悪用による被害は大きくなります。2026年10月には、派生元プロジェクト（ARTEX）が韓国の金融機関に対する個人情報流出攻撃に悪用された形跡を調査当局が把握したと報じられました。Kurogaki を公開する目的は攻撃を助けることにはなく、防御する側が自律型 AI 攻撃の動作原理を理解し、検知・遮断・封じ込め能力を備えられるようにすることにあります。
+> Liminwall の全機能ビルドには自律型の診断・攻撃シミュレーション機能が含まれており、悪用による被害は大きくなります。2026年10月には、派生元プロジェクト（ARTEX）が韓国の金融機関に対する個人情報流出攻撃に悪用された形跡を調査当局が把握したと報じられました。Liminwall を公開する目的は攻撃を助けることにはなく、防御する側が自律型 AI 攻撃の動作原理を理解し、検知・遮断・封じ込め能力を備えられるようにすることにあります。
 >
 > - **許可のない使用は、違法になりえます。**ご自身が所有している、または書面で明示的な許可を得た対象でない限り、いかなるシステムに対しても、スキャン・探知・エクスプロイトを実行しないでください。日本では、アクセス制御に係る他人の識別符号を入力するか、その制限を免れる情報または指令を入力して、権限なくコンピューターを利用できる状態にする行為は、**不正アクセス行為の禁止等に関する法律**に抵触しえます。業務に使うコンピューターを損壊し、または意図に反する動作をさせて業務を妨害する行為は、**刑法**第234条の2（電子計算機損壊等業務妨害）に抵触しえます。個人情報を取り扱うときは、**個人情報の保護に関する法律**が適用される範囲で扱ってください。
 > - **本番のサービスや他人の資産を対象にしないでください。**学習・研究、およびご自身が所有するローカルの隔離環境（OWASP Juice Shop・DVWA のように、意図的に脆弱に作られた環境）でのみ、検証してください。
@@ -383,7 +383,7 @@ docker compose --env-file .env.local -f deploy/compose/local.yml stop
 
 > 📘 本プロジェクトの目的・「ホワイト」の基準・許容される利用と禁止事項・責任ある開示は、[ホワイトハット方針](docs/security/whitehat-policy.md) にまとめています。能動的な操作を行う前に、まずこちらをお読みください。
 
-Kurogaki は、**ご自身が所有している、または書面で明示的な許可を得た対象に対してだけ**使えます。許可の範囲を超えたスキャン・探知・エクスプロイトは、違法になりえます。下は、この文が述べる行為に対応する日本の法令の要旨です。すべてのスキャンが直ちに犯罪になる、という読み方はしないでください。対象の所在地の法令も、別に確認してください。
+Liminwall は、**ご自身が所有している、または書面で明示的な許可を得た対象に対してだけ**使えます。許可の範囲を超えたスキャン・探知・エクスプロイトは、違法になりえます。下は、この文が述べる行為に対応する日本の法令の要旨です。すべてのスキャンが直ちに犯罪になる、という読み方はしないでください。対象の所在地の法令も、別に確認してください。
 
 - 電気通信回線を通じて、アクセス制御機能に係る他人の識別符号を入力するか、その制限を免れる情報または指令を入力し、権限なくそのコンピューターを利用できる状態にする行為は、**不正アクセス行為の禁止等に関する法律**（不正アクセス禁止法。平成11年法律第128号）が禁じています。この法律は、アクセス制御を伴わないポートスキャン一般を、条文上そのまま犯罪としているわけではありません。
 - 人の業務に使用するコンピューターもしくはその電磁的記録を損壊し、またはコンピューターに虚偽の情報もしくは不正な指令を与えるなどして意図に反する動作をさせ、業務を妨害する行為は、**刑法**第234条の2（電子計算機損壊等業務妨害）に抵触しえます。
@@ -411,7 +411,7 @@ Kurogaki は、**ご自身が所有している、または書面で明示的な
 
 `internal/ai/webfetch/` のコードは、[norma](https://github.com/Autumn-27/norma)（Copyright 2026 Autumn-27、Apache License 2.0）の一部を写して変えたものです。Apache License 2.0 の全文は [internal/ai/webfetch/LICENSE-APACHE-2.0](internal/ai/webfetch/LICENSE-APACHE-2.0) にあります。
 
-誰でも自由に使用・改変・配布できますが、**派生物も同じく AGPL-3.0 で公開する必要があります。**特に、このプロジェクトを改変して**ネットワークを通じて（例：オンラインサービスとして配布して）ユーザーに提供する場合は、そのユーザーに、対応する完全なソースコードを公開しなければなりません。**Kurogaki も AGPL-3.0 をそのまま維持し、派生元の帰属を [`NOTICE`](NOTICE) に明記しています。
+誰でも自由に使用・改変・配布できますが、**派生物も同じく AGPL-3.0 で公開する必要があります。**特に、このプロジェクトを改変して**ネットワークを通じて（例：オンラインサービスとして配布して）ユーザーに提供する場合は、そのユーザーに、対応する完全なソースコードを公開しなければなりません。**Liminwall も AGPL-3.0 をそのまま維持し、派生元の帰属を [`NOTICE`](NOTICE) に明記しています。
 
 > ⚠️ **重要：**オープンソースライセンス自体は、ソフトウェアの使用目的を制限しません。下の「使用の制限」と「免責」は、原作者がユーザーに追加で求める取り決めであり、厳粛な告知ですので、必ず守ってください。
 

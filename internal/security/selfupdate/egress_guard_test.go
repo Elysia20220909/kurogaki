@@ -3,7 +3,7 @@ package selfupdate
 import (
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/egresstest"
+	"github.com/Elysia20220909/liminwall/internal/containment/egresstest"
 )
 
 // TestMain (exchange_test.go) runs the package under egresstest, so a test that

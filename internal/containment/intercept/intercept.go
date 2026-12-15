@@ -24,8 +24,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // ユーザーに見えるインターセプトの判定・承認メッセージ（日本語）。judge の判定結果とルールメッセージは

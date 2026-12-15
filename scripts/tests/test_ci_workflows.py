@@ -1,6 +1,6 @@
 """CI のワークフローが、待ち時間を縮める設定を保ったまま、検査を落としていないことを確かめる。
 
-- web：ビルドの中の型検査を飛ばす（KUROGAKI_SKIP_BUILD_TYPECHECK=1）なら、同じジョブで先に
+- web：ビルドの中の型検査を飛ばす（LIMINWALL_SKIP_BUILD_TYPECHECK=1）なら、同じジョブで先に
   `next typegen` と `tsc --noEmit` を動かしていること。飛ばしたまま tsc の段だけを消すと落ちる。
 - web：Next.js のビルドのキャッシュ（web/.next/cache）を持ち越していること。
 - go：パッケージごとの DB のテストを、並べて動かす手順（scripts/ci/ci-go-test-packages.sh）で動かすこと。
@@ -14,7 +14,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
-SKIP = "KUROGAKI_SKIP_BUILD_TYPECHECK"
+SKIP = "LIMINWALL_SKIP_BUILD_TYPECHECK"
 
 
 def jobs(path):

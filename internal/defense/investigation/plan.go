@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // BuildPlan uses documented templates. Finding text only selects a family; it
@@ -26,7 +26,7 @@ func BuildPlan(f FindingContext) Plan {
 		{Title: locale.T("CTID 脆弱性マッピング方法論"), URL: "https://ctid.mitre.org/mappings/about/methodology/cve-methodology/"},
 		{Title: "NIST SP 800-61r3", URL: "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-61r3.pdf"},
 	}
-	base := Hypothesis{ID: "path_access", Title: locale.T("脆弱なパスへのアクセスの痕跡"), Statement: locale.T("脆弱なパスが調査期間中にリクエストされた可能性があります。アクセス記録だけでは、悪用の成否や侵害を確定しません。"), Preconditions: []string{locale.T("調査当時も、その資産・パスに脆弱性が存在していたかを確認する")}, RequiredLogs: []string{locale.T("Web サーバーまたはリバースプロキシのリクエストログ")}, RequiredFields: []string{locale.T("時刻"), locale.T("対象資産"), locale.T("リクエストパス")}, Hunt: locale.T("選択した資産・期間・パスに一致するリクエストを探し、既知の Kurogaki 検証リクエストは別に表示します。"), BenignAlternatives: []string{locale.T("管理者・ユーザーによる通常のアクセス"), locale.T("承認済みの脆弱性点検"), locale.T("検索エンジンや監視のリクエスト")}, NextSteps: []string{locale.T("当時の公開状況とアクセス制御設定を確認する"), locale.T("元のリクエストのメソッド・セッション・応答を、承認済みの点検スケジュールと照合する")}, References: refs}
+	base := Hypothesis{ID: "path_access", Title: locale.T("脆弱なパスへのアクセスの痕跡"), Statement: locale.T("脆弱なパスが調査期間中にリクエストされた可能性があります。アクセス記録だけでは、悪用の成否や侵害を確定しません。"), Preconditions: []string{locale.T("調査当時も、その資産・パスに脆弱性が存在していたかを確認する")}, RequiredLogs: []string{locale.T("Web サーバーまたはリバースプロキシのリクエストログ")}, RequiredFields: []string{locale.T("時刻"), locale.T("対象資産"), locale.T("リクエストパス")}, Hunt: locale.T("選択した資産・期間・パスに一致するリクエストを探し、既知の Liminwall 検証リクエストは別に表示します。"), BenignAlternatives: []string{locale.T("管理者・ユーザーによる通常のアクセス"), locale.T("承認済みの脆弱性点検"), locale.T("検索エンジンや監視のリクエスト")}, NextSteps: []string{locale.T("当時の公開状況とアクセス制御設定を確認する"), locale.T("元のリクエストのメソッド・セッション・応答を、承認済みの点検スケジュールと照合する")}, References: refs}
 	hs := []Hypothesis{base}
 	switch family {
 	case "information_exposure":

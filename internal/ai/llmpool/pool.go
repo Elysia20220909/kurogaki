@@ -13,7 +13,7 @@ import (
 
 	"github.com/Autumn-27/norma/llm"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // Member is one LLM profile in the chain, already built into a provider (wrapped

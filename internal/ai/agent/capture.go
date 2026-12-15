@@ -9,10 +9,10 @@ import (
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
-	"github.com/Elysia20220909/kurogaki/internal/ai/sidequestion"
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/ai/sidequestion"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // captureRun drives one agent turn-to-completion over Session.Prompt and emits a

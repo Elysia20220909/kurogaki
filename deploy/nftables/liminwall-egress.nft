@@ -1,0 +1,45 @@
+#!/usr/sbin/nft -f
+# liminwall のコンテナから外へ出る通信を、Docker のホストで絞る。許可した宛先のほかは断る。
+# 使い方と限界は docs/security/egress-firewall.md。テストは scripts/lab/test-egress-firewall.sh。
+#
+# このファイルは、自分のテーブル（inet liminwall_egress）だけを作り直す。Docker やほかの
+# ルールには触れない。ここで断った通信は、ほかのテーブルが通していても通らない。
+
+table inet liminwall_egress
+delete table inet liminwall_egress
+
+table inet liminwall_egress {
+	# liminwall のコンテナがいるネットワーク。次のコマンドで調べて、書き換える：
+	#   docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' $(docker network ls -q -f name=liminwall)
+	# 空のままだと、何も絞られない。
+	set liminwall_nets {
+		type ipv4_addr
+		flags interval
+		elements = { 172.31.254.0/24, 172.31.255.0/24 }
+	}
+
+	# 通す宛先：標的と、LLM の API など。アドレスか範囲で書く（名前は書けない）。
+	set allowed {
+		type ipv4_addr
+		flags interval
+	}
+
+	chain guard {
+		ct state established,related accept
+		ip daddr @allowed accept
+		limit rate 10/minute log prefix "liminwall-egress-drop "
+		counter reject with icmpx admin-prohibited
+	}
+
+	# コンテナから、外やほかのネットワークへ。コンテナどうし（同じ範囲の中）は通す。
+	chain forward {
+		type filter hook forward priority -10; policy accept;
+		ip saddr @liminwall_nets ip daddr != @liminwall_nets jump guard
+	}
+
+	# コンテナから、ホスト自身のサービスへ。
+	chain input {
+		type filter hook input priority -10; policy accept;
+		ip saddr @liminwall_nets jump guard
+	}
+}

@@ -1,5 +1,5 @@
 #!/bin/sh
-# deploy/nftables/kurogaki-egress.nft のテスト：kurogaki のコンテナ役から、許可した宛先のほかへは
+# deploy/nftables/liminwall-egress.nft のテスト：liminwall のコンテナ役から、許可した宛先のほかへは
 # 出られないこと。権限なしの隔離した名前空間の中に、小さなネットワークを作って確かめる。
 # この機械のファイアウォールとネットワークは変えない。root も Docker もいらない。
 #
@@ -8,13 +8,13 @@
 #                                                 コンテナ役の中で、コマンドを実行する
 #
 #   fw（この名前空間。ルールを置く）
-#    ├─ srv 172.31.254.2    kurogaki のコンテナ役
+#    ├─ srv 172.31.254.2    liminwall のコンテナ役
 #    ├─ tgt 203.0.113.10    許可した標的の役（203.0.113.11 は、同じ機械の許可していないアドレス）
 #    └─ lan 192.168.50.10   LAN の機器の役（169.254.169.254 も持つ）
 set -eu
 PATH=$PATH:/usr/sbin:/sbin
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-rules=${KUROGAKI_EGRESS_RULES:-$root/deploy/nftables/kurogaki-egress.nft}
+rules=${LIMINWALL_EGRESS_RULES:-$root/deploy/nftables/liminwall-egress.nft}
 
 if [ "${1:-}" != --inside ]; then
   for c in unshare ip nft curl python3; do
@@ -68,10 +68,10 @@ expect '基準：コンテナ役から、メタデータのアドレスに届く
 expect '基準：コンテナ役から、ホストのサービスに届く' yes srv 172.31.254.1
 
 nft -f "$rules"
-nft flush set inet kurogaki_egress kurogaki_nets
-nft add element inet kurogaki_egress kurogaki_nets '{ 172.31.254.0/24 }'
-nft flush set inet kurogaki_egress allowed
-nft add element inet kurogaki_egress allowed '{ 203.0.113.10 }'
+nft flush set inet liminwall_egress liminwall_nets
+nft add element inet liminwall_egress liminwall_nets '{ 172.31.254.0/24 }'
+nft flush set inet liminwall_egress allowed
+nft add element inet liminwall_egress allowed '{ 203.0.113.10 }'
 
 expect 'コンテナ役から、許可した標的に届く' yes srv 203.0.113.10
 expect 'コンテナ役から、許可していないアドレスに届かない' no srv 203.0.113.11

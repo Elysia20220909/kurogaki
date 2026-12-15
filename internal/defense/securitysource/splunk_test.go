@@ -25,7 +25,7 @@ func sourceFixture(t *testing.T, h http.HandlerFunc) (Config, Credentials) {
 	}))
 	t.Cleanup(s.Close)
 	fp := sha256.Sum256(s.Certificate().Raw)
-	return Config{BaseURL: s.URL, Index: "security", AuditSourcetype: "app:audit", AlertSourcetype: "waf:alert", CorrelationField: "kurogaki_verification_id", ActionField: "action", TLSFingerprint: hex.EncodeToString(fp[:])}, Credentials{Username: "reader", Password: "test-only"}
+	return Config{BaseURL: s.URL, Index: "security", AuditSourcetype: "app:audit", AlertSourcetype: "waf:alert", CorrelationField: "liminwall_verification_id", ActionField: "action", TLSFingerprint: hex.EncodeToString(fp[:])}, Credentials{Username: "reader", Password: "test-only"}
 }
 
 const testCorrelation = "bbbbbbbb-aaaa-cccc-dddd-eeeeeeeeeeee"
@@ -35,7 +35,7 @@ func sourceQuery() Query {
 	return Query{CorrelationID: testCorrelation, Start: end.Add(-time.Minute), End: end}
 }
 func resultLine(t time.Time, correlation, action string) string {
-	raw, _ := json.Marshal(map[string]any{"_time": t.Format("2006-01-02T15:04:05.000000-0700"), "_cd": "1:2", "_raw": fmt.Sprintf(`{"kurogaki_verification_id":%q,"action":%q}`, correlation, action)})
+	raw, _ := json.Marshal(map[string]any{"_time": t.Format("2006-01-02T15:04:05.000000-0700"), "_cd": "1:2", "_raw": fmt.Sprintf(`{"liminwall_verification_id":%q,"action":%q}`, correlation, action)})
 	return `{"preview":false,"lastrow":true,"result":` + string(raw) + "}\n"
 }
 
@@ -55,10 +55,10 @@ func TestPurpleSourceFetchPinnedTLSAndRealQuery(t *testing.T) {
 		if r.Form.Get("output_time_format") != "%Y-%m-%dT%H:%M:%S.%6N%z" {
 			t.Error("export can return an ambiguous timezone abbreviation")
 		}
-		if !strings.Contains(search, `where 'kurogaki_verification_id' = "`+testCorrelation+`"`) || r.Form.Get("earliest_time") == "" || r.Form.Get("latest_time") == "" || strings.Contains(search, "collect ") {
+		if !strings.Contains(search, `where 'liminwall_verification_id' = "`+testCorrelation+`"`) || r.Form.Get("earliest_time") == "" || r.Form.Get("latest_time") == "" || strings.Contains(search, "collect ") {
 			t.Errorf("unbounded or wrong query %s", search)
 		}
-		for _, field := range []string{"kurogaki_verification_id", "action"} {
+		for _, field := range []string{"liminwall_verification_id", "action"} {
 			if !strings.Contains(search, fmt.Sprintf(`"%s"=mvdedup('%s')`, field, field)) {
 				t.Errorf("automatic and explicit JSON extraction can duplicate %s: %s", field, search)
 			}
@@ -95,7 +95,7 @@ func TestPurpleSourceSplunkExportTimePreservesOffsetAndScope(t *testing.T) {
 			t.Fatal("ambiguous or multivalued export time accepted")
 		}
 	}
-	c := Config{Index: "x", CorrelationField: "kurogaki_verification_id", ActionField: "action"}
+	c := Config{Index: "x", CorrelationField: "liminwall_verification_id", ActionField: "action"}
 	q := Query{CorrelationID: testCorrelation, Start: want.Add(-time.Second), End: want.Add(time.Second)}
 	for _, at := range []time.Time{q.Start.Add(-time.Microsecond), q.End} {
 		out := &Evidence{Events: []Event{}, Complete: true, Warnings: []string{}}
@@ -124,8 +124,8 @@ func TestPurpleSourceConflictingMultivalueFieldsStayInconclusive(t *testing.T) {
 			c, auth := sourceFixture(t, func(w http.ResponseWriter, r *http.Request) {
 				row, err := json.Marshal(map[string]any{
 					"_time": q.Start.Add(time.Second).Format(time.RFC3339Nano), "_cd": "1:2",
-					"kurogaki_verification_id": tc.correlation, "action": tc.action,
-					"_raw": fmt.Sprintf(`{"kurogaki_verification_id":%q,"action":"blocked"}`, testCorrelation),
+					"liminwall_verification_id": tc.correlation, "action": tc.action,
+					"_raw": fmt.Sprintf(`{"liminwall_verification_id":%q,"action":"blocked"}`, testCorrelation),
 				})
 				if err != nil {
 					t.Fatal(err)
@@ -184,7 +184,7 @@ func TestPurpleSourceRefusesWrongCertificateAndRedirects(t *testing.T) {
 }
 func TestPurpleSourceIncompleteAndUncorrelatedEvidence(t *testing.T) {
 	q := sourceQuery()
-	c := Config{Index: "x", CorrelationField: "kurogaki_verification_id", ActionField: "action"}
+	c := Config{Index: "x", CorrelationField: "liminwall_verification_id", ActionField: "action"}
 	for _, body := range []string{resultLine(q.Start.Add(time.Second), "other-execution", "blocked"), resultLine(q.Start.Add(-time.Second), testCorrelation, "blocked"), `{"preview":true,"result":{}}` + "\n", `{"messages":[{"type":"WARN","text":"private internal details"}]}` + "\n"} {
 		out := &Evidence{Events: []Event{}, Complete: true, Warnings: []string{}}
 		if e := parseExport([]byte(body), "audit", c, q, out); e != nil {
@@ -207,7 +207,7 @@ func TestPurpleSourceIncompleteAndUncorrelatedEvidence(t *testing.T) {
 }
 func TestPurpleSourceUnknownActionDoesNotInferFromHTTPStatus(t *testing.T) {
 	q := sourceQuery()
-	c := Config{Index: "x", CorrelationField: "kurogaki_verification_id", ActionField: "action"}
+	c := Config{Index: "x", CorrelationField: "liminwall_verification_id", ActionField: "action"}
 	out := &Evidence{Events: []Event{}, Complete: true, Warnings: []string{}}
 	if e := parseExport([]byte(resultLine(q.Start.Add(time.Second), testCorrelation, "403")), "audit", c, q, out); e != nil {
 		t.Fatal(e)
@@ -264,7 +264,7 @@ func TestPurpleSourceLimitsAndRedactedFailures(t *testing.T) {
 		t.Fatal("cancelled fetch succeeded")
 	}
 	q := sourceQuery()
-	cfg := Config{Index: "x", CorrelationField: "kurogaki_verification_id", ActionField: "action"}
+	cfg := Config{Index: "x", CorrelationField: "liminwall_verification_id", ActionField: "action"}
 	out := &Evidence{Events: []Event{}, Complete: true, Warnings: []string{}}
 	if e := parseExport([]byte(strings.Repeat(resultLine(q.Start.Add(time.Second), testCorrelation, "allowed"), 201)), "audit", cfg, q, out); e != nil {
 		t.Fatal(e)
@@ -276,7 +276,7 @@ func TestPurpleSourceLimitsAndRedactedFailures(t *testing.T) {
 
 func TestPurpleSourceConflictingIdentityAndExactNumbers(t *testing.T) {
 	q := sourceQuery()
-	c := Config{Index: "x", CorrelationField: "kurogaki_verification_id", ActionField: "action"}
+	c := Config{Index: "x", CorrelationField: "liminwall_verification_id", ActionField: "action"}
 	out := &Evidence{Events: []Event{}, Complete: true, Warnings: []string{}}
 	stream := resultLine(q.Start.Add(time.Second), testCorrelation, "blocked") + resultLine(q.Start.Add(time.Second), testCorrelation, "allowed")
 	if e := parseExport([]byte(stream), "audit", c, q, out); e != nil {

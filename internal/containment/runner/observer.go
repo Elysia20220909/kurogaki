@@ -22,7 +22,7 @@ type ObserveKind string
 
 const (
 	ObserveRelayProbe   ObserveKind = "relay_probe"   // connection toward runner relay (:8790)
-	ObserveAPIProbe     ObserveKind = "api_probe"     // connection toward kurogaki API (:8787)
+	ObserveAPIProbe     ObserveKind = "api_probe"     // connection toward liminwall API (:8787)
 	ObserveEgressBypass ObserveKind = "egress_bypass" // direct non-loopback TCP outside proxy/DNS
 	ObserveListener     ObserveKind = "listener"      // unexpected TCP LISTEN socket bound by a task process
 )

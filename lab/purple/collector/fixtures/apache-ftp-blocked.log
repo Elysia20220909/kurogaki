@@ -4,8 +4,8 @@
 GET /ftp/acquisitions.md HTTP/1.1
 Accept-Encoding: identity
 Host: purple-lab-target:8080
-User-Agent: Kurogaki-local-lab-check
-X-Kurogaki-Verification-Id: 36e1c3df-0f65-47cd-a8dc-966b66a05b67
+User-Agent: Liminwall-local-lab-check
+X-Liminwall-Verification-Id: 36e1c3df-0f65-47cd-a8dc-966b66a05b67
 Connection: close
 
 --233c544b-F--
@@ -16,8 +16,8 @@ Connection: close
 Content-Type: text/html; charset=iso-8859-1
 
 --233c544b-H--
-Message: Access denied with code 403 (phase 1). Pattern match "(?i)^/ftp(?:/|$)" at REQUEST_FILENAME. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf"] [line "8"] [id "1001001"] [msg "Kurogaki lab FTP disclosure policy"] [severity "WARNING"] [tag "kurogaki-lab/ftp-disclosure"]
-Apache-Error: [file "apache2_util.c"] [line 286] [level 3] ModSecurity: Access denied with code 403 (phase 1). Pattern match "(?i)^/ftp(?:/|$)" at REQUEST_FILENAME. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf"] [line "8"] [id "1001001"] [msg "Kurogaki lab FTP disclosure policy"] [severity "WARNING"] [tag "kurogaki-lab/ftp-disclosure"] [hostname "purple-lab-target"] [uri "/ftp/acquisitions.md"] [unique_id "synthetic-native-id"]
+Message: Access denied with code 403 (phase 1). Pattern match "(?i)^/ftp(?:/|$)" at REQUEST_FILENAME. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf"] [line "8"] [id "1001001"] [msg "Liminwall lab FTP disclosure policy"] [severity "WARNING"] [tag "liminwall-lab/ftp-disclosure"]
+Apache-Error: [file "apache2_util.c"] [line 286] [level 3] ModSecurity: Access denied with code 403 (phase 1). Pattern match "(?i)^/ftp(?:/|$)" at REQUEST_FILENAME. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf"] [line "8"] [id "1001001"] [msg "Liminwall lab FTP disclosure policy"] [severity "WARNING"] [tag "liminwall-lab/ftp-disclosure"] [hostname "purple-lab-target"] [uri "/ftp/acquisitions.md"] [unique_id "synthetic-native-id"]
 Action: Intercepted (phase 1)
 Stopwatch: 1791607886006854 263 (- - -)
 Stopwatch2: 1791607886006854 263; combined=82, p1=47, p2=0, p3=0, p4=0, p5=35, sr=0, sw=0, l=0, gc=0

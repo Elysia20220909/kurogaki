@@ -14,11 +14,11 @@ import (
 // (their TMPDIR is its "tmp"). A run is a task (data/tasks/<id>, shared by the task's agents) or
 // a chat session (data/sessions/<id>).
 //
-// The image's HOME (/home/kurogaki) and /tmp are shared by every run, so a file one command leaves
+// The image's HOME (/home/liminwall) and /tmp are shared by every run, so a file one command leaves
 // there (~/.gitconfig, ~/.npmrc, Python's user site, ...) is picked up by the commands of other
 // tasks. A HOME inside the run's own folder keeps that to the run, and goes away with the run's
 // files (RFC 0004, #175).
-const HomeDirName = ".kurogaki-home"
+const HomeDirName = ".liminwall-home"
 
 // runFolders are the folders of the data dir whose children are one run each.
 var runFolders = []string{"tasks", "sessions"}

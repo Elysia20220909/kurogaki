@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/defenseeval"
+	"github.com/Elysia20220909/liminwall/internal/defense/defenseeval"
 )
 
 func purpleReplayPlan() DefensePlanInput {

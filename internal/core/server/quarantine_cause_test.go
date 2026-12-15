@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unicode"
 
-	pgdb "github.com/Elysia20220909/kurogaki/internal/core/db"
+	pgdb "github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // RFC 0005. The text people read says why the task was stopped: a forbidden call (5a), the

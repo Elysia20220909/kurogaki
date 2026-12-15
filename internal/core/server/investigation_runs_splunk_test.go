@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"github.com/Autumn-27/norma/llm"
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 )
 
 // These responses exercise the real planner/worker harness and server callback;
@@ -179,7 +179,7 @@ func TestInvestigationRunSplunkCallbackEvidenceAndRevision(t *testing.T) {
 			}))
 			defer endpoint.Close()
 			pin := sha256.Sum256(endpoint.Certificate().Raw)
-			cfg := securitysource.Config{BaseURL: endpoint.URL, Index: "test_index", AuditSourcetype: "web", AlertSourcetype: "alerts", CorrelationField: "kurogaki_verification_id", ActionField: "action", TLSFingerprint: hex.EncodeToString(pin[:])}
+			cfg := securitysource.Config{BaseURL: endpoint.URL, Index: "test_index", AuditSourcetype: "web", AlertSourcetype: "alerts", CorrelationField: "liminwall_verification_id", ActionField: "action", TLSFingerprint: hex.EncodeToString(pin[:])}
 			cipher, err := s.encryptSourceCredentials(securitysource.Credentials{Token: token})
 			if err != nil {
 				t.Fatal(err)

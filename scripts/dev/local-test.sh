@@ -4,21 +4,21 @@ cd "$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 
 # Force a test-only project even if the caller exported COMPOSE_PROJECT_NAME for
 # an application checkout. Separate clones can choose distinct test projects.
-test_project=${KUROGAKI_TEST_PROJECT_NAME:-kurogaki-purple-test}
-app_project=${COMPOSE_PROJECT_NAME:-${KUROGAKI_PROJECT_NAME:-kurogaki-local}}
+test_project=${LIMINWALL_TEST_PROJECT_NAME:-liminwall-purple-test}
+app_project=${COMPOSE_PROJECT_NAME:-${LIMINWALL_PROJECT_NAME:-liminwall-local}}
 case "$test_project" in
   ''|[!a-z0-9]*|*[!a-z0-9_-]*)
-    printf 'KUROGAKI_TEST_PROJECT_NAME must be a lowercase Docker Compose project name.\n' >&2
+    printf 'LIMINWALL_TEST_PROJECT_NAME must be a lowercase Docker Compose project name.\n' >&2
     exit 1
     ;;
 esac
-if [ "$test_project" = "$app_project" ] || [ "$test_project" = kurogaki-local ]; then
+if [ "$test_project" = "$app_project" ] || [ "$test_project" = liminwall-local ]; then
   printf 'The test project must differ from the application project.\n' >&2
   exit 1
 fi
 
 # This project has no published ports or persistent volumes. Cleanup only the
-# test project; the user's kurogaki-local database and containers remain running.
+# test project; the user's liminwall-local database and containers remain running.
 cleanup() {
   docker compose --project-name "$test_project" -f deploy/compose/test.yml down --remove-orphans
 }

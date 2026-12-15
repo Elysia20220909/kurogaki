@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 func defensiveDB(t *testing.T) *DB {
 	t.Helper()
-	dsn := os.Getenv("KUROGAKI_PG_DSN")
+	dsn := os.Getenv("LIMINWALL_PG_DSN")
 	if dsn == "" {
-		t.Skip("KUROGAKI_PG_DSN is required for isolated PostgreSQL integration tests")
+		t.Skip("LIMINWALL_PG_DSN is required for isolated PostgreSQL integration tests")
 	}
 	d, err := Open(dsn)
 	if err != nil {

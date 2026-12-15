@@ -18,7 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 var ErrInvalid = errors.New(locale.T("侵害調査の入力が正しくありません"))
@@ -352,8 +352,8 @@ func ParseFiles(files []InputFile, s Scope, m Mapping, coverageConfirmed, target
 			}
 			if e.VerificationID != "" {
 				if known[strings.ToLower(e.VerificationID)] {
-					e.KnownKurogaki = true
-					out.Stats.KnownKurogaki++
+					e.KnownLiminwall = true
+					out.Stats.KnownLiminwall++
 				} else {
 					out.Stats.UnrecognizedMarkers++
 				}
@@ -386,7 +386,7 @@ func ParseFiles(files []InputFile, s Scope, m Mapping, coverageConfirmed, target
 		out.Warnings = append(out.Warnings, locale.T("対象フィールドのないイベントには、アップロードした方が確認した資産範囲を使用します。イベント自体で資産が検証されたわけではありません。"))
 	}
 	if out.Stats.UnrecognizedMarkers > 0 {
-		out.Warnings = append(out.Warnings, locale.T("既知の Kurogaki 実行と一致しない検証マーカーがあります。マーカーだけを理由に点検トラフィックから除外してはいません。"))
+		out.Warnings = append(out.Warnings, locale.T("既知の Liminwall 実行と一致しない検証マーカーがあります。マーカーだけを理由に点検トラフィックから除外してはいません。"))
 	}
 	return out, nil
 }

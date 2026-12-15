@@ -23,15 +23,15 @@ import (
 	"github.com/Autumn-27/norma/hook"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/containment/guard"
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
-	"github.com/Elysia20220909/kurogaki/internal/containment/torpolicy"
-	"github.com/Elysia20220909/kurogaki/internal/containment/traffic"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/containment/guard"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/containment/torpolicy"
+	"github.com/Elysia20220909/liminwall/internal/containment/traffic"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
 )
 
 // 本文件实现自定义工具执行器(docs/自定义工具设计.md)。system=false 的 tools 行按
@@ -520,7 +520,7 @@ func execPython(ctx context.Context, interp, dataDir, key, code string, params m
 // ---------- http:原生请求 + 代理 ----------
 
 // httpToolAllowLocalEnv lets HTTP tools reach loopback and link-local addresses when set to 1.
-const httpToolAllowLocalEnv = "KUROGAKI_HTTP_TOOL_ALLOW_LOCAL"
+const httpToolAllowLocalEnv = "LIMINWALL_HTTP_TOOL_ALLOW_LOCAL"
 
 const httpToolNoRetry = " Do not retry or work around this."
 
@@ -552,7 +552,7 @@ func httpToolProxyInvalid(kind string, execRaw json.RawMessage) bool {
 
 // directHTTPToolTransport is the transport of an HTTP tool that has no proxy of its own. The
 // request leaves from the server process, so the address is checked when the connection is made
-// (after name resolution, on redirects too): loopback and link-local hold kurogaki's own API, the
+// (after name resolution, on redirects too): loopback and link-local hold liminwall's own API, the
 // database, and the cloud metadata endpoint. A proxy from the server's environment is still dialed.
 func directHTTPToolTransport() *http.Transport {
 	tr := http.DefaultTransport.(*http.Transport).Clone()

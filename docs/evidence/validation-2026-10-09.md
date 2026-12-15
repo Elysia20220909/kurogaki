@@ -8,17 +8,17 @@
 Docker Desktop の Linux ARM64 環境で、次のように既存のアプリと、プロジェクト・イメージ・ポートを分離しました。LLM プロバイダー関連の環境変数は空にしました。
 
 ```sh
-KUROGAKI_PROJECT_NAME=kurogaki-release-check \
-KUROGAKI_LOCAL_IMAGE=kurogaki-release-check:dev \
-KUROGAKI_LOCAL_PORT=18887 \
-KUROGAKI_LOCAL_PROXY_PORT=18888 \
+LIMINWALL_PROJECT_NAME=liminwall-release-check \
+LIMINWALL_LOCAL_IMAGE=liminwall-release-check:dev \
+LIMINWALL_LOCAL_PORT=18887 \
+LIMINWALL_LOCAL_PROXY_PORT=18888 \
 ./scripts/local-start.sh
 ```
 
 | 確認項目 | 実際の結果 |
 |---|---|
 | clone 直後の運用ファイル | `.env.local`、`.local-runtime/`、`data/`、`evidence-local/` はなし |
-| 既定のサービス | Kurogaki と PostgreSQL の 2 個だけを開始。すべて healthy |
+| 既定のサービス | Liminwall と PostgreSQL の 2 個だけを開始。すべて healthy |
 | アプリとプロキシのポート | `127.0.0.1:18887`、`127.0.0.1:18888` |
 | 認証の初期化状態 | `/api/auth/status` の `initialized: false` |
 | 既存の記録 | タスク、脆弱性、Splunk 接続、侵害調査はそれぞれ 0 件 |
@@ -31,7 +31,7 @@ Juice Shop は、このインストール検証には使いませんでした。
 
 | 検査 | 結果と範囲 |
 |---|---|
-| `KUROGAKI_TEST_PROJECT_NAME=kurogaki-release-test ./scripts/local-test.sh` | 新しい clone で上位テスト 150 件が通過。別の一時 PostgreSQL と、模擬 LLM・TLS Splunk を使用 |
+| `LIMINWALL_TEST_PROJECT_NAME=liminwall-release-test ./scripts/local-test.sh` | 新しい clone で上位テスト 150 件が通過。別の一時 PostgreSQL と、模擬 LLM・TLS Splunk を使用 |
 | `go test ./... -count=1` | 全パッケージの、DB のないテストが通過。DB 統合の経路は上の別検査で確認 |
 | `go vet ./...` | 通過 |
 | `npm run build:static` | 静的ウェブのビルドと TypeScript 検査が通過 |

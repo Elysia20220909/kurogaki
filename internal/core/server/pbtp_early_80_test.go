@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 type pbtp80DBState struct {
@@ -107,7 +107,7 @@ func pbtp80JSON(t *testing.T, v any) json.RawMessage {
 // from the initial request's Host, and follows same-host redirects up to Go's
 // 10-request (9-redirect) limit while stopping at 10 redirects.
 func TestPBTP80HTTPToolRedirectPolicy(t *testing.T) {
-	t.Setenv("KUROGAKI_HTTP_TOOL_ALLOW_LOCAL", "1")
+	t.Setenv("LIMINWALL_HTTP_TOOL_ALLOW_LOCAL", "1")
 	rng := rand.New(rand.NewPCG(80001, 80002))
 	redirectCodes := []int{
 		http.StatusMovedPermanently,
@@ -231,7 +231,7 @@ func TestPBTP80HTTPToolRedirectPolicy(t *testing.T) {
 // HTTP methods, and WebFetch deny rules, whether runHTTPTool sends the request
 // matches intercept.Match("WebFetch", {"url": renderedURL, "method": method}).
 func TestPBTP80HTTPToolObeysWebFetchDenyRules(t *testing.T) {
-	t.Setenv("KUROGAKI_HTTP_TOOL_ALLOW_LOCAL", "1")
+	t.Setenv("LIMINWALL_HTTP_TOOL_ALLOW_LOCAL", "1")
 	rng := rand.New(rand.NewPCG(80003, 80004))
 	methods := []string{"GET", "POST", "PUT", "DELETE"}
 

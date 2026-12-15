@@ -12,7 +12,7 @@ import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.
 // ここで以前のキー組み合わせを選択肢として戻す。
 export type ChatSendMode = "enter" | "ctrl-enter";
 
-export const CHAT_SEND_MODE_KEY = "kurogaki_chat_send_mode";
+export const CHAT_SEND_MODE_KEY = "liminwall_chat_send_mode";
 export const DEFAULT_CHAT_SEND_MODE: ChatSendMode = "enter";
 
 // 設定画面の送信方式ドロップダウンに使う選択肢。ラベルはロケールで変わるので、モジュール

@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // Database is the PostgreSQL connection config. Either set DSN directly, or set
@@ -75,7 +75,7 @@ func isGoRunDir(dir string) bool {
 }
 
 // Path returns the config file path. Resolution order:
-//  1. env KUROGAKI_CONFIG (explicit override)
+//  1. env LIMINWALL_CONFIG (explicit override)
 //  2. ./config.json in the current working directory (running from the project
 //     dir — robust no matter where `go run` placed the temp/cached binary)
 //  3. config.json next to the executable (a distributed binary keeps it beside)
@@ -83,7 +83,7 @@ func isGoRunDir(dir string) bool {
 // The first existing file wins. If none exist, the CWD path is returned so the
 // "not found" message points at the project dir the user most likely expected.
 func Path() string {
-	if v := strings.TrimSpace(os.Getenv("KUROGAKI_CONFIG")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("LIMINWALL_CONFIG")); v != "" {
 		return v
 	}
 	var candidates []string
@@ -116,12 +116,12 @@ func Load() Config {
 
 // SkillDir returns the skill root directory with precedence:
 //
-//	env KUROGAKI_SKILL_DIR  >  config file (skill_dir)  >  BaseDir()/skills
+//	env LIMINWALL_SKILL_DIR  >  config file (skill_dir)  >  BaseDir()/skills
 //
 // The directory is created if it does not exist.
 func SkillDir() string {
 	var d string
-	if v := strings.TrimSpace(os.Getenv("KUROGAKI_SKILL_DIR")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("LIMINWALL_SKILL_DIR")); v != "" {
 		d = v
 	} else if v := strings.TrimSpace(Load().SkillDir); v != "" {
 		d = v
@@ -134,15 +134,15 @@ func SkillDir() string {
 
 // PostgresDSN resolves the connection string with precedence:
 //
-//	env KUROGAKI_PG_DSN  >  config file (database.dsn, or assembled from fields)
+//	env LIMINWALL_PG_DSN  >  config file (database.dsn, or assembled from fields)
 //
 // There is NO built-in fallback: when neither source supplies a database config,
 // it returns an error naming the config path it inspected, so startup fails loudly
 // instead of silently connecting to a wrong default. source describes where the
 // DSN came from (for startup logging).
 func PostgresDSN() (dsn, source string, err error) {
-	if v := strings.TrimSpace(os.Getenv("KUROGAKI_PG_DSN")); v != "" {
-		return v, locale.T("環境変数 KUROGAKI_PG_DSN"), nil
+	if v := strings.TrimSpace(os.Getenv("LIMINWALL_PG_DSN")); v != "" {
+		return v, locale.T("環境変数 LIMINWALL_PG_DSN"), nil
 	}
 	db := Load().Database
 	if d := strings.TrimSpace(db.DSN); d != "" {
@@ -151,7 +151,7 @@ func PostgresDSN() (dsn, source string, err error) {
 	if db.Host != "" || db.DBName != "" || db.User != "" {
 		return db.buildDSN(), locale.T("設定ファイル ") + Path() + locale.T(" (database フィールド)"), nil
 	}
-	return "", "", fmt.Errorf(locale.T("データベース設定が見つかりません: 環境変数 KUROGAKI_PG_DSN が設定されておらず、設定ファイル %s にも database (dsn または host/user/dbname) の設定がありません。設定ファイルを作成するか環境変数を設定してから、もう一度お試しください"), Path())
+	return "", "", fmt.Errorf(locale.T("データベース設定が見つかりません: 環境変数 LIMINWALL_PG_DSN が設定されておらず、設定ファイル %s にも database (dsn または host/user/dbname) の設定がありません。設定ファイルを作成するか環境変数を設定してから、もう一度お試しください"), Path())
 }
 
 func (d Database) buildDSN() string {

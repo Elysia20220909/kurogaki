@@ -42,7 +42,7 @@ func TestSessionJWTHS512AndLegacyHS256DualVerify(t *testing.T) {
 	legacyTok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, sessionClaims{
 		PasswordFingerprint: passwordFingerprintLegacy(key, hash),
 		RegisteredClaims: jwt.RegisteredClaims{
-			Subject:   "Kurogaki",
+			Subject:   "Liminwall",
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 		},
 	}).SignedString(key)
@@ -60,7 +60,7 @@ func TestSessionJWTHS512AndLegacyHS256DualVerify(t *testing.T) {
 	// HS384 must remain rejected.
 	hs384Tok, err := jwt.NewWithClaims(jwt.SigningMethodHS384, sessionClaims{
 		RegisteredClaims: jwt.RegisteredClaims{
-			Subject:   "Kurogaki",
+			Subject:   "Liminwall",
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 		},
 	}).SignedString(key)

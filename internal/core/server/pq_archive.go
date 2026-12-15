@@ -6,19 +6,19 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/pqarchive"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/pqarchive"
 )
 
-const archivePQPubKeyVar = "KUROGAKI_ARCHIVE_PQ_PUBKEY"
+const archivePQPubKeyVar = "LIMINWALL_ARCHIVE_PQ_PUBKEY"
 
 type pqArchiveExportRequest struct {
 	PublicKeyPEM string `json:"public_key_pem"`
 }
 
 // resolveArchivePQPublicKey parses a recipient hybrid ML-KEM public key from
-// either the explicit request body or the KUROGAKI_ARCHIVE_PQ_PUBKEY env var
+// either the explicit request body or the LIMINWALL_ARCHIVE_PQ_PUBKEY env var
 // (which may hold a PEM file path or inline PEM text). The server never holds
 // any decryption private key (RFC 0008).
 func resolveArchivePQPublicKey(reqPEM string) (*pqarchive.PublicKey, error) {
@@ -94,7 +94,7 @@ func (s *Server) exportTaskArchivePQ(w http.ResponseWriter, r *http.Request) {
 	filename := fmt.Sprintf("task-%d-archive-%d.tar.zst.pq", item.TaskID, item.ID)
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
-	w.Header().Set("X-Kurogaki-PQ-Suite", pub.Suite.String())
+	w.Header().Set("X-Liminwall-PQ-Suite", pub.Suite.String())
 	w.WriteHeader(http.StatusOK)
 	_ = pqarchive.EncryptStream(w, f, pub, 0)
 }

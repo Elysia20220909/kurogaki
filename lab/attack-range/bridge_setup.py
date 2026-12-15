@@ -150,7 +150,7 @@ def main():
                     '-v', str(ROOT) + ':/src:ro', '-v', str(session) + ':/session:ro',
                     '-v', str(output) + ':/output', IMAGE,
                     '/src/lab/attack-range/bridge_setup.py', '--inside', '--session', '/session'], check=True)
-    private_write(output / 'compose.env', 'KUROGAKI_RANGE_SESSION_DIR=' + json.dumps(str(session), ensure_ascii=False) + '\n')
+    private_write(output / 'compose.env', 'LIMINWALL_RANGE_SESSION_DIR=' + json.dumps(str(session), ensure_ascii=False) + '\n')
     (output / 'state').mkdir(exist_ok=True, mode=0o700)
     print('次: ./scripts/dev/local-start.sh → /closed-loop/?tab=range')
 

@@ -1,7 +1,7 @@
 package filetools
 
 // norma v0.4.4 の tool/search.go から写したもの（Copyright 2026 Autumn-27、Apache License 2.0。全文は
-// LICENSE-APACHE-2.0）。kurogaki で変えたのは、次の所だけ（#230）。
+// LICENSE-APACHE-2.0）。liminwall で変えたのは、次の所だけ（#230）。
 //
 //   - パッケージの名前と、norma の Build・Spec・Text・Errorf・Capture などを actool から呼ぶこと。
 //   - 木を歩くことと、ファイルを読むことを、tree（walk.go）に任せること。範囲が設定されていれば、
@@ -237,7 +237,7 @@ func runGrep(t tree, _ context.Context, input json.RawMessage, tc *actool.ToolCo
 	}
 
 	// Prefer the ripgrep binary when available; fall back to the Go walk below.
-	// kurogaki: rg は名前で開くので、名前で開く構成（範囲なし）でだけ使う。
+	// liminwall: rg は名前で開くので、名前で開く構成（範囲なし）でだけ使う。
 	if rg := ripgrepFor(t); rg != "" {
 		if res, ok := runWithRipgrep(rg, ripgrepReq{
 			pattern: in.Pattern, glob: in.Glob, typ: in.Type, mode: mode,
@@ -252,7 +252,7 @@ func runGrep(t tree, _ context.Context, input json.RawMessage, tc *actool.ToolCo
 	if in.HeadLimit != nil {
 		headLimit = *in.HeadLimit
 	}
-	// kurogaki: 1 つのファイルから持つのは、窓（offset から head_limit 件）に入りうる項目までにする（#293）。
+	// liminwall: 1 つのファイルから持つのは、窓（offset から head_limit 件）に入りうる項目までにする（#293）。
 	keep := 0
 	if headLimit > 0 {
 		keep = max(in.Offset, 0) + headLimit
@@ -289,14 +289,14 @@ func runGrep(t tree, _ context.Context, input json.RawMessage, tc *actool.ToolCo
 			if len(typeGlobs) > 0 && !matchAnyGlob(typeGlobs, base) {
 				return nil
 			}
-			// kurogaki: 通常のファイルでないもの（名前付きパイプなど）は読まない。リンクは、先を確かめる。
+			// liminwall: 通常のファイルでないもの（名前付きパイプなど）は読まない。リンクは、先を確かめる。
 			if !searchable(t, p, d.Type()) {
 				return nil
 			}
 			scan(p, root)
 			return nil
 		})
-	} else if info.Mode().IsRegular() { // kurogaki: 通常のファイルだけを読む
+	} else if info.Mode().IsRegular() { // liminwall: 通常のファイルだけを読む
 		scan(root, filepath.Dir(root))
 	}
 	if len(results) == 0 {
@@ -389,7 +389,7 @@ func applyHeadOffset(lines []string, limit, offset int) (kept []string, more int
 
 // grepHit holds one file's grep results.
 //
-// kurogaki: entries is the number of output entries the file contributes (content: matching
+// liminwall: entries is the number of output entries the file contributes (content: matching
 // and context lines plus "--" separators; count and files_with_matches: 1). lines holds
 // only the first of them: scanFile keeps no more than the page can show, so a file of
 // many short matching lines is not expanded into one string per line (#293).
@@ -487,7 +487,7 @@ func (a *hitAccumulator) add(m int) {
 }
 
 func scanFile(t tree, path, base string, re *regexp.Regexp, mode string, showLines, multiline bool, before, after, keep int) *grepHit {
-	data, err := t.ReadFileLimit(path, maxFileBytes) // kurogaki: 上限を超えるファイルは読まない
+	data, err := t.ReadFileLimit(path, maxFileBytes) // liminwall: 上限を超えるファイルは読まない
 	if err != nil || isBinary(data) {
 		return nil
 	}
@@ -508,7 +508,7 @@ func scanFile(t tree, path, base string, re *regexp.Regexp, mode string, showLin
 		}
 	}
 	res := &grepHit{path: rel}
-	// kurogaki: 一致からは、行を前から一度だけ歩いて引く（一致ごとに全行を見直さない、#293）。
+	// liminwall: 一致からは、行を前から一度だけ歩いて引く（一致ごとに全行を見直さない、#293）。
 	if multiline {
 		// Match against the whole file; a line "matches" if it overlaps any match span:
 		// start <= line end and match end > line start.

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // hanFreeItems は CJK 漢字のない項目（ASCII の件名・種類・要約）だけを作る。

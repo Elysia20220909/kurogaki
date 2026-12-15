@@ -6,7 +6,7 @@ import (
 
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 const InvestigatorVersion = "cert-agent-v1"
@@ -65,7 +65,7 @@ type InvestigatorObservation struct {
 	EvidenceRefs  []string `json:"evidence_refs"`
 	Alternatives  []string `json:"alternatives"`
 	NextSteps     []string `json:"next_steps"`
-	KnownKurogaki bool     `json:"known_kurogaki"`
+	KnownLiminwall bool     `json:"known_liminwall"`
 }
 
 type InvestigatorDecision struct {

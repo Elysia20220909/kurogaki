@@ -12,7 +12,7 @@ import (
 
 	"github.com/Autumn-27/norma/llm"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // User-facing side-question context errors are Japanese (BRIEF の現地化方針). The

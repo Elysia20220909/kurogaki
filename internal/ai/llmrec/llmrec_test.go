@@ -8,7 +8,7 @@ import (
 
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 	"github.com/google/uuid"
 )
 
@@ -83,9 +83,9 @@ func (meteredStreamProvider) Stream(context.Context, llm.CompletionRequest) iter
 }
 
 func TestSideUsageRecordedOnceOnConsumerCancellation(t *testing.T) {
-	dsn := os.Getenv("KUROGAKI_PG_DSN")
+	dsn := os.Getenv("LIMINWALL_PG_DSN")
 	if dsn == "" {
-		t.Skip("requires isolated KUROGAKI_PG_DSN")
+		t.Skip("requires isolated LIMINWALL_PG_DSN")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {

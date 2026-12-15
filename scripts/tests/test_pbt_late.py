@@ -62,7 +62,7 @@ class PBT163InstallStepTests(unittest.TestCase):
         defs = {p.relative_to(ROOT).as_posix(): extract_install_step(p) for p in INSTALL_STEP_SCRIPTS}
         rng = random.Random(16301)
 
-        with tempfile.TemporaryDirectory(prefix="kurogaki-pbt163-") as td:
+        with tempfile.TemporaryDirectory(prefix="liminwall-pbt163-") as td:
             td_path = Path(td)
             stub = td_path / "stub_cmd.sh"
             stub.write_text(
@@ -141,7 +141,7 @@ class PBT163InstallStepTests(unittest.TestCase):
         snippet = extract_suricata_pip_snippet(SURICATA_RUN_SH)
         rng = random.Random(16302)
 
-        with tempfile.TemporaryDirectory(prefix="kurogaki-pbt163-suri-") as td:
+        with tempfile.TemporaryDirectory(prefix="liminwall-pbt163-suri-") as td:
             td_path = Path(td)
             bindir = td_path / "bin"
             bindir.mkdir()
@@ -193,7 +193,7 @@ class PBT209UpdateShTests(unittest.TestCase):
         chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_+/="
 
         for trial in range(25):
-            with tempfile.TemporaryDirectory(prefix="kurogaki-pbt209-put-") as td:
+            with tempfile.TemporaryDirectory(prefix="liminwall-pbt209-put-") as td:
                 vol = Path(td) / "vol"
                 vol.mkdir()
                 script = raw_script.replace("/app/keys", vol.as_posix())
@@ -262,7 +262,7 @@ class PBT209UpdateShTests(unittest.TestCase):
         chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
         for trailing in (0, 1, 2, 3):
-            with tempfile.TemporaryDirectory(prefix="kurogaki-pbt209-carry-") as td:
+            with tempfile.TemporaryDirectory(prefix="liminwall-pbt209-carry-") as td:
                 root = Path(td)
                 state = root / "state"
                 container = state / "container"

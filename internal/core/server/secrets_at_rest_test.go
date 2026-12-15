@@ -17,9 +17,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // RFC 0006. The fixtures are built at run time and are not credentials.
@@ -32,7 +32,7 @@ func fixtureSecretValue(tag string) string { return strings.Repeat("f", 20) + "-
 // RFC 0006 did: AES-256-GCM under SHA-256(label || master key), nonce first, no prefix.
 func legacySourceCipher(t *testing.T, master []byte, c securitysource.Credentials) []byte {
 	t.Helper()
-	key := sha256.Sum256(append([]byte("kurogaki-security-sources/v1\x00"), master...))
+	key := sha256.Sum256(append([]byte("liminwall-security-sources/v1\x00"), master...))
 	block, err := aes.NewCipher(key[:])
 	if err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestSecuritySourceCredentialsUseOwnSubkey(t *testing.T) {
 		t.Fatalf("round trip failed: %v", err)
 	}
 
-	legacyKey := sha256.Sum256(append([]byte("kurogaki-security-sources/v1\x00"), master...))
+	legacyKey := sha256.Sum256(append([]byte("liminwall-security-sources/v1\x00"), master...))
 	box, err := secretbox.New(legacyKey[:], securitySourcePurpose)
 	if err != nil {
 		t.Fatal(err)
@@ -336,7 +336,7 @@ func TestSecretsMigrationLogWarnsWhenTheKeyIsNewAndRowsAreSealed(t *testing.T) {
 	buf := captureLog(t)
 	logProfileKeyMigration(db.ProfileKeyMigration{Unreadable: []string{"t-profile-lost"}}, nil, true)
 	out := buf.String()
-	for _, want := range []string{"t-profile-lost", "KUROGAKI_KEY_DIR"} {
+	for _, want := range []string{"t-profile-lost", "LIMINWALL_KEY_DIR"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("the warning lacks %q: %s", want, out)
 		}
@@ -344,7 +344,7 @@ func TestSecretsMigrationLogWarnsWhenTheKeyIsNewAndRowsAreSealed(t *testing.T) {
 	// A new key and nothing sealed is an ordinary first start.
 	buf.Reset()
 	logProfileKeyMigration(db.ProfileKeyMigration{Encrypted: 1}, nil, true)
-	if strings.Contains(buf.String(), "KUROGAKI_KEY_DIR") {
+	if strings.Contains(buf.String(), "LIMINWALL_KEY_DIR") {
 		t.Fatalf("a first start was reported as a lost key: %s", buf.String())
 	}
 }
@@ -586,7 +586,7 @@ func TestStartupMigrationLogCarriesNoKeyOrCiphertext(t *testing.T) {
 	if !strings.Contains(out, "t-secrets-startup-lost") {
 		t.Fatalf("the log does not name the profile whose key does not open: %s", out)
 	}
-	if !strings.Contains(out, "KUROGAKI_KEY_DIR") {
+	if !strings.Contains(out, "LIMINWALL_KEY_DIR") {
 		t.Fatalf("jwt.key was made at this start and a sealed row does not open, yet the log does not say so: %s", out)
 	}
 	for name, secret := range map[string]string{"legacy key": legacyKey, "lost key": lostKey, "legacy ciphertext": legacyStored, "lost ciphertext": lostStored} {

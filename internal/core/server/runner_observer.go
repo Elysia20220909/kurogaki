@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
 )
 
 // RunnerObserverStatus reports live health of the RFC 0005 5d (#249) runner
@@ -114,7 +114,7 @@ func (s *Server) handleRunnerObserveEvent(ev runner.ObserveEvent, now time.Time)
 }
 
 // startRunnerObserver subscribes to the remote runner's kWatch stream (#249)
-// when KUROGAKI_RUNNER_ADDR is configured in offensive builds.
+// when LIMINWALL_RUNNER_ADDR is configured in offensive builds.
 func (s *Server) startRunnerObserver(ctx context.Context) {
 	if s.runnerObs == nil {
 		s.runnerObs = newRunnerObserverState()

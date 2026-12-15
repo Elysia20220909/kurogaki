@@ -86,9 +86,9 @@ test("PBTP #18: connectEventStream always strips query token and matches origin 
   const origins = [
     "http://localhost:5173",
     "http://127.0.0.1:8787",
-    "https://kurogaki.example",
+    "https://liminwall.example",
   ];
-  const bases = ["", "http://localhost:8787", "http://127.0.0.1:8787", "https://api.kurogaki.example/"];
+  const bases = ["", "http://localhost:8787", "http://127.0.0.1:8787", "https://api.liminwall.example/"];
 
   for (let trial = 0; trial < 40; trial++) {
     const basePath = paths[trial % paths.length];

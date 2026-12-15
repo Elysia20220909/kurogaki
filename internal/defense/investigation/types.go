@@ -49,7 +49,7 @@ type Mapping struct {
 }
 
 func DefaultMapping() Mapping {
-	return Mapping{Timestamp: "timestamp", EventID: "id", Target: "target", Path: "path", SourceIP: "source_ip", User: "user", Session: "session", Action: "action", Status: "status", Bytes: "bytes", VerificationID: "kurogaki_verification_id", EventKind: "event_kind", ResponseComplete: "response_complete"}
+	return Mapping{Timestamp: "timestamp", EventID: "id", Target: "target", Path: "path", SourceIP: "source_ip", User: "user", Session: "session", Action: "action", Status: "status", Bytes: "bytes", VerificationID: "liminwall_verification_id", EventKind: "event_kind", ResponseComplete: "response_complete"}
 }
 
 type Reference struct {
@@ -102,7 +102,7 @@ type Event struct {
 	Status           string    `json:"status,omitempty"`
 	Bytes            *int64    `json:"bytes,omitempty"`
 	VerificationID   string    `json:"verification_id,omitempty"`
-	KnownKurogaki    bool      `json:"known_kurogaki"`
+	KnownLiminwall    bool      `json:"known_liminwall"`
 	EventKind        string    `json:"event_kind,omitempty"`
 	ResponseComplete *bool     `json:"response_complete,omitempty"`
 	FileName         string    `json:"file_name"`
@@ -119,7 +119,7 @@ type Stats struct {
 	UnrelatedPath       int `json:"unrelated_path"`
 	InvalidEvents       int `json:"invalid_events"`
 	MissingTarget       int `json:"missing_target"`
-	KnownKurogaki       int `json:"known_kurogaki"`
+	KnownLiminwall       int `json:"known_liminwall"`
 	UnrecognizedMarkers int `json:"unrecognized_markers"`
 	Truncated           int `json:"truncated"`
 }
@@ -149,7 +149,7 @@ type TimelineEntry struct {
 	EvidenceRef   string    `json:"evidence_ref"`
 	EventID       string    `json:"event_id"`
 	Summary       string    `json:"summary"`
-	KnownKurogaki bool      `json:"known_kurogaki"`
+	KnownLiminwall bool      `json:"known_liminwall"`
 }
 type Signal struct {
 	Kind         string   `json:"kind"`
@@ -166,5 +166,5 @@ type Analysis struct {
 	Limitations        []string           `json:"limitations"`
 	NextSteps          []string           `json:"next_steps"`
 	ObservedCount      int                `json:"observed_count"`
-	KnownKurogakiCount int                `json:"known_kurogaki_count"`
+	KnownLiminwallCount int                `json:"known_liminwall_count"`
 }

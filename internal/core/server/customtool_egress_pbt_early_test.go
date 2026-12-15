@@ -14,7 +14,7 @@ import (
 )
 
 // PR #80 (300a944, pre-fix compatible via Server.runHTTPTool):
-// Direct HTTP custom tool calls without KUROGAKI_HTTP_TOOL_ALLOW_LOCAL=1 must never
+// Direct HTTP custom tool calls without LIMINWALL_HTTP_TOOL_ALLOW_LOCAL=1 must never
 // reach loopback destinations (0 hits, IsError=true), regardless of method, path,
 // query, headers, or host spelling (127.0.0.1 vs localhost).
 
@@ -30,7 +30,7 @@ func TestHTTPToolDirectBlocksLoopbackProperty(t *testing.T) {
 	methods := []string{"GET", "POST", "PUT", "DELETE", "PATCH"}
 	s := &Server{}
 
-	t.Setenv("KUROGAKI_HTTP_TOOL_ALLOW_LOCAL", "")
+	t.Setenv("LIMINWALL_HTTP_TOOL_ALLOW_LOCAL", "")
 	cfg := &quick.Config{
 		MaxCount: 40,
 		Rand:     rand.New(rand.NewSource(8002)),
@@ -62,10 +62,10 @@ func TestHTTPToolDirectBlocksLoopbackProperty(t *testing.T) {
 	}
 
 	// Verify opt-in env allows direct loopback calls.
-	t.Setenv("KUROGAKI_HTTP_TOOL_ALLOW_LOCAL", "1")
+	t.Setenv("LIMINWALL_HTTP_TOOL_ALLOW_LOCAL", "1")
 	spec, _ := json.Marshal(map[string]any{"url": srv.URL + "/opted-in"})
 	res, err := s.runHTTPTool(context.Background(), spec, map[string]any{}, nil)
 	if err != nil || res.IsError || hits.Load() != 1 {
-		t.Fatalf("KUROGAKI_HTTP_TOOL_ALLOW_LOCAL=1 failed: err=%v res=%+v hits=%d", err, res, hits.Load())
+		t.Fatalf("LIMINWALL_HTTP_TOOL_ALLOW_LOCAL=1 failed: err=%v res=%+v hits=%d", err, res, hits.Load())
 	}
 }

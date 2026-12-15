@@ -4,7 +4,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 func (s *Server) aegisOverview(w http.ResponseWriter, r *http.Request) {

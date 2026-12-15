@@ -11,7 +11,7 @@ const UUID = '11111111-2222-4333-8444-555555555555';
 const rows = (dir, name) => readFileSync(join(dir, name), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);
 
 async function fixture(t, handler = (_req, res) => res.end('origin'), options = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'kurogaki-practice-proxy-'));
+  const dir = mkdtempSync(join(tmpdir(), 'liminwall-practice-proxy-'));
   const origin = http.createServer(handler);
   await new Promise((done) => origin.listen(0, '127.0.0.1', done));
   const proxy = createPracticeProxy({ logDir: dir, upstream: `http://127.0.0.1:${origin.address().port}`, ...options });
@@ -42,7 +42,7 @@ function request(port, path, { headers = {}, method = 'GET', chunks = [] } = {})
 test('real /ftp paths create independently identified audit and alert; lookalikes do not', async (t) => {
   const f = await fixture(t);
   for (const path of ['/ftp', '/ftp/readme.txt?token=do-not-log', '/f%74p', '/ftp%2Ffile']) {
-    assert.equal((await request(f.port, path, { headers: { 'X-Kurogaki-Verification-ID': UUID } })).status, 200);
+    assert.equal((await request(f.port, path, { headers: { 'X-Liminwall-Verification-ID': UUID } })).status, 200);
   }
   for (const path of ['/api/ftp', '/ftproxy', '/FTP', '//other.invalid/ftp', '/']) await request(f.port, path);
   const audit = rows(f.dir, 'audit.jsonl');
@@ -51,8 +51,8 @@ test('real /ftp paths create independently identified audit and alert; lookalike
   assert.equal(alerts.length, 4);
   for (let i = 0; i < 4; i++) {
     assert.equal(audit[i].action, 'allowed');
-    assert.equal(audit[i].kurogaki_verification_id, UUID);
-    assert.equal(alerts[i].kurogaki_verification_id, UUID);
+    assert.equal(audit[i].liminwall_verification_id, UUID);
+    assert.equal(alerts[i].liminwall_verification_id, UUID);
     assert.equal(alerts[i].audit_event_id, audit[i].id);
     assert.notEqual(alerts[i].id, audit[i].id);
     assert.equal(alerts[i].rule_id, 'ftp-access-v1');
@@ -64,19 +64,19 @@ test('real /ftp paths create independently identified audit and alert; lookalike
 
 test('health is not audit evidence; invalid and duplicate UUID headers cannot acquire correlation', async (t) => {
   const seen = [];
-  const f = await fixture(t, (req, res) => { seen.push(req.headers['x-kurogaki-verification-id']); res.end(); });
-  const health = await request(f.port, '/__kurogaki_health');
+  const f = await fixture(t, (req, res) => { seen.push(req.headers['x-liminwall-verification-id']); res.end(); });
+  const health = await request(f.port, '/__liminwall_health');
   assert.equal(health.status, 200);
   assert.equal(JSON.parse(health.body).healthy, true);
   assert.equal(rows(f.dir, 'audit.jsonl').length, 0);
-  await request(f.port, '/ftp', { headers: { 'X-Kurogaki-Verification-ID': UUID } });
-  await request(f.port, '/ftp', { headers: { 'X-Kurogaki-Verification-ID': 'not-a-uuid' } });
-  await request(f.port, '/ftp', { headers: { 'X-Kurogaki-Verification-ID': [UUID, UUID] } });
+  await request(f.port, '/ftp', { headers: { 'X-Liminwall-Verification-ID': UUID } });
+  await request(f.port, '/ftp', { headers: { 'X-Liminwall-Verification-ID': 'not-a-uuid' } });
+  await request(f.port, '/ftp', { headers: { 'X-Liminwall-Verification-ID': [UUID, UUID] } });
   await request(f.port, '/ftp');
   assert.equal(seen[0], UUID);
   const audit = rows(f.dir, 'audit.jsonl');
   assert.deepEqual(audit.map((r) => r.correlation_status), ['valid', 'invalid', 'invalid', 'missing']);
-  for (const row of audit.slice(1)) assert.equal(Object.hasOwn(row, 'kurogaki_verification_id'), false);
+  for (const row of audit.slice(1)) assert.equal(Object.hasOwn(row, 'liminwall_verification_id'), false);
   assert.equal(rows(f.dir, 'alerts.jsonl').length, 4);
 });
 
@@ -185,7 +185,7 @@ test('evidence write failure stops healthy coverage and refuses further forwardi
   for (let i = 0; i < 5 && f.proxy.health().healthy; i++) await request(f.port, `/ftp/${'a'.repeat(400)}`);
   assert.equal(f.proxy.health().healthy, false);
   assert.equal(f.proxy.health().failure_code, 'LOG_SIZE_LIMIT');
-  assert.equal((await request(f.port, '/__kurogaki_health')).status, 503);
+  assert.equal((await request(f.port, '/__liminwall_health')).status, 503);
   const before = calls;
   assert.equal((await request(f.port, '/ftp')).status, 503);
   assert.equal(calls, before);

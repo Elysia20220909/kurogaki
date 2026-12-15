@@ -15,11 +15,11 @@ import (
 
 func TestGamePackageHasNoProductionImports(t *testing.T) {
 	forbidden := []string{
-		"github.com/Elysia20220909/kurogaki/internal/containment/ice",
-		"github.com/Elysia20220909/kurogaki/internal/containment/runner",
-		"github.com/Elysia20220909/kurogaki/internal/containment/launcher",
-		"github.com/Elysia20220909/kurogaki/internal/core/server",
-		"github.com/Elysia20220909/kurogaki/internal/core/db",
+		"github.com/Elysia20220909/liminwall/internal/containment/ice",
+		"github.com/Elysia20220909/liminwall/internal/containment/runner",
+		"github.com/Elysia20220909/liminwall/internal/containment/launcher",
+		"github.com/Elysia20220909/liminwall/internal/core/server",
+		"github.com/Elysia20220909/liminwall/internal/core/db",
 		"os/exec",
 		"net/http",
 	}

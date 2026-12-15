@@ -34,11 +34,11 @@ func TestSumsWithSBOMEntriesVerifyAndRejectTampering(t *testing.T) {
 	releasePQKeys = []string{pqPubB64}
 
 	zipSum := sha256.Sum256([]byte("zip-bytes"))
-	goSbomSum := sha256.Sum256([]byte(`{"format":"kurogaki-go-modules-v1"}`))
+	goSbomSum := sha256.Sum256([]byte(`{"format":"liminwall-go-modules-v1"}`))
 	webSbomSum := sha256.Sum256([]byte(`{"bomFormat":"CycloneDX"}`))
 
 	rawSums := strings.Join([]string{
-		hex.EncodeToString(zipSum[:]) + "  kurogaki-1.2.3-linux-amd64.zip",
+		hex.EncodeToString(zipSum[:]) + "  liminwall-1.2.3-linux-amd64.zip",
 		hex.EncodeToString(goSbomSum[:]) + "  sbom-go.json",
 		hex.EncodeToString(webSbomSum[:]) + "  sbom-web.cdx.json",
 	}, "\n") + "\n"
@@ -57,7 +57,7 @@ func TestSumsWithSBOMEntriesVerifyAndRejectTampering(t *testing.T) {
 	}
 
 	parsed := parseSums(rawSums)
-	if parsed["kurogaki-1.2.3-linux-amd64.zip"] != hex.EncodeToString(zipSum[:]) {
+	if parsed["liminwall-1.2.3-linux-amd64.zip"] != hex.EncodeToString(zipSum[:]) {
 		t.Fatalf("zip checksum mismatch: %v", parsed)
 	}
 	if parsed["sbom-go.json"] != hex.EncodeToString(goSbomSum[:]) || parsed["sbom-web.cdx.json"] != hex.EncodeToString(webSbomSum[:]) {

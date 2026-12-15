@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
+	"github.com/Elysia20220909/liminwall/internal/containment/ice"
 )
 
 func newTestICEServer(t *testing.T) (*Server, http.Handler, string) {

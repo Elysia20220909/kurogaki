@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 func historicalScope() investigation.Scope {
@@ -47,7 +47,7 @@ func TestInvestigationSourceHistoricalReadOnlyQuery(t *testing.T) {
 		if r.Form.Get("output_time_format") != "%Y-%m-%dT%H:%M:%S.%6N%z" {
 			t.Error("historical export can return an ambiguous timezone abbreviation")
 		}
-		if !strings.HasPrefix(search, `search index="security" (sourcetype="app:audit" OR sourcetype="waf:alert") | spath | eval `) || !strings.HasSuffix(search, " | head 10001") || strings.Contains(search, `where 'kurogaki_verification_id'`) {
+		if !strings.HasPrefix(search, `search index="security" (sourcetype="app:audit" OR sourcetype="waf:alert") | spath | eval `) || !strings.HasSuffix(search, " | head 10001") || strings.Contains(search, `where 'liminwall_verification_id'`) {
 			t.Errorf("unbounded or UUID-dependent search: %s", search)
 		}
 		for _, field := range []string{"target", "path", "id", "action", "source_ip", "user", "sourcetype", "source", "host", "index"} {
@@ -71,7 +71,7 @@ func TestInvestigationSourceHistoricalReadOnlyQuery(t *testing.T) {
 	if calls != 1 || out.SourceKind != "splunk" || !out.Complete || !out.CoverageConfirmed || len(out.Events) != 1 || len(out.Files) != 2 || out.Query == "" || out.Mapping.Timestamp != "_time" {
 		t.Fatalf("unexpected collection: %+v", out)
 	}
-	if out.Events[0].ID != "real-source-event" || out.Events[0].KnownKurogaki || out.Events[0].VerificationID != "" || !strings.Contains(out.Events[0].Raw, "9007199254740993") {
+	if out.Events[0].ID != "real-source-event" || out.Events[0].KnownLiminwall || out.Events[0].VerificationID != "" || !strings.Contains(out.Events[0].Raw, "9007199254740993") {
 		t.Fatalf("unmarked historical event or numeric evidence altered: %+v", out.Events[0])
 	}
 	if out.Files[1].Name != "splunk-export.jsonl" || out.Files[1].SHA256 == "" || !strings.Contains(out.Files[1].Content, `"lastrow":true`) {
@@ -203,7 +203,7 @@ func TestInvestigationSearchLiteralPathAndTarget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(search, "like(") || !strings.Contains(search, ` = "/file_*_name"`) || !strings.Contains(search, `"/file_*_name/"`) || !strings.Contains(search, `example\\.test`) || strings.Contains(search, `where 'kurogaki_verification_id'`) {
+	if strings.Contains(search, "like(") || !strings.Contains(search, ` = "/file_*_name"`) || !strings.Contains(search, `"/file_*_name/"`) || !strings.Contains(search, `example\\.test`) || strings.Contains(search, `where 'liminwall_verification_id'`) {
 		t.Fatalf("literal boundary semantics lost: %s", search)
 	}
 	scope.PathPrefix = "/"

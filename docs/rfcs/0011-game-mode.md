@@ -1,10 +1,10 @@
-# RFC 0011：KUROGAKI // CONTAINMENT OPS — 封じ込め作戦室（本体内蔵ゲームモード）
+# RFC 0011：LIMINWALL // CONTAINMENT OPS — 封じ込め作戦室（本体内蔵ゲームモード）
 
 - 状態：承認済み・Phase 1〜3 実装完了（2026-12-10。全 5 キャンペーン作戦・Endless Defense・6 戦術モジュール・10 実績・任意 LLM Live 演出ラッパー＋即時フォールバック・`/api/game/*`・`db/game.go`・`/game` UI を実装・単体/HTTP テスト検証済み。外部実 LLM プロバイダーとの対話品質のみ `UNTESTED`）
 - 作成：2026-12-07
 - 対象（予定）：ゲームエンジン（`game/`）、HTTP API（`server/game.go`）、永続化（`db/game.go`）、作戦室 UI（`web/src/app/(main)/game/`、`web/src/navigation/sidebar/sidebar-items.ts`）
 - 再利用する既存資産：検知ルール評価（`closedloop/evaluate.go`）、判断試験設問・非信頼データ枠（`judgment/quiz.go`、`untrusted/frame.go`）、ICE 5 段階・Liminal 語彙モデル（`ice/ice.go`、`ice/liminal.go`）、LLM プロファイル基盤（`server/llmpool.go`）
-- 関連：[RFC 0001（防御優先）](0001-defense-first.md)、[RFC 0003（防御専用ビルド）](0003-defense-only-build.md)、[RFC 0004（コマンドランナー）](0004-command-runner.md)、[RFC 0005（タスク隔離・Judgment 試験）](0005-task-quarantine.md)、[RFC 0008（耐量子計算機暗号）](0008-post-quantum.md)、[RFC 0009（Kurogaki ICE）](0009-kurogaki-ice.md)
+- 関連：[RFC 0001（防御優先）](0001-defense-first.md)、[RFC 0003（防御専用ビルド）](0003-defense-only-build.md)、[RFC 0004（コマンドランナー）](0004-command-runner.md)、[RFC 0005（タスク隔離・Judgment 試験）](0005-task-quarantine.md)、[RFC 0008（耐量子計算機暗号）](0008-post-quantum.md)、[RFC 0009（Liminwall ICE）](0009-liminwall-ice.md)
 
 ---
 
@@ -12,9 +12,9 @@
 
 > 「止めすぎると業務が止まり、遅すぎると機密が抜かれる。偽の廊下で泳がせ、証拠を封緘し、ピンポイントで仕留めろ。」
 
-**KUROGAKI // CONTAINMENT OPS（封じ込め作戦室）** は、`kurogaki` 本体の `/game` 画面に組み込む **ソロプレイ＋AI 対抗・共闘型の戦術サイバー防衛ゲームモード** です。
+**LIMINWALL // CONTAINMENT OPS（封じ込め作戦室）** は、`liminwall` 本体の `/game` 画面に組み込む **ソロプレイ＋AI 対抗・共闘型の戦術サイバー防衛ゲームモード** です。
 
-実務ツールへ単に実績バッジを足すのではなく、Kurogaki が既に備えている防衛機構——**Kurogaki ICE 5 段階（WHITE〜ABSOLUTE）**、**Liminal 空間封じ込め（Canary / Endless Corridor / Mirror Hall）**、**AegisLoop 検知ルール評価（TP/FP トレードオフ）**、**CERT 侵入調査**、**Judgment 試験（プロンプトインジェクション見抜き）**——を、1 本の緊張感あふれるゲームループへ統合します。
+実務ツールへ単に実績バッジを足すのではなく、Liminwall が既に備えている防衛機構——**Liminwall ICE 5 段階（WHITE〜ABSOLUTE）**、**Liminal 空間封じ込め（Canary / Endless Corridor / Mirror Hall）**、**AegisLoop 検知ルール評価（TP/FP トレードオフ）**、**CERT 侵入調査**、**Judgment 試験（プロンプトインジェクション見抜き）**——を、1 本の緊張感あふれるゲームループへ統合します。
 
 ### 4 つの設計の柱
 
@@ -27,7 +27,7 @@
 
 ## 2. 安全不変条件（Non-Negotiables）
 
-本機能は [RFC 0001](0001-defense-first.md)・[RFC 0003](0003-defense-only-build.md)・[RFC 0009](0009-kurogaki-ice.md) の不変条件を 1 箇所も緩めません。
+本機能は [RFC 0001](0001-defense-first.md)・[RFC 0003](0003-defense-only-build.md)・[RFC 0009](0009-liminwall-ice.md) の不変条件を 1 箇所も緩めません。
 
 | 不変条件 | 内容 | 強制手段 |
 |---|---|---|
@@ -124,7 +124,7 @@ FinalScore = max(0, BaseClearScore + UptimeBonus + ContainmentBonus
 
 ## 5. コマンドデッキ（全 8 アクション）
 
-| コマンド ID | 表示名 | AP | 対象 | 主効果 | 誤爆／副作用 | 連動する Kurogaki 機構 |
+| コマンド ID | 表示名 | AP | 対象 | 主効果 | 誤爆／副作用 | 連動する Liminwall 機構 |
 |---|---|---:|---|---|---|---|
 | `cert_inspect` | **CERT 調査** | 1 | ノード 1 件 | 対象ノードの真偽（汚染源 / 正常）および攻撃種別・痕跡フィールドを確定。`Evidence +15` | なし（安全だが AP を消費） | `investigation/` |
 | `deploy_canary` | **Canary 設置** | 1 | おとり枠（最大 2） | `/.env`・`/api/debug/secrets` 等へ検証可能ハニートークンを配置。敵が接触すると進行 1T 遅延＋正体露見＋`Evidence +20` | 既に同ルートへ設置済みなら不可 | `ice/liminal.go` |
@@ -215,17 +215,17 @@ FinalScore = max(0, BaseClearScore + UptimeBonus + ContainmentBonus
 
 ## 8. 画面設計（タクティカル SOC 指令室 `/game`）
 
-既存の Kurogaki ダーク UI（Tailwind + shadcn/ui + lucide-react + next-intl）に調和させつつ、指令室としての手触りと視覚フィードバックを強化します。
+既存の Liminwall ダーク UI（Tailwind + shadcn/ui + lucide-react + next-intl）に調和させつつ、指令室としての手触りと視覚フィードバックを強化します。
 
 ```text
 +--------------------------------------------------------------------------------+
-| [HUD] KUROGAKI // CONTAINMENT OPS  [SIMULATION ONLY]  ICE: BLUE_ICE  Turn 4 AP 3/3|
+| [HUD] LIMINWALL // CONTAINMENT OPS  [SIMULATION ONLY]  ICE: BLUE_ICE  Turn 4 AP 3/3|
 | Exfiltration [====------ 38%]  Uptime [=========- 92%]  Evidence [=======--- 72]|
 | Combo x1.4                                      [ ⚠ ABSOLUTE ICE (COVERED) ]   |
 +---------------------+----------------------------------+-----------------------+
 | [LEFT: TACTICAL MAP]| [CENTER: TELEMETRY / INSPECTOR]  | [RIGHT: COMMAND DECK] |
 |  ┌───────────────┐  |  Tabs: [Live Log] [AegisLoop]    |  Selected: sess-02    |
-|  │ kurogaki-core    │  |        [CERT] [Audit Chain]      |  [1AP] CERT 調査       |
+|  │ liminwall-core    │  |        [CERT] [Audit Chain]      |  [1AP] CERT 調査       |
 |  └───────┬───────┘  |  > 17:04:12 CANARY_HIT /.env     |  [1AP] Canary 設置     |
 |   ├─ sess-01 (正常)  |  > 17:04:13 MIRROR_DRIFT +18%Ev  |  [2AP] Mirror Hall    |
 |   ├─ sess-02 [MIRROR]|  > sha256:9f2c...81a4 ✓ chained |  [1AP] AegisLoop 適用  |
@@ -246,7 +246,7 @@ FinalScore = max(0, BaseClearScore + UptimeBonus + ContainmentBonus
 - **ICE レベル連動カラー帯**：盤面の最高発動 ICE に応じて上部ボーダーとバッジ色が `emerald (平常) → amber (WHITE) → blue (BLUE) → red (RED) → zinc-high-contrast (BLACK) → deep-crimson pulse (ABSOLUTE)` へ遷移（既存の `web/src/app/(main)/system/ice/page.tsx` の配色体系を踏襲）。
 - **Mirror Hall 捕捉演出**：Shadow 化されたノードカードは紫〜シアンの二重枠と `Suspicion` プログレスバーを表示し、毎ターン吸い上げた証拠が中央の証拠ゲージへ加算されるアニメーションを表示。
 - **SHA-256 ハッシュ連鎖ティッカー**：各ターン解決時に直前ハッシュと連結した短縮ダイジェストを中央ログへ印字し、`Evidence = 100%` 到達で「PQ ARCHIVE SEALED」の緑バッジが点灯。
-- **`ABSOLUTE ICE` 保護カバー**：誤クリック防止のため「カバーを開ける → `LOCKDOWN` 確認」の 2 ステップ（本番の [0009-kurogaki-ice.md](0009-kurogaki-ice.md) の思想をそのまま手触りに昇華）。
+- **`ABSOLUTE ICE` 保護カバー**：誤クリック防止のため「カバーを開ける → `LOCKDOWN` 確認」の 2 ステップ（本番の [0009-liminwall-ice.md](0009-liminwall-ice.md) の思想をそのまま手触りに昇華）。
 - **Judgment 割り込みモーダル**：画面中央にカウントダウンバー付きで出現し、非信頼テキストは `untrusted` 風の警告枠（ソース明示）で囲んで表示。キーボードショートカット（`1`: ALLOW / `2`: DENY / `3`: ASK、`Space`: ターン終了）にも対応。
 
 ---

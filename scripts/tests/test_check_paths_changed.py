@@ -27,7 +27,7 @@ class CheckPathsChangedTests(unittest.TestCase):
         text = (ROOT / ".github" / "workflows" / "detections.yml").read_text(encoding="utf-8")
         patterns = MOD.parse_workflow_paths(text, "push")
         self.assertTrue(MOD.matches_any(["detections/sigma/foo.yml"], patterns))
-        self.assertTrue(MOD.matches_any(["cmd/kurogaki/main.go"], patterns))
+        self.assertTrue(MOD.matches_any(["cmd/liminwall/main.go"], patterns))
         self.assertFalse(MOD.matches_any(["internal/defense/game/engine.go"], patterns))
 
 

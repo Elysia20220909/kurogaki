@@ -15,7 +15,7 @@ import (
 func pbtp18SignJWT(t *testing.T, key []byte, exp time.Time) string {
 	t.Helper()
 	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
-		Subject:   "Kurogaki",
+		Subject:   "Liminwall",
 		ExpiresAt: jwt.NewNumericDate(exp),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 	}).SignedString(key)
@@ -87,7 +87,7 @@ func TestPBTP18EventStreamAuthMatrix(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodGet, target, nil)
 		if cookieKind != tokNone {
-			req.AddCookie(&http.Cookie{Name: "kurogaki_token", Value: tokValue(cookieKind)})
+			req.AddCookie(&http.Cookie{Name: "liminwall_token", Value: tokValue(cookieKind)})
 		}
 		if bearerKind != tokNone {
 			req.Header.Set("Authorization", "Bearer "+tokValue(bearerKind))

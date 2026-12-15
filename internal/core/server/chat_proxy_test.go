@@ -19,7 +19,7 @@ import (
 
 	actool "github.com/Autumn-27/norma/tool"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/traffic"
+	"github.com/Elysia20220909/liminwall/internal/containment/traffic"
 )
 
 // RFC 0004 の決定事項 2 を、サーバーのプロセスの中で動く道具にも当てはめる（#175 の案 G）。
@@ -160,7 +160,7 @@ func TestChatHTTPToolDoesNotResolveTheTargetInTheServer(t *testing.T) {
 	lookups := countHTTPToolLookups(t)
 	m := chatProxyManager(t, true, true)
 	session := &actool.ToolContext{Env: proxyEnvForTest(m.ChatProxyAddr(), m.ProxyCACert())}
-	execRaw, _ := json.Marshal(map[string]any{"url": "http://chat-target.kurogaki-test.invalid:9/x"})
+	execRaw, _ := json.Marshal(map[string]any{"url": "http://chat-target.liminwall-test.invalid:9/x"})
 
 	res, err := (&Server{}).runHTTPTool(context.Background(), execRaw, map[string]any{}, session)
 	if err != nil {

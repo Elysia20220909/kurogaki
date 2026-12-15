@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // Task is a row in the task registry (1:1 with an exploration).

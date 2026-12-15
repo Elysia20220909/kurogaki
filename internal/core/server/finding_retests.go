@@ -13,10 +13,10 @@ import (
 	"unicode/utf8"
 
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // 利用者に見える HTTP エラー応答の文言。下の四つの文言は startFindingRetest HTTP ハンドラーからだけ
@@ -25,7 +25,7 @@ import (
 // （get_finding_retest_context・record_finding_retest_result）・パラメータ説明・
 // actool.Errorf（153 行のラウンド未接続の案内）はエージェントが読む頭脳入力なので原文を保つ
 // （各箇所のコメントを参照、F16 頭脳境界の系）。seedFindingRetester の DB シードのエージェント名・説明・note は
-// 画面にだけ出る値なので、KUROGAKI_LOCALE=ja のときだけ日本語にし、ko では原文（漏洞复测・内置默认）を維持する。
+// 画面にだけ出る値なので、LIMINWALL_LOCALE=ja のときだけ日本語にし、ko では原文（漏洞复测・内置默认）を維持する。
 var (
 	errFindingRetestNotesTooLong    = locale.T("再検証の補足説明は最大4000文字まで入力できます")
 	errFindingRetestAgentMissing    = locale.T("脆弱性の再検証エージェントがないか、無効になっています。エージェント管理で retester を設定してください")
@@ -116,7 +116,7 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, code, map[string]any{"retest": retest, "created": created})
 }
 
-// Keep ordinary and defense-linked retests on the same configured Kurogaki agent,
+// Keep ordinary and defense-linked retests on the same configured Liminwall agent,
 // required tools, model availability checks, and conversation runner.
 func (s *Server) findingRetestReady(w http.ResponseWriter, r *http.Request, pg *db.DB, id int64) bool {
 	f, err := pg.GetFinding(id)
@@ -200,7 +200,7 @@ func (s *Server) findingRetestTools() []actool.CoreTool {
 				}
 				if execution != nil {
 					out["defense_execution"] = map[string]any{"id": strconv.FormatInt(execution.ID, 10), "correlation_id": execution.CorrelationID,
-						"header_name": "X-Kurogaki-Verification-ID", "header_value": execution.CorrelationID}
+						"header_name": "X-Liminwall-Verification-ID", "header_value": execution.CorrelationID}
 				}
 				return jsonResult(out)
 			}),

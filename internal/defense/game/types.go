@@ -1,12 +1,12 @@
 // Package game implements the isolated, deterministic simulation engine for
-// KUROGAKI // CONTAINMENT OPS (RFC 0011).
+// LIMINWALL // CONTAINMENT OPS (RFC 0011).
 //
 // Security invariant: this package never imports or mutates production ice,
 // runner, launcher, server, db, os/exec, or keyDir state. All ICE escalations,
 // Liminal traps, and quarantines live strictly inside in-memory simulation state.
 package game
 
-import "github.com/Elysia20220909/kurogaki/internal/defense/closedloop"
+import "github.com/Elysia20220909/liminwall/internal/defense/closedloop"
 
 type ICELevel string
 

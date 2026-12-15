@@ -1,5 +1,5 @@
-Kurogaki — 黒柿（黒垣）
-Copyright (c) 2026 Kurogaki Contributors (https://github.com/Elysia20220909/kurogaki)
+Liminwall
+Copyright (c) 2026 Liminwall Contributors (https://github.com/Elysia20220909/liminwall)
 
 This product is free software distributed under the GNU Affero General Public
 License v3.0 (AGPL-3.0). See the LICENSE file at the repository root for the
@@ -9,12 +9,13 @@ full license text.
 Modification Notice (GNU AGPL-3.0 Section 5(a))
 ================================================================================
 
-Kurogaki was forked, extensively modified for defense-first security operations,
-closed-loop detection verification (AegisLoop), post-quantum cryptography
-(RFC 0008), active intrusion containment (ICE, RFC 0009), supply-chain
-hardening (RFC 0010), isolated tactical containment simulation (RFC 0011),
-per-task/browser container isolation (RFC 0004), and independently rebranded on
-2026-12-10.
+Liminwall (formerly Kurogaki) was forked, extensively modified for defense-first
+security operations, closed-loop detection verification (AegisLoop),
+post-quantum cryptography (RFC 0008), active intrusion containment (ICE,
+RFC 0009), supply-chain hardening (RFC 0010), isolated tactical containment
+simulation (RFC 0011), per-task/browser container isolation (RFC 0004),
+independently rebranded as Kurogaki on 2026-12-10, and renamed to Liminwall on
+2026-12-15.
 
 ================================================================================
 Upstream & Third-Party Attributions

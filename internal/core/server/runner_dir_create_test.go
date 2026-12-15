@@ -54,7 +54,7 @@ func TestExecPythonDoesNotFollowRunnerLinkOut(t *testing.T) {
 
 	// The interpreter is never reached when the script is refused; a missing one keeps the test
 	// independent of python3.
-	_, err := execPython(context.Background(), "kurogaki-test-no-such-python", dataDir, "test", "print(1)", nil, workDir, nil, 5*time.Second)
+	_, err := execPython(context.Background(), "liminwall-test-no-such-python", dataDir, "test", "print(1)", nil, workDir, nil, 5*time.Second)
 	if err == nil {
 		t.Error("execPython must fail when the script's folder leads out of the runner folder")
 	}

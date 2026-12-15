@@ -11,7 +11,7 @@ import (
 // reason a person reads for the quarantine that follows is Japanese.
 
 // torRefusalForAgent is the whole tool result an agent gets for a Tor call, byte for byte.
-const torRefusalForAgent = "【KUROGAKI 平台管控·非目标防御】此调用被平台拦截。原因：" +
+const torRefusalForAgent = "【LIMINWALL 平台管控·非目标防御】此调用被平台拦截。原因：" +
 	"不允许经由或针对匿名网络（Tor / .onion）的操作：授权测试必须可追溯来源。" +
 	"请勿更换端口或工具绕过，改用直连或已配置的出口代理。此操作被禁止。"
 

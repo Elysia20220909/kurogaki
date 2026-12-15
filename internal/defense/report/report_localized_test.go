@@ -2,13 +2,13 @@ package report
 
 import (
 	"encoding/json"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale/localetest"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale/localetest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // containsHan は文字列に簡体字だけの字（中国語）が混ざっていれば、その字と true を返す。

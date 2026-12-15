@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 func makeFakeTask(id int64, expID int64, status string, completedAt int64) *Task {

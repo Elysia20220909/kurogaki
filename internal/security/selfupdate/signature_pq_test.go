@@ -51,9 +51,9 @@ func TestHybridReleaseSignatureMLDSA87(t *testing.T) {
 	}
 	releasePQKeys = []string{pqPubB64_1, pqPubB64_2}
 
-	payload := []byte("kurogaki-binary-payload-v1")
+	payload := []byte("liminwall-binary-payload-v1")
 	sum := sha256.Sum256(payload)
-	sums := []byte(hex.EncodeToString(sum[:]) + "  kurogaki-1.2.3-linux-amd64.zip\n")
+	sums := []byte(hex.EncodeToString(sum[:]) + "  liminwall-1.2.3-linux-amd64.zip\n")
 
 	edSig := base64.StdEncoding.EncodeToString(ed25519.Sign(edPriv1, sums))
 	pqSig1, err := SignReleaseSumsPQ(pqPrivPEM1, sums)
@@ -116,7 +116,7 @@ func TestHybridReleaseSignatureMLDSA87(t *testing.T) {
 	}
 
 	// E2E fetchSums hybrid enforcement tests.
-	const base = "https://github.com/Elysia20220909/kurogaki/releases/download/v1.2.3/"
+	const base = "https://github.com/Elysia20220909/liminwall/releases/download/v1.2.3/"
 	makeClient := func(files map[string]string) *http.Client {
 		return &http.Client{Transport: fetchSumsPBTRT(func(req *http.Request) (*http.Response, error) {
 			body, ok := files[req.URL.String()]
@@ -146,7 +146,7 @@ func TestHybridReleaseSignatureMLDSA87(t *testing.T) {
 		base + sigAsset:   edSig,
 		base + pqSigAsset: pqSig1,
 	}), relBoth)
-	if err != nil || got["kurogaki-1.2.3-linux-amd64.zip"] != hex.EncodeToString(sum[:]) {
+	if err != nil || got["liminwall-1.2.3-linux-amd64.zip"] != hex.EncodeToString(sum[:]) {
 		t.Fatalf("fetchSums hybrid valid failed: got=%v err=%v", got, err)
 	}
 

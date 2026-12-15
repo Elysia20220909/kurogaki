@@ -3,7 +3,7 @@ package traffic
 import (
 	"bufio"
 	"context"
-	"github.com/Elysia20220909/kurogaki/internal/containment/containment"
+	"github.com/Elysia20220909/liminwall/internal/containment/containment"
 	"golang.org/x/net/proxy"
 	"io"
 	"net"

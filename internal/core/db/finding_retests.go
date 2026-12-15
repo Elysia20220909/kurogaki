@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 const FindingRetestAgentKey = "retester"
@@ -116,7 +116,7 @@ func (d *DB) createFindingRetest(ctx context.Context, findingID int64, notes str
 	return r, c, e, created, nil
 }
 
-// Shared transactional creation lets a live loop and its real Kurogaki execution
+// Shared transactional creation lets a live loop and its real Liminwall execution
 // become durable together, before an agent is dispatched.
 func createFindingRetestTx(ctx context.Context, tx *sql.Tx, findingID int64, notes string, defense *DefenseExecutionInput) (*FindingRetest, *Conversation, *DefenseExecution, bool, error) {
 	if defense != nil {
@@ -181,7 +181,7 @@ func (r *FindingRetest) InitialMessage() string {
 		msg += "\n\n本次复测补充说明：\n" + r.Notes
 	}
 	if r.defenseCorrelationID != "" {
-		msg += "\n\n本次复测已关联防御验证执行。先从 get_finding_retest_context 读取服务端提供的 defense_execution。只给已授权原目标上实际复现原漏洞触发条件的 HTTP 请求添加关联头 X-Kurogaki-Verification-ID: " + r.defenseCorrelationID + "。登录、会话准备与良性对照请求不得附加这个关联 ID；它们仍应按原复测流程执行并单独记录。保留原身份、认证、请求条件和任务约束；不得为了打标扩大目标范围或改变漏洞关键条件。非 HTTP 或无法可靠附加关联头时如实说明，不伪造日志、请求、告警或阻断证明。关联标记本身不证明安全设备检测成功；检测结论由独立的安全日志采集与证据判定完成。"
+		msg += "\n\n本次复测已关联防御验证执行。先从 get_finding_retest_context 读取服务端提供的 defense_execution。只给已授权原目标上实际复现原漏洞触发条件的 HTTP 请求添加关联头 X-Liminwall-Verification-ID: " + r.defenseCorrelationID + "。登录、会话准备与良性对照请求不得附加这个关联 ID；它们仍应按原复测流程执行并单独记录。保留原身份、认证、请求条件和任务约束；不得为了打标扩大目标范围或改变漏洞关键条件。非 HTTP 或无法可靠附加关联头时如实说明，不伪造日志、请求、告警或阻断证明。关联标记本身不证明安全设备检测成功；检测结论由独立的安全日志采集与证据判定完成。"
 	}
 	return msg
 }

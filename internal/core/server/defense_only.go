@@ -8,7 +8,7 @@ import (
 )
 
 // DefenseOnly は、攻撃シミュレーションを動かさない構成かどうか（RFC 0003）。
-// cmd/kurogaki が、ビルドタグ offensive のないビルドで起動時に一度だけ真にする。
+// cmd/liminwall が、ビルドタグ offensive のないビルドで起動時に一度だけ真にする。
 var DefenseOnly bool
 
 // 防御専用の構成で通す API。拒否リストにしないのは、上流の取り込みで増えた

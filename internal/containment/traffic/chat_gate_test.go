@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/webfetch"
+	"github.com/Elysia20220909/liminwall/internal/ai/webfetch"
 )
 
 // RFC 0004 の決定事項 2：ランナーを使う構成では、タスクに属さないチャットは外へ通信できない。
@@ -103,7 +103,7 @@ func webFetchVia(t *testing.T, proxy, target string) string {
 	return string(out)
 }
 
-const outsideName = "public.kurogaki-test.invalid"
+const outsideName = "public.liminwall-test.invalid"
 
 // ランナーを使う構成で、タスクに属さないチャットの WebFetch は、外の対象に届かない。
 // 記録プロキシが、つなぐ前に断る（名前も引かない）。タスク 7 の許可ルールが同じ名前を
@@ -154,7 +154,7 @@ func TestTaskWebFetchStillWorksWithARunner(t *testing.T) {
 		t.Errorf("task 7, allowed target: hits=%d, output: %s", hits.Load(), out)
 	}
 	// 許可の外は、タスクでも届かない（これまでどおり）。
-	out = webFetchVia(t, tr.TaskProxyAddr(7), "http://other.kurogaki-test.invalid:8080/page")
+	out = webFetchVia(t, tr.TaskProxyAddr(7), "http://other.liminwall-test.invalid:8080/page")
 	if hits.Load() != 1 || strings.Contains(out, "page from the outside") {
 		t.Errorf("task 7, target outside the allow rules: hits=%d, output: %s", hits.Load(), out)
 	}
@@ -240,7 +240,7 @@ func TestProxyRefusesTheChatCredential(t *testing.T) {
 				t.Errorf("%s from %s: want 403 without a challenge, got ok=%v %d %q", method, from, ok, rec.Code, rec.Header().Get("Proxy-Authenticate"))
 			}
 			body := rec.Body.String()
-			if !strings.Contains(body, "【KUROGAKI 平台管控·非目标防御】") || !strings.Contains(body, "不属于任务的会话") {
+			if !strings.Contains(body, "【LIMINWALL 平台管控·非目标防御】") || !strings.Contains(body, "不属于任务的会话") {
 				t.Errorf("%s from %s: the refusal must read as a platform decision about a chat without a task: %q", method, from, body)
 			}
 			if !strings.Contains(logged.String(), "[traffic] 平台管控：拒绝") || !strings.Contains(logged.String(), "example.test") {

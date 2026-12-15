@@ -11,11 +11,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 const (
-	EngineVersion       = "kurogaki-event-filter/v1"
+	EngineVersion       = "liminwall-event-filter/v1"
 	MaxCombinedLogBytes = 1 << 20
 	MaxEvents           = 2000
 	MaxRuleBytes        = 64 << 10

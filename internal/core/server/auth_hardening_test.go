@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -237,7 +237,7 @@ func TestAuthFlowHardening(t *testing.T) {
 	}
 	login := func(password string) reply {
 		t.Helper()
-		return do("/api/auth/login", "", jsonBody(map[string]string{"username": "Kurogaki", "password": password}))
+		return do("/api/auth/login", "", jsonBody(map[string]string{"username": "Liminwall", "password": password}))
 	}
 	initialize := func(password string) reply {
 		t.Helper()
@@ -343,9 +343,9 @@ func TestAuthFlowHardening(t *testing.T) {
 // real routes, plus authProbePath behind requireAuth.
 func newAuthTestServer(t *testing.T) (*Server, http.Handler, *sql.DB) {
 	t.Helper()
-	dsn := os.Getenv("KUROGAKI_AUTH_TEST_PG_DSN")
+	dsn := os.Getenv("LIMINWALL_AUTH_TEST_PG_DSN")
 	if dsn == "" {
-		t.Skip("KUROGAKI_AUTH_TEST_PG_DSN is required for the isolated authentication test")
+		t.Skip("LIMINWALL_AUTH_TEST_PG_DSN is required for the isolated authentication test")
 	}
 	cfg, err := pgx.ParseConfig(dsn)
 	if err != nil {
@@ -353,7 +353,7 @@ func newAuthTestServer(t *testing.T) (*Server, http.Handler, *sql.DB) {
 	}
 	admin := stdlib.OpenDB(*cfg)
 	t.Cleanup(func() { admin.Close() })
-	schema := "kurogaki_auth_test_" + strings.ToLower(rand.Text())
+	schema := "liminwall_auth_test_" + strings.ToLower(rand.Text())
 	if _, err := admin.ExecContext(t.Context(), "CREATE SCHEMA "+schema); err != nil {
 		t.Fatalf("create test schema: %v", err)
 	}

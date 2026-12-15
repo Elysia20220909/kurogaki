@@ -7,7 +7,7 @@ const streamResponse = (body) =>
 
 test("same-origin streams use cookies and keep non-authentication query parameters", { timeout: 2000 }, async (t) => {
   const fetch = t.mock.method(globalThis, "fetch", async () => streamResponse("data: log-line\n\n"));
-  const source = connectEventStream("/api/logs/stream?since=0&token=legacy", "", "https://kurogaki.example", () => "fixture");
+  const source = connectEventStream("/api/logs/stream?since=0&token=legacy", "", "https://liminwall.example", () => "fixture");
   t.after(() => source.close());
   const message = await new Promise((resolve) => {
     source.onmessage = (event) => {
@@ -18,7 +18,7 @@ test("same-origin streams use cookies and keep non-authentication query paramete
   assert.equal(message, "log-line");
   assert.equal(fetch.mock.callCount(), 1);
   const [url, options] = fetch.mock.calls[0].arguments;
-  assert.equal(String(url), "https://kurogaki.example/api/logs/stream?since=0");
+  assert.equal(String(url), "https://liminwall.example/api/logs/stream?since=0");
   assert.equal(options.credentials, "same-origin");
   assert.equal(options.headers.has("Authorization"), false);
 });

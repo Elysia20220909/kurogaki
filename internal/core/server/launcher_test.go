@@ -9,10 +9,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/containment/launcher"
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/containment/launcher"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 type stubLauncherClient struct {
@@ -102,7 +102,7 @@ func TestResolveTaskRunnerFailsClosedWhenLauncherUnavailableOrAtCapacity(t *test
 
 	got := s.resolveTaskRunner(context.Background(), "9")
 	if !got.Override {
-		t.Fatal("fail-closed must set Override=true so shared KUROGAKI_RUNNER_ADDR is blanked")
+		t.Fatal("fail-closed must set Override=true so shared LIMINWALL_RUNNER_ADDR is blanked")
 	}
 	if got.Addr != "" || got.Token != "" {
 		t.Fatalf("fail-closed must return empty addr/token, got %+v", got)
@@ -174,7 +174,7 @@ func TestMCPProcessEnvForCtxRoutesTaskRunnerAndRespectsDedicatedBrowserRunner(t 
 		t.Fatalf("expected task runner env for browser MCP, got addr=%q tok=%q", env[runner.AddrVar], env[runner.TokenVar])
 	}
 
-	// Fail-closed task target blanks KUROGAKI_RUNNER_ADDR for task MCP too.
+	// Fail-closed task target blanks LIMINWALL_RUNNER_ADDR for task MCP too.
 	failCtx := agent.WithRunnerTarget(context.Background(), agent.RunnerTarget{Override: true})
 	failEnv := mcpProcessEnvForCtx(failCtx, &db.MCPServer{Name: "custom-stdio"})
 	if v, ok := failEnv[runner.AddrVar]; !ok || v != "" {
@@ -188,7 +188,7 @@ func TestMCPProcessEnvForCtxRoutesTaskRunnerAndRespectsDedicatedBrowserRunner(t 
 		t.Fatalf("expected dedicated browser-runner addr to win for browser MCP, got %q", dedEnv[runner.AddrVar])
 	}
 
-	// Non-task stdio MCP uses shared runner token from KUROGAKI_RUNNER_TOKEN_FILE when runner.Installed,
+	// Non-task stdio MCP uses shared runner token from LIMINWALL_RUNNER_TOKEN_FILE when runner.Installed,
 	// while fail-closed task MCP never receives the shared token.
 	tokFile := t.TempDir() + "/runner.token"
 	if err := os.WriteFile(tokFile, []byte("shared-mcp-tok\n"), 0o600); err != nil {
@@ -230,7 +230,7 @@ func TestDedicatedBrowserRunnerRelayUsesDedicatedTokenOnly(t *testing.T) {
 	t.Setenv(runner.BrowserTokenVar, "")
 	t.Setenv(runner.BrowserTokenFileVar, browserTokFile)
 
-	// KUROGAKI_BROWSER_RUNNER_TOKEN* must be treated as server secrets and blanked in child env.
+	// LIMINWALL_BROWSER_RUNNER_TOKEN* must be treated as server secrets and blanked in child env.
 	t.Setenv(runner.BrowserTokenVar, "env-secret-check")
 	blanks := agent.SecretBlanks()
 	for _, k := range []string{runner.BrowserTokenVar, runner.BrowserTokenFileVar} {
@@ -265,10 +265,10 @@ func TestDedicatedBrowserRunnerRelayUsesDedicatedTokenOnly(t *testing.T) {
 		}
 	}
 
-	// A configured MCP row cannot inject KUROGAKI_RUNNER_TOKEN to spoof the relay token.
+	// A configured MCP row cannot inject LIMINWALL_RUNNER_TOKEN to spoof the relay token.
 	injectedRow := &db.MCPServer{
 		Name: browserMCPName,
-		Env:  json.RawMessage(`{"KUROGAKI_RUNNER_TOKEN":"injected-tok"}`),
+		Env:  json.RawMessage(`{"LIMINWALL_RUNNER_TOKEN":"injected-tok"}`),
 	}
 	if env := mcpProcessEnvForCtx(context.Background(), injectedRow); env[runner.TokenVar] != "" {
 		t.Fatalf("browser MCP relay token with injected row env = %q, want empty", env[runner.TokenVar])

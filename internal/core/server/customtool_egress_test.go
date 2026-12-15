@@ -40,7 +40,7 @@ func callHTTPTool(t *testing.T, s *Server, url string, params map[string]any) (r
 	return res.IsError, res.Flatten()
 }
 
-// HTTP 型の道具は、サーバーのプロセスから直接つなぐ。ループバックには、kurogaki 自身の API や
+// HTTP 型の道具は、サーバーのプロセスから直接つなぐ。ループバックには、liminwall 自身の API や
 // DB、同じ機械のほかのサービスがいるので、エージェントが選んだ宛先でそこへは届かせない。
 func TestHTTPToolRefusesLoopbackWhenDirect(t *testing.T) {
 	t.Setenv(httpToolAllowLocalEnv, "")

@@ -4,10 +4,10 @@
 set -eu
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 umask 077
-app=kurogaki-local-kurogaki-1
-origin=kurogaki-practice-juice-shop-1
-observed=kurogaki-practice-observe
-direct=kurogaki-practice_default
+app=liminwall-local-liminwall-1
+origin=liminwall-practice-juice-shop-1
+observed=liminwall-practice-observe
+direct=liminwall-practice_default
 member() {
   docker inspect --format '{{json .NetworkSettings.Networks}}' "$1" |
     python3 -c 'import json,sys; sys.exit(0 if sys.argv[1] in json.load(sys.stdin) else 1)' "$2"
@@ -31,7 +31,7 @@ member "$app" "$observed" || docker network connect "$observed" "$app"
 if [ "$had_direct" = true ]; then
   docker network disconnect "$direct" "$app"
 fi
-if ! docker exec "$app" curl --noproxy '*' --fail --silent --max-time 10 http://juice-shop:3000/__kurogaki_health >/dev/null; then
+if ! docker exec "$app" curl --noproxy '*' --fail --silent --max-time 10 http://juice-shop:3000/__liminwall_health >/dev/null; then
   if [ "$had_direct" = true ]; then
     docker network connect "$direct" "$app"
   fi
@@ -42,18 +42,18 @@ fi
 # Docker Desktop can lose published-port forwarding when a network is detached.
 # Restarting this container retains both database and application volumes.
 if ! curl --noproxy '*' --fail --silent --max-time 5 http://127.0.0.1:8787/api/health >/dev/null; then
-  printf 'Refreshing the Kurogaki published port after its network change.\n'
+  printf 'Refreshing the Liminwall published port after its network change.\n'
   docker restart "$app" >/dev/null
   attempt=0
   until curl --noproxy '*' --fail --silent --max-time 3 http://127.0.0.1:8787/api/health >/dev/null; do
     attempt=$((attempt + 1))
     if [ "$attempt" -ge 10 ]; then
-      printf 'Kurogaki host port has not recovered; inspect its container before verifying.\n' >&2
+      printf 'Liminwall host port has not recovered; inspect its container before verifying.\n' >&2
       exit 1
     fi
     sleep 1
   done
 fi
-printf 'Ready: Kurogaki -> juice-shop:3000 -> audit/detector -> original Juice Shop.\n'
+printf 'Ready: Liminwall -> juice-shop:3000 -> audit/detector -> original Juice Shop.\n'
 printf 'Browser through detector: http://localhost:8791/\n'
 printf 'Wait at least 30 seconds before starting a new defense verification.\n'

@@ -7,8 +7,8 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/ownercheck"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/ownercheck"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // Ownership of public targets (RFC 0002 stage 4). People start a challenge, publish the token as

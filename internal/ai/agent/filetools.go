@@ -3,8 +3,8 @@ package agent
 import (
 	actool "github.com/Autumn-27/norma/tool"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/filetools"
-	"github.com/Elysia20220909/kurogaki/internal/containment/guard"
+	"github.com/Elysia20220909/liminwall/internal/ai/filetools"
+	"github.com/Elysia20220909/liminwall/internal/containment/guard"
 )
 
 // fileScope は、ファイルの道具が開ける根である。guard の判定と同じ根（guard.FileScope）にする。

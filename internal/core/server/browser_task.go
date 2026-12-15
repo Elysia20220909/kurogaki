@@ -8,9 +8,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // RFC 0004, 3d: the browser MCP a task's run starts gets that task's proxy credential, so that
@@ -45,7 +45,7 @@ func mcpForRun(ctx context.Context, m *db.MCPServer, taskBrowser func(taskID int
 // The secret stays out of argv and the environment: the relay to the runner carries both on
 // a command line. A proxy address without a credential (capture off) leaves m as it is.
 // browserRunnerAddr returns the dedicated browser-runner address when configured
-// (#248 Option B: KUROGAKI_BROWSER_RUNNER_ADDR=browser-runner:8791).
+// (#248 Option B: LIMINWALL_BROWSER_RUNNER_ADDR=browser-runner:8791).
 func browserRunnerAddr() string {
 	return strings.TrimSpace(os.Getenv(runner.BrowserAddrVar))
 }

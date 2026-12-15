@@ -13,7 +13,7 @@ import (
 	"github.com/Autumn-27/norma/llm"
 )
 
-// PR #108: KUROGAKI_LLM_PROVIDER の正規化と未知プロバイダーの拒否。
+// PR #108: LIMINWALL_LLM_PROVIDER の正規化と未知プロバイダーの拒否。
 // (1) 戻り値の APIKey は選ばれた Format のキーと一致する
 // (2) trim + lower 後が {"", anthropic, openai, openai-responses} 以外なら ok=false
 // (3) 大文字小文字と前後の空白だけの違いは同じ結果を返す
@@ -103,13 +103,13 @@ func (pbtFromEnvInput) Generate(r *rand.Rand, _ int) reflect.Value {
 func TestFromEnvProviderPropertiesPBT(t *testing.T) {
 	// Register restore once via t.Setenv, then mutate with os.Setenv inside the loop.
 	for _, k := range []string{
-		"KUROGAKI_LLM_PROVIDER",
+		"LIMINWALL_LLM_PROVIDER",
 		"ANTHROPIC_API_KEY",
 		"OPENAI_API_KEY",
-		"KUROGAKI_LLM_BASE_URL",
-		"KUROGAKI_LLM_MODEL",
-		"KUROGAKI_LLM_PROXY",
-		"KUROGAKI_LLM_STREAM",
+		"LIMINWALL_LLM_BASE_URL",
+		"LIMINWALL_LLM_MODEL",
+		"LIMINWALL_LLM_PROXY",
+		"LIMINWALL_LLM_STREAM",
 	} {
 		t.Setenv(k, "")
 	}
@@ -118,13 +118,13 @@ func TestFromEnvProviderPropertiesPBT(t *testing.T) {
 	t.Cleanup(func() { log.SetOutput(prevLog) })
 
 	runFromEnv := func(prov, anthKey, oaiKey string) (Config, bool) {
-		_ = os.Setenv("KUROGAKI_LLM_PROVIDER", prov)
+		_ = os.Setenv("LIMINWALL_LLM_PROVIDER", prov)
 		_ = os.Setenv("ANTHROPIC_API_KEY", anthKey)
 		_ = os.Setenv("OPENAI_API_KEY", oaiKey)
-		_ = os.Setenv("KUROGAKI_LLM_BASE_URL", "https://compat.example.test/v1")
-		_ = os.Setenv("KUROGAKI_LLM_MODEL", "")
-		_ = os.Setenv("KUROGAKI_LLM_PROXY", "")
-		_ = os.Setenv("KUROGAKI_LLM_STREAM", "")
+		_ = os.Setenv("LIMINWALL_LLM_BASE_URL", "https://compat.example.test/v1")
+		_ = os.Setenv("LIMINWALL_LLM_MODEL", "")
+		_ = os.Setenv("LIMINWALL_LLM_PROXY", "")
+		_ = os.Setenv("LIMINWALL_LLM_STREAM", "")
 		return FromEnv()
 	}
 

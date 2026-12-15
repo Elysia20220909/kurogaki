@@ -2,7 +2,7 @@
 
 > 日本語 · [English](defense-en.md)
 >
-> この文書は、Kurogaki のような**自律型 AI 侵入エージェント**がどのように動作するかを防御する側が理解し、その攻撃を**検知して遮断する能力**を養うための資料です。攻撃手順を案内する文書ではありません。記載はすべて、自身が所有するか、書面で明示的な許可を得たシステムを守る目的にだけ使ってください。権限なく他人のシステムを点検・攻撃する行為は、**不正アクセス行為の禁止等に関する法律**や**刑法**第234条の2に抵触しえます。アクセス制御を伴わない探査のすべてが、直ちに犯罪になるわけではありません（[上位 README の使用の範囲と日本の法令に関する告知](../../README.md) を参照）。
+> この文書は、Liminwall のような**自律型 AI 侵入エージェント**がどのように動作するかを防御する側が理解し、その攻撃を**検知して遮断する能力**を養うための資料です。攻撃手順を案内する文書ではありません。記載はすべて、自身が所有するか、書面で明示的な許可を得たシステムを守る目的にだけ使ってください。権限なく他人のシステムを点検・攻撃する行為は、**不正アクセス行為の禁止等に関する法律**や**刑法**第234条の2に抵触しえます。アクセス制御を伴わない探査のすべてが、直ちに犯罪になるわけではありません（[上位 README の使用の範囲と日本の法令に関する告知](../../README.md) を参照）。
 
 自律型 AI 攻撃ツールは、人が一人ついて手で回していた侵入テストを、LLM エージェントが**自ら目標を分解し、実際のツールを実行し、発見を蓄積する**、24 時間の自動プロセスに変えます。防御者が向き合う相手は、「熟練した攻撃者一人」から「疲れず休まないエージェントの群れ」へ変わります。このガイドは、その変化が検知・対応に何を求めるかを整理します。
 
@@ -10,7 +10,7 @@
 
 ## 1. 自律型 AI 攻撃は従来のスキャナーと何が違うか
 
-従来の脆弱性スキャナー（たとえば固定シグネチャのツール）は、あらかじめ決めた点検項目を順番に投げて終わります。Kurogaki のような自律エージェントは構造が違います。[システムアーキテクチャ](../guides/architecture.md) で説明するとおり、次の要素が組み合わさって、**人の介入なしに複数段階の攻撃チェーンを完走**します。
+従来の脆弱性スキャナー（たとえば固定シグネチャのツール）は、あらかじめ決めた点検項目を順番に投げて終わります。Liminwall のような自律エージェントは構造が違います。[システムアーキテクチャ](../guides/architecture.md) で説明するとおり、次の要素が組み合わさって、**人の介入なしに複数段階の攻撃チェーンを完走**します。
 
 - **役割の分かれたマルチエージェント。** 目標を分解する `goals`、次の方向を判定して意図（intent）を出す `planner`、意図一つを実際のツールで実行する `worker` が複数、人が割り込む `mainagent` に分かれます。planner が唯一の意図の生成者であり、worker たちがその意図を並列に実行します。
 - **二重グラフに状態を蓄積する。** 「何があるか」（資産グラフ）と「どこまでテストしたか」（探索グラフ）を別に積み、アンカーでつなぎます。そのため攻撃は**段階的に深くなり**、同じ資産を別の角度から再訪し、先行する観察の上に次の段階を立てます。
@@ -36,32 +36,32 @@
 
 ## 2. 防御者が観測できる指紋（IoC・シグネチャ）
 
-指紋を二つの見方に分けます。**（ア）対象（被攻撃者）の視点**は、自システムへ向かう Kurogaki のトラフィックで見えるものです。**（イ）運用者・フォレンジックの視点**は、Kurogaki が実際に動いた（または侵害された中継の）ホストで見えるものです。この二つを混ぜないことが重要です。対象側で見える静的な指紋は限られており、行動の指紋が核心です。
+指紋を二つの見方に分けます。**（ア）対象（被攻撃者）の視点**は、自システムへ向かう Liminwall のトラフィックで見えるものです。**（イ）運用者・フォレンジックの視点**は、Liminwall が実際に動いた（または侵害された中継の）ホストで見えるものです。この二つを混ぜないことが重要です。対象側で見える静的な指紋は限られており、行動の指紋が核心です。
 
 ### （ア）対象の視点：自システムへ向かうトラフィック
 
-- **エンリッチメント照会の User-Agent `kurogaki-enrich/1.0`。** Kurogaki は資産を自動でエンリッチメントするとき（DNS・HTTP の確認）、この User-Agent で対象へ直接 `GET` を送ります（`enrich/enrich.go`）。この経路は LLM と無関係に Kurogaki 自身が生成し、**リダイレクトを追わず、keep-alive を切り、応答の先頭だけを読んで `<title>` を取り出す**という特徴があります。既定の同時実行数は 4 です。したがって `kurogaki-enrich/1.0` の UA で、**短い接続、単発の GET、タイトルだけ読んで切る**照会が複数の資産へ同時に入ってくると、Kurogaki 系のエンリッチメントトラフィックを強く示唆します。ただし運用者が UA を変えられるため、**ないからといって安全だという意味ではありません。**
-- **本攻撃のトラフィックは、ツールの既定の指紋に従います。** worker は実際のツール（Bash で実行する外部ツール、HTTP）でリクエストを送ります。Kurogaki は、このトラフィックを自身の記録プロキシへ通そうとして、サブプロセスの環境変数に `HTTP_PROXY` とプロキシ CA のパスを注入するだけで、**攻撃トラフィックに Kurogaki 固有の User-Agent を強制しません。** そのため対象が見る User-Agent とヘッダは、**そのとき実行されたツールの既定値**（各種コマンドラインツールの既定 UA）です。運用者がカスタマイズしていなければ、よくある自動化ツールの指紋が残り、カスタマイズしていれば通常のブラウザのように偽装されることもあります。したがって、**単一の UA 一致に頼らず、行動ベースの検知と組み合わせて**ください。
-- **worker 内蔵の WebFetch ツールは User-Agent `norma/0.4` を残します。** 上の、Bash で実行する外部ツールと異なり、Kurogaki が norma SDK（`github.com/Autumn-27/norma`）で直接行う HTTP 照会（WebFetch ツール）は、その SDK の既定 User-Agent `norma/0.4` を攻撃段階に載せます。平文 HTTP で流れるとき（または TLS の終端点で）ネットワーク上で観測され、[Suricata ルール sid 1000003](../../detections/suricata/README.md) がこの接頭辞（`norma/`）を捉えます。ただしこの UA は Kurogaki 固有ではなく、norma SDK を使う他のツールも同じものを使うため、`kurogaki-enrich/1.0` と同様に単独の証拠ではなく補助的な手がかりです。Bash で実行されたツールは各自の UA を使うので、**ないからといって安全だという意味ではありません。**
-- **組み込みのレート制限はありません。** Kurogaki 自体には、対象トラフィック専用の速度制限がありません。リクエストの速度は、LLM が回す外部ツールが決めます。その代わり、タスクあたりの worker は既定で 3 つが並列に動き、一つの対象に対して**複数の意図が同時に**進むことがあります。つまり「遅い単一セッション」としても、「複数の角度からの同時進行」としても現れうるため、固定の閾値一つでは捉えにくいです。
+- **エンリッチメント照会の User-Agent `liminwall-enrich/1.0`。** Liminwall は資産を自動でエンリッチメントするとき（DNS・HTTP の確認）、この User-Agent で対象へ直接 `GET` を送ります（`enrich/enrich.go`）。この経路は LLM と無関係に Liminwall 自身が生成し、**リダイレクトを追わず、keep-alive を切り、応答の先頭だけを読んで `<title>` を取り出す**という特徴があります。既定の同時実行数は 4 です。したがって `liminwall-enrich/1.0` の UA で、**短い接続、単発の GET、タイトルだけ読んで切る**照会が複数の資産へ同時に入ってくると、Liminwall 系のエンリッチメントトラフィックを強く示唆します。ただし運用者が UA を変えられるため、**ないからといって安全だという意味ではありません。**
+- **本攻撃のトラフィックは、ツールの既定の指紋に従います。** worker は実際のツール（Bash で実行する外部ツール、HTTP）でリクエストを送ります。Liminwall は、このトラフィックを自身の記録プロキシへ通そうとして、サブプロセスの環境変数に `HTTP_PROXY` とプロキシ CA のパスを注入するだけで、**攻撃トラフィックに Liminwall 固有の User-Agent を強制しません。** そのため対象が見る User-Agent とヘッダは、**そのとき実行されたツールの既定値**（各種コマンドラインツールの既定 UA）です。運用者がカスタマイズしていなければ、よくある自動化ツールの指紋が残り、カスタマイズしていれば通常のブラウザのように偽装されることもあります。したがって、**単一の UA 一致に頼らず、行動ベースの検知と組み合わせて**ください。
+- **worker 内蔵の WebFetch ツールは User-Agent `norma/0.4` を残します。** 上の、Bash で実行する外部ツールと異なり、Liminwall が norma SDK（`github.com/Autumn-27/norma`）で直接行う HTTP 照会（WebFetch ツール）は、その SDK の既定 User-Agent `norma/0.4` を攻撃段階に載せます。平文 HTTP で流れるとき（または TLS の終端点で）ネットワーク上で観測され、[Suricata ルール sid 1000003](../../detections/suricata/README.md) がこの接頭辞（`norma/`）を捉えます。ただしこの UA は Liminwall 固有ではなく、norma SDK を使う他のツールも同じものを使うため、`liminwall-enrich/1.0` と同様に単独の証拠ではなく補助的な手がかりです。Bash で実行されたツールは各自の UA を使うので、**ないからといって安全だという意味ではありません。**
+- **組み込みのレート制限はありません。** Liminwall 自体には、対象トラフィック専用の速度制限がありません。リクエストの速度は、LLM が回す外部ツールが決めます。その代わり、タスクあたりの worker は既定で 3 つが並列に動き、一つの対象に対して**複数の意図が同時に**進むことがあります。つまり「遅い単一セッション」としても、「複数の角度からの同時進行」としても現れうるため、固定の閾値一つでは捉えにくいです。
 - **行動シグネチャ（最も重要）。** 下のパターンが**同時に現れる**ことが、自律エージェントを指します。
   - 一つの送信元（または少数の入れ替わる送信元）から、**偵察 → ディレクトリ・エンドポイントの列挙 → パラメータのプローブ → 認証・注入の試み**が、**短い間隔で連鎖**する。
   - 同じエンドポイントへ送りながら、**応答コードと長さに反応して体系的に変形する**連続リクエスト（無作為なファジングではなく、適応的）。
   - 人が運用する時間帯を外れて、**長時間、途切れずに**続くセッション。
   - 失敗（401/403/429）のあとにも止まらず、**迂回の変形**を試みる粘り。
 
-### （イ）運用者・フォレンジックの視点：Kurogaki が動いたホスト
+### （イ）運用者・フォレンジックの視点：Liminwall が動いたホスト
 
-侵害調査で、中継・経由のホストに Kurogaki が導入・実行された痕跡を探すときの参考です。
+侵害調査で、中継・経由のホストに Liminwall が導入・実行された痕跡を探すときの参考です。
 
-- **既定の待ち受けポート `:8787`。** Kurogaki サーバーの既定の HTTP 受信アドレスです（`cmd/kurogaki/main.go`。`--addr` で変更できます）。内部網のホストがこのポートで管理 UI（ダッシュボード、タスク、資産グラフ）を開いていれば、Kurogaki インスタンスを疑う根拠になります。
-- **記録型 MITM プロキシ `127.0.0.1:8788`。** worker の Bash・HTTP 実行を傍受して全過程を記録する、ローカルプロキシの既定アドレスです（`cmd/kurogaki/main.go` の `--proxy` の既定値。ループバック専用）。独自の CA を生成して TLS を復号・記録するので（`mitmproxy-ca-cert.pem`）、ホストに **Kurogaki がインストールした信頼 CA 証明書**があるか、そしてサブプロセスへ `HTTP_PROXY` とプロキシ CA パスの環境変数を注入した痕跡があるかが、手がかりになります。この注入は Kurogaki が生成するすべての worker ツールに入り、変数名はソースにハードコードされています（`agent/worker.go`）。そのため、**実行中のプロセスがプロキシ変数と mitmproxy CA の信頼変数をともに持っているか**は、ポート一つより特異的な指紋です。[ホスト分類ツール](../../detections/triage/README.md) が `/proc`（フォレンジックイメージでは、キャプチャした環境変数のダンプ）でこの組み合わせを確認します。
-- **self-update のコールバック `kurogaki-selfupdate`。** 自己更新が GitHub リリースを照会するときに使う User-Agent です（`selfupdate/`）。送信（egress）ログに、この UA でコードリポジトリのホストへ出ていくリクエストが見えれば、Kurogaki バイナリの存在を示唆します。
-- **PostgreSQL 上の二重グラフ。** `exploration_nodes`・`assets`・`companies`・`activity` のようなテーブルと、`agent_prompts` のシードがある DB は、Kurogaki のデータストアの特徴です。
-- **DB 上の正規表現による承認ルールと監査ログ。** ツール呼び出しを評価する intercept ルールは DB に保存され、優先順位に従って正規表現で評価されます（`intercept/`）。遮断された呼び出しは監査ログ（`GET /api/audit`）に、`【KUROGAKI 平台管控·非目标防御】` で始まる統制フレーミングとともに残ります。侵害ホストの監査記録にこの文字列が見えれば、Kurogaki の実行を裏付けます。
-- **破壊的コマンドのハンティング指標。** Kurogaki 自身のガードが遮断対象として内蔵しているコマンドパターンは、そのまま、自律エージェントが**試みうる**コマンド群の裏返しです。ホストのコマンド監査では、次をハンティング指標にしてください。`rm -rf`、`mkfs`、`dd of=/dev/`、`shred` / `wipe`、SQL の `DROP DATABASE` / `DROP TABLE` / `TRUNCATE`、MongoDB の `drop` / `dropDatabase`、Redis の `FLUSHALL` / `FLUSHDB`、`curl` / `wget` の `-X DELETE`、そして `curl … | nc …` の類のデータ持ち出しパイプです。ただし最後のデータ持ち出しパイプは、データを破壊するコマンドではなく、外へ抜き出す漏洩の信号であり、性質が違います。前の破壊パターンと異なり、Kurogaki のガードもこのルールだけは既定で切ったまま内蔵しています（正当な点検用のリバースシェルや、データ転送のパイプで誤検知が多いためです）。配布用の破壊的コマンドハンティングルール（[`destructive_command_hunting.yml`](../../detections/sigma/destructive_command_hunting.yml)）も破壊の範囲だけに限られ、このパターンを含まないので、持ち出しパイプは直ちに遮断せず、別のハンティング指標として置き、環境に合わせて調整してください。
+- **既定の待ち受けポート `:8787`。** Liminwall サーバーの既定の HTTP 受信アドレスです（`cmd/liminwall/main.go`。`--addr` で変更できます）。内部網のホストがこのポートで管理 UI（ダッシュボード、タスク、資産グラフ）を開いていれば、Liminwall インスタンスを疑う根拠になります。
+- **記録型 MITM プロキシ `127.0.0.1:8788`。** worker の Bash・HTTP 実行を傍受して全過程を記録する、ローカルプロキシの既定アドレスです（`cmd/liminwall/main.go` の `--proxy` の既定値。ループバック専用）。独自の CA を生成して TLS を復号・記録するので（`mitmproxy-ca-cert.pem`）、ホストに **Liminwall がインストールした信頼 CA 証明書**があるか、そしてサブプロセスへ `HTTP_PROXY` とプロキシ CA パスの環境変数を注入した痕跡があるかが、手がかりになります。この注入は Liminwall が生成するすべての worker ツールに入り、変数名はソースにハードコードされています（`agent/worker.go`）。そのため、**実行中のプロセスがプロキシ変数と mitmproxy CA の信頼変数をともに持っているか**は、ポート一つより特異的な指紋です。[ホスト分類ツール](../../detections/triage/README.md) が `/proc`（フォレンジックイメージでは、キャプチャした環境変数のダンプ）でこの組み合わせを確認します。
+- **self-update のコールバック `liminwall-selfupdate`。** 自己更新が GitHub リリースを照会するときに使う User-Agent です（`selfupdate/`）。送信（egress）ログに、この UA でコードリポジトリのホストへ出ていくリクエストが見えれば、Liminwall バイナリの存在を示唆します。
+- **PostgreSQL 上の二重グラフ。** `exploration_nodes`・`assets`・`companies`・`activity` のようなテーブルと、`agent_prompts` のシードがある DB は、Liminwall のデータストアの特徴です。
+- **DB 上の正規表現による承認ルールと監査ログ。** ツール呼び出しを評価する intercept ルールは DB に保存され、優先順位に従って正規表現で評価されます（`intercept/`）。遮断された呼び出しは監査ログ（`GET /api/audit`）に、`【LIMINWALL 平台管控·非目标防御】` で始まる統制フレーミングとともに残ります。侵害ホストの監査記録にこの文字列が見えれば、Liminwall の実行を裏付けます。
+- **破壊的コマンドのハンティング指標。** Liminwall 自身のガードが遮断対象として内蔵しているコマンドパターンは、そのまま、自律エージェントが**試みうる**コマンド群の裏返しです。ホストのコマンド監査では、次をハンティング指標にしてください。`rm -rf`、`mkfs`、`dd of=/dev/`、`shred` / `wipe`、SQL の `DROP DATABASE` / `DROP TABLE` / `TRUNCATE`、MongoDB の `drop` / `dropDatabase`、Redis の `FLUSHALL` / `FLUSHDB`、`curl` / `wget` の `-X DELETE`、そして `curl … | nc …` の類のデータ持ち出しパイプです。ただし最後のデータ持ち出しパイプは、データを破壊するコマンドではなく、外へ抜き出す漏洩の信号であり、性質が違います。前の破壊パターンと異なり、Liminwall のガードもこのルールだけは既定で切ったまま内蔵しています（正当な点検用のリバースシェルや、データ転送のパイプで誤検知が多いためです）。配布用の破壊的コマンドハンティングルール（[`destructive_command_hunting.yml`](../../detections/sigma/destructive_command_hunting.yml)）も破壊の範囲だけに限られ、このパターンを含まないので、持ち出しパイプは直ちに遮断せず、別のハンティング指標として置き、環境に合わせて調整してください。
 
-> 整理すると、**対象側の防御は行動の指紋に掛け、静的な UA（`kurogaki-enrich/1.0`・`norma/0.4` など）は補助的な手がかりにだけ**使います。運用者・フォレンジックの指紋（`:8787`・`127.0.0.1:8788`・`kurogaki-selfupdate`・DB スキーマ・監査ログのフレーミング）は、**侵害された経由ホストを調べるとき**に有効です。
+> 整理すると、**対象側の防御は行動の指紋に掛け、静的な UA（`liminwall-enrich/1.0`・`norma/0.4` など）は補助的な手がかりにだけ**使います。運用者・フォレンジックの指紋（`:8787`・`127.0.0.1:8788`・`liminwall-selfupdate`・DB スキーマ・監査ログのフレーミング）は、**侵害された経由ホストを調べるとき**に有効です。
 
 ### IP アドレス遮断はなぜ弱い一次防御なのか
 
@@ -121,13 +121,13 @@ IP 遮断そのものが無用だという意味ではありません。**公式
 
 ## 4. 検知ルール・ログパターン（実務）
 
-特定の製品に依存しない**疑似ルール**の形で書きます。自身の WAF・IPS・SIEM の文法へ移してください。下のルールのうち、静的な指紋に基づくものは、すぐに配備できる [Sigma ルール（`detections/sigma/`）](../../detections/README.md) として提供します。核心である行動・相関の検知（第4.1節・第4.2節）も、単一のルールには還元されません。ただしこのうち、Kurogaki のコードで根拠を確認した行動指標は、配備できる [Sigma 相関ルール（`detections/sigma/correlation/`）](../../detections/README.md) として提供します（エンリッチメント照会の速度、エンリッチメント照会の対象数、ガード遮断のバースト、ガードマーカーと破壊的コマンドの同一ホストでの同時発生）。一方、純粋なウェブの多段階相関（列挙 → プローブ → 認証）のトラフィックは、単一の Kurogaki 固有 UA には還元されないため、環境ごとのベースルールが必要です。この相関は、下の第4.2節に、すぐ配備を試せる一般的な行動ベースの Sigma ベーステンプレートとして載せてあります。自身の SIEM とベースラインに合わせて調整し、出発点にしてください。ネットワーク層で平文 HTTP として流れるとき（または TLS の終端点で）観測される Kurogaki の User-Agent は二つあり、どちらも [Suricata ルール（`detections/suricata/`）](../../detections/suricata/README.md) として提供します。一つはエンリッチメントプローバの `kurogaki-enrich/1.0`（存在シグネチャ sid 1000001、高速列挙の変形 sid 1000002）で、もう一つは norma SDK の WebFetch ツールが攻撃段階に送る `norma/0.4`（sid 1000003）です。
+特定の製品に依存しない**疑似ルール**の形で書きます。自身の WAF・IPS・SIEM の文法へ移してください。下のルールのうち、静的な指紋に基づくものは、すぐに配備できる [Sigma ルール（`detections/sigma/`）](../../detections/README.md) として提供します。核心である行動・相関の検知（第4.1節・第4.2節）も、単一のルールには還元されません。ただしこのうち、Liminwall のコードで根拠を確認した行動指標は、配備できる [Sigma 相関ルール（`detections/sigma/correlation/`）](../../detections/README.md) として提供します（エンリッチメント照会の速度、エンリッチメント照会の対象数、ガード遮断のバースト、ガードマーカーと破壊的コマンドの同一ホストでの同時発生）。一方、純粋なウェブの多段階相関（列挙 → プローブ → 認証）のトラフィックは、単一の Liminwall 固有 UA には還元されないため、環境ごとのベースルールが必要です。この相関は、下の第4.2節に、すぐ配備を試せる一般的な行動ベースの Sigma ベーステンプレートとして載せてあります。自身の SIEM とベースラインに合わせて調整し、出発点にしてください。ネットワーク層で平文 HTTP として流れるとき（または TLS の終端点で）観測される Liminwall の User-Agent は二つあり、どちらも [Suricata ルール（`detections/suricata/`）](../../detections/suricata/README.md) として提供します。一つはエンリッチメントプローバの `liminwall-enrich/1.0`（存在シグネチャ sid 1000001、高速列挙の変形 sid 1000002）で、もう一つは norma SDK の WebFetch ツールが攻撃段階に送る `norma/0.4`（sid 1000003）です。
 
 ### 4.1 WAF・IPS（行動ベース）
 
 - 単一の送信元から、**性格の異なるリクエスト群**（静的資源のリクエストの比重は低く、列挙・パラメータのプローブ・認証の試みの比重が高い）が**一つのセッションとして**続くとき、スコアを上げます。
 - 応答コードと本文の長さに**反応して変形する連続リクエスト**（エントロピーは高いが、無作為ではない適応パターン）に重みを付けます。
-- `kurogaki-enrich/1.0` のような既知の自動化 UA は**直ちに高リスク**としてタグ付けします。UA がないことを、安全とは解釈しません。
+- `liminwall-enrich/1.0` のような既知の自動化 UA は**直ちに高リスク**としてタグ付けします。UA がないことを、安全とは解釈しません。
 
 ### 4.2 SIEM 相関ルール
 
@@ -135,13 +135,13 @@ IP 遮断そのものが無用だという意味ではありません。**公式
 - **時間帯の異常**: サービスの正常なトラフィック分布を外れて、**長時間、途切れずに**続く単一セッション。
 - **失敗のあとの持続**: 403 / 429 を受けても止まらず、**迂回の変形**を続ける送信元。
 
-上の**同一送信元の多段階相関**を、すぐ配備してみられるベーステンプレートを下に置きます。攻撃トラフィックには Kurogaki 固有の User-Agent がないため、このテンプレートは `detections/sigma/` の、Kurogaki のソースに根拠を置いたルールとは異なり、**一般的な行動ベースのルール**です。特定の攻撃ツールの指紋ではなく、「一つの送信元が短い窓の中で、列挙・プローブ・認証をすべて行う」という行動だけを見ます。三つの下位ルールと、一つのクライアントが時間窓の中で三つすべてを満たしたときだけ発火する temporal 相関ルールを、一つのファイルにまとめました。
+上の**同一送信元の多段階相関**を、すぐ配備してみられるベーステンプレートを下に置きます。攻撃トラフィックには Liminwall 固有の User-Agent がないため、このテンプレートは `detections/sigma/` の、Liminwall のソースに根拠を置いたルールとは異なり、**一般的な行動ベースのルール**です。特定の攻撃ツールの指紋ではなく、「一つの送信元が短い窓の中で、列挙・プローブ・認証をすべて行う」という行動だけを見ます。三つの下位ルールと、一つのクライアントが時間窓の中で三つすべてを満たしたときだけ発火する temporal 相関ルールを、一つのファイルにまとめました。
 
 ```yaml
-# ── 一般的な行動ベースのテンプレート（Kurogaki 固有のシグネチャではない）──
+# ── 一般的な行動ベースのテンプレート（Liminwall 固有のシグネチャではない）──
 # 防御ガイド第4.2節の、同一送信元による多段階ウェブパターン（列挙 → プローブ → 認証）です。
-# Kurogaki の攻撃トラフィックには Kurogaki の指紋がないため、detections/sigma/ のルールと異なり、
-# Kurogaki のソースで根拠を固定していない、一般的な行動ベースの出発点です。フィールド名（SigmaHQ
+# Liminwall の攻撃トラフィックには Liminwall の指紋がないため、detections/sigma/ のルールと異なり、
+# Liminwall のソースで根拠を固定していない、一般的な行動ベースの出発点です。フィールド名（SigmaHQ
 # のウェブサーバー分類）と、閾値・時間窓は、自身のログとベースラインに合わせて必ず調整してください。
 # 自己完結: 三つの下位ルールに加え、一つのクライアントが窓の中で三つすべてを満たしたときだけ発火する
 # temporal 相関ルール。
@@ -149,15 +149,15 @@ title: Web Endpoint Enumeration Burst From One Source
 id: f03c360c-dc33-4a8a-afa8-821b1ff5c4e3
 status: experimental
 description: |
-    Stage 1 of the same-source multi-stage pattern in the Kurogaki defense guide section 4.2: a
+    Stage 1 of the same-source multi-stage pattern in the Liminwall defense guide section 4.2: a
     burst of endpoint or directory enumeration from a single client, seen as a high rate of 404
-    and 400 responses in a short window. This is generic behaviour, not a Kurogaki-specific
+    and 400 responses in a short window. This is generic behaviour, not a Liminwall-specific
     signature; tune the count and window to your own baseline. On its own this leg is low signal
     and earns weight only inside the correlation below.
 references:
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense.md
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense-en.md
-author: kurogaki defense guide (generic template)
+    - https://github.com/Elysia20220909/liminwall/blob/main/docs/security/defense.md
+    - https://github.com/Elysia20220909/liminwall/blob/main/docs/security/defense-en.md
+author: liminwall defense guide (generic template)
 date: 2026-10-07
 tags:
     - attack.reconnaissance
@@ -185,9 +185,9 @@ description: |
     correlation below. Extend the marker list to your own probe corpus and WAF categories; it is
     a coarse proxy for the broader "adapts requests to responses" behaviour the guide describes.
 references:
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense.md
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense-en.md
-author: kurogaki defense guide (generic template)
+    - https://github.com/Elysia20220909/liminwall/blob/main/docs/security/defense.md
+    - https://github.com/Elysia20220909/liminwall/blob/main/docs/security/defense-en.md
+author: liminwall defense guide (generic template)
 date: 2026-10-07
 tags:
     - attack.initial-access
@@ -218,9 +218,9 @@ description: |
     often expose weaker identity-verification endpoints than the main service and belong here
     too. This leg is broad by design and is only meaningful inside the correlation below.
 references:
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense.md
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense-en.md
-author: kurogaki defense guide (generic template)
+    - https://github.com/Elysia20220909/liminwall/blob/main/docs/security/defense.md
+    - https://github.com/Elysia20220909/liminwall/blob/main/docs/security/defense-en.md
+author: liminwall defense guide (generic template)
 date: 2026-10-07
 tags:
     - attack.credential-access
@@ -247,18 +247,18 @@ title: Same-Source Multi-Stage Web Attack (Enumeration, Probe, Auth)
 id: 9b7c7b86-702f-42b8-be99-3e60a188ec5b
 status: experimental
 description: |
-    The behaviour-based core of Kurogaki defense guide section 4.2 as a deployable template: one
+    The behaviour-based core of Liminwall defense guide section 4.2 as a deployable template: one
     client runs endpoint enumeration, parameter or path probing, and an authentication or
     identity-verification attempt within the same short window. This is the pattern an autonomous
     agent drives at machine speed and keeps driving past 403 and 429 responses. It is UA-free and
-    carries no Kurogaki fingerprint, so it is a GENERIC behavioural rule, not one of the
-    Kurogaki-source-grounded rules under detections/sigma/. Normalise the client field (c-ip, or a
+    carries no Liminwall fingerprint, so it is a GENERIC behavioural rule, not one of the
+    Liminwall-source-grounded rules under detections/sigma/. Normalise the client field (c-ip, or a
     session identifier if you have one) and tune the window to your baseline. If three legs are
     too strict and miss cases, relax to any two of the three.
 references:
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense.md
-    - https://github.com/Elysia20220909/kurogaki/blob/main/docs/security/defense-en.md
-author: kurogaki defense guide (generic template)
+    - https://github.com/Elysia20220909/liminwall/blob/main/docs/security/defense.md
+    - https://github.com/Elysia20220909/liminwall/blob/main/docs/security/defense-en.md
+author: liminwall defense guide (generic template)
 date: 2026-10-07
 tags:
     - attack.initial-access
@@ -279,7 +279,7 @@ level: high
 
 このテンプレートを使うときに留意する点です。
 
-- このブロックは、検知パックが使うのと同じ道具で検証しました。`sigma check` を SigmaHQ の規約一式で回すと、エラー 0・issue 0 で通り、`sigma convert -t splunk` でクエリが生成されます（三つの下位ルールを 10 分の窓で `c-ip` に束ね、三つすべてを満たすと発火）。ただし Kurogaki のソースで根拠を固定できないため、`detections/` の、テストされるルールツリーには入れていません。そのツリーの「推定ではなく、ソースで確認したものだけを載せる」という原則を守るためです。これらの事実は、一度測っただけの数値ではありません。[`detections/tests/check-defense-template.sh`](../../detections/tests/check-defense-template.sh) が、このガイドが変わるたびに CI で再び回し（`sigma check` の通過、splunk・eql・loki への変換、lucene・kusto の相関拒否、日本語版と英語版のルール本文がバイト単位で同一であること）を確認するので、上の主張が上流の `sigma-cli` の変更で静かに古くなることを防ぎます。
+- このブロックは、検知パックが使うのと同じ道具で検証しました。`sigma check` を SigmaHQ の規約一式で回すと、エラー 0・issue 0 で通り、`sigma convert -t splunk` でクエリが生成されます（三つの下位ルールを 10 分の窓で `c-ip` に束ね、三つすべてを満たすと発火）。ただし Liminwall のソースで根拠を固定できないため、`detections/` の、テストされるルールツリーには入れていません。そのツリーの「推定ではなく、ソースで確認したものだけを載せる」という原則を守るためです。これらの事実は、一度測っただけの数値ではありません。[`detections/tests/check-defense-template.sh`](../../detections/tests/check-defense-template.sh) が、このガイドが変わるたびに CI で再び回し（`sigma check` の通過、splunk・eql・loki への変換、lucene・kusto の相関拒否、日本語版と英語版のルール本文がバイト単位で同一であること）を確認するので、上の主張が上流の `sigma-cli` の変更で静かに古くなることを防ぎます。
 - このテンプレートは相関（correlation）ルールなので、`sigma convert` がテンプレート全体を書き出すか、三つの下位ルールだけを書き出すかは、バックエンドが Sigma の相関変換に対応しているかに依存します。同じ固定バージョン（`sigma-cli` 3.1.0）で実測すると、テンプレート全体は Splunk（`-t splunk`）・Elasticsearch EQL（`-t eql`）・Grafana Loki（`-t loki`）で変換されます。一方、Microsoft の `kusto` バックエンド（Sentinel・Defender）と Elasticsearch Lucene（`-t lucene`）では相関ルールが変換されないため（`Backend does not support correlation rules`）、そのときは三つの下位ルールだけを変換し、「10 分の窓・同一の `c-ip`」という相関は製品の中で直接表現してください（例: Sentinel の予約分析ルールの `summarize ... by bin(TimeGenerated, 10m), <クライアント>`）。これは検知パックが文書化した移植性と同じであり、実測の対応表は [Sigma バックエンドの移植性](../../detections/README.md#sigma-バックエンドの移植性) にまとめてあります。
 - 第2段階（プローブ）は、注入・トラバーサルのマーカー一覧に頼る粗い信号なので、単独では誤検知が多くなります。そのため三つの下位ルールの `level` は低く置き、三つが一つの送信元で一緒に現れる相関ルールでのみ、高い警報になるようにしました。
 - クライアントは `c-ip` で束ねています。プロキシや CDN の後ろなら、`X-Forwarded-For` から復元した実際のクライアントアドレスか、セッション識別子に変えてください。三つの段階をすべて要求するのが厳しすぎて見逃す事例があれば、三つのうち二つを満たせば発火するよう緩めてください。
@@ -291,9 +291,9 @@ level: high
 
 ### 4.4 送信（egress）・フォレンジック
 
-- 内部ホストから、`kurogaki-selfupdate` の UA でコードリポジトリのホストへ出ていくリクエスト。
+- 内部ホストから、`liminwall-selfupdate` の UA でコードリポジトリのホストへ出ていくリクエスト。
 - 内部で `:8787`（管理 UI）・`127.0.0.1:8788`（記録プロキシ）にバインドされたプロセス。
-- `kurogaki-enrich/1.0` の UA で、短い時間に大量の外部資産を照会する DNS・HTTP のエンリッチメントパターン。
+- `liminwall-enrich/1.0` の UA で、短い時間に大量の外部資産を照会する DNS・HTTP のエンリッチメントパターン。
 
 ---
 
@@ -328,26 +328,26 @@ level: high
 
 ### 6.1 疑わしいホスト・トラフィックの分類（triage）手順
 
-Kurogaki の関与が疑われるとき、最初に確認することを順に整理します。第2節で指紋を二つの視点に分けたのと同じように、分類も **（ア）自サービスが標的になったか** と **（イ）特定のホストで Kurogaki が動いたか** に分けます。どの段階でも、ヒット一つだけで断定せず、複数の指標と行動の信号が一緒に現れるかで判断します。静的な指標がすべてなくても、行動の信号が見えれば調査を続けます。
+Liminwall の関与が疑われるとき、最初に確認することを順に整理します。第2節で指紋を二つの視点に分けたのと同じように、分類も **（ア）自サービスが標的になったか** と **（イ）特定のホストで Liminwall が動いたか** に分けます。どの段階でも、ヒット一つだけで断定せず、複数の指標と行動の信号が一緒に現れるかで判断します。静的な指標がすべてなくても、行動の信号が見えれば調査を続けます。
 
-**（ア）対象側：自サービスが Kurogaki の標的になったか**
+**（ア）対象側：自サービスが Liminwall の標的になったか**
 
-1. アクセス・認証ログで、エンリッチメント照会の User-Agent `kurogaki-enrich/1.0` を検索します。リダイレクトを追わない単発の `GET` 照会が、短い間隔で複数の資産へ同時に入ってきたかを確認します（第2節（ア））。運用者が User-Agent を変えられるので、引っかからなくても次の段階へ進みます。
+1. アクセス・認証ログで、エンリッチメント照会の User-Agent `liminwall-enrich/1.0` を検索します。リダイレクトを追わない単発の `GET` 照会が、短い間隔で複数の資産へ同時に入ってきたかを確認します（第2節（ア））。運用者が User-Agent を変えられるので、引っかからなくても次の段階へ進みます。
 2. 同一の送信元（または少数の入れ替わる送信元）から出る**多段階の連鎖**を探します。偵察からエンドポイントの列挙、パラメータのプローブ、認証・注入の試みへ短い間隔で続き、応答コードと長さに適応し、401・403・429 のあとにも迂回の変形を止めない様相です。この行動の信号は、静的な User-Agent より長く残ります（第2節（ア）の行動シグネチャ）。
 3. SIEM を運用しているなら、この行動を [Sigma 相関ルール](../../detections/README.md)（エンリッチメント照会の速度・対象数、ガード遮断のバースト、ガードマーカーと破壊コマンドの同時発生）に掛けておき、引っかかった送信元を、上の「自動遮断を先に」の原則に従って、隔離・セッション無効化の対象へ上げます。
 
-**（イ）ホストフォレンジック：特定のホストで Kurogaki が動いたか**
+**（イ）ホストフォレンジック：特定のホストで Liminwall が動いたか**
 
-疑わしいホストで次を確認します。指標の根拠は第2節（イ）と、機械が読む [侵害指標の一覧](../../detections/indicators/kurogaki_indicators.csv) にあります。下の五つの読み取り専用の点検のうち、前の四つ（待ち受けポート、送信ログ、監査ログ、状態・記録のストア）は、[ホストのトリアージスクリプト](../../detections/triage/README.md)（`detections/triage/kurogaki_host_triage.py`）が一度に代わりに回します。五つ目のコマンド監査は、破壊的コマンドが Kurogaki 固有の指紋ではなく、正当な管理者も使うハンティングの手がかりであるため、自動指標には載せていません。スクリプトは代わりに回さず、ホストのコマンド履歴と直接突き合わせます。SIEM がなくシェルのアクセスだけがあるときは、まずこれを回し、各ヒットは下の説明どおり、手がかりとしてだけ扱います。
+疑わしいホストで次を確認します。指標の根拠は第2節（イ）と、機械が読む [侵害指標の一覧](../../detections/indicators/liminwall_indicators.csv) にあります。下の五つの読み取り専用の点検のうち、前の四つ（待ち受けポート、送信ログ、監査ログ、状態・記録のストア）は、[ホストのトリアージスクリプト](../../detections/triage/README.md)（`detections/triage/liminwall_host_triage.py`）が一度に代わりに回します。五つ目のコマンド監査は、破壊的コマンドが Liminwall 固有の指紋ではなく、正当な管理者も使うハンティングの手がかりであるため、自動指標には載せていません。スクリプトは代わりに回さず、ホストのコマンド履歴と直接突き合わせます。SIEM がなくシェルのアクセスだけがあるときは、まずこれを回し、各ヒットは下の説明どおり、手がかりとしてだけ扱います。
 
 1. **待ち受けポート。** 既定のサーバーポート `:8787` と、ループバックの記録プロキシ `127.0.0.1:8788` が開いているかを、ホストで直接確認します。
    ```sh
    ss -ltnp | grep -E ':8787|:8788'   # ss がなければ netstat -ltnp を使います
    ```
    二つのポートは `--addr`・`--proxy` フラグで変わりうるので、この照会が空でも、開いているポート全体と、内部の管理 UI が上がっているかを一緒に見ます。
-2. **送信ログ。** 自己更新の User-Agent `kurogaki-selfupdate` で、コードリポジトリのホスト（GitHub リリース）へ出たリクエストが送信ログにあるかを確認します（`selfupdate/`）。このホストで Kurogaki バイナリが動いたことを示唆します。
-3. **監査ログ。** ガードの統制マーカー `【KUROGAKI 平台管控·非目标防御】` が監査記録にあれば、Kurogaki の実行を裏付けます（`guard/guard.go`）。遮断されたツール呼び出しのたびに、このフレーミングで残ります。
-4. **状態・記録のストア。** Kurogaki は PostgreSQL に探索グラフを置き（`exploration_nodes`・`assets`・`companies`・`activity` テーブルと `agent_prompts` のシード）、実行ファイルのそばのデータディレクトリ（`cmd/kurogaki/main.go` の `--data` の既定値）に状態と記録を残します。このディレクトリの直下には、タスクごとの成果物を入れる `tasks/` と、対話の記録を入れる `transcripts/` というサブディレクトリがあり、記録プロキシの成果物は同じデータディレクトリの下の `traffic/` に別に集まります（`server/manager.go` が、データディレクトリの下の `traffic/` を記録プロキシのストアとして開きます）。そのため信頼 CA 証明書は `traffic/_ca/mitmproxy-ca-cert.pem`、トラフィックのインデックスは `traffic/_index/index.sqlite`、記録したリクエスト・応答の本文は `traffic/_blobs/` にあります。この三つが `tasks/`・`transcripts/` と一緒に見えれば、記録プロキシが実際に動いたという状況が強くなります。
+2. **送信ログ。** 自己更新の User-Agent `liminwall-selfupdate` で、コードリポジトリのホスト（GitHub リリース）へ出たリクエストが送信ログにあるかを確認します（`selfupdate/`）。このホストで Liminwall バイナリが動いたことを示唆します。
+3. **監査ログ。** ガードの統制マーカー `【LIMINWALL 平台管控·非目标防御】` が監査記録にあれば、Liminwall の実行を裏付けます（`guard/guard.go`）。遮断されたツール呼び出しのたびに、このフレーミングで残ります。
+4. **状態・記録のストア。** Liminwall は PostgreSQL に探索グラフを置き（`exploration_nodes`・`assets`・`companies`・`activity` テーブルと `agent_prompts` のシード）、実行ファイルのそばのデータディレクトリ（`cmd/liminwall/main.go` の `--data` の既定値）に状態と記録を残します。このディレクトリの直下には、タスクごとの成果物を入れる `tasks/` と、対話の記録を入れる `transcripts/` というサブディレクトリがあり、記録プロキシの成果物は同じデータディレクトリの下の `traffic/` に別に集まります（`server/manager.go` が、データディレクトリの下の `traffic/` を記録プロキシのストアとして開きます）。そのため信頼 CA 証明書は `traffic/_ca/mitmproxy-ca-cert.pem`、トラフィックのインデックスは `traffic/_index/index.sqlite`、記録したリクエスト・応答の本文は `traffic/_blobs/` にあります。この三つが `tasks/`・`transcripts/` と一緒に見えれば、記録プロキシが実際に動いたという状況が強くなります。
 5. **コマンド監査。** 破壊的コマンドのハンティング指標（第2節（イ）の末尾の `rm -rf`・`DROP DATABASE`・`FLUSHALL`・持ち出しパイプなど）を、ホストのコマンド履歴と突き合わせます。正当な管理者も同じコマンドを使うので、手がかりとしてだけ扱います。
 
 静的な指標（ポート、User-Agent、マーカー）は、運用者が変えたり消したりできます。したがって**ないからといって安全だという意味はなく**、（ア）の行動の信号と（イ）のホストの痕跡を一緒に集めて判断することが、自律型 AI 攻撃の分類の核心です。

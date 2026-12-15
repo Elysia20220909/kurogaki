@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/ai/untrusted"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/ai/untrusted"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 func TestAllFiveRolesKeepUntrustedAndLangDirectivesUnderDBOverride(t *testing.T) {
@@ -96,7 +96,7 @@ func TestReportFindingStripsUntrustedFrameTags(t *testing.T) {
 		t.Fatal("report_finding and record_fact must be exempt")
 	}
 	// Also verify PreToolUse refusal format stays outside <untrusted_data>.
-	refusal := "Blocked by hook: 【KUROGAKI 平台管控·非目标防御】禁止访问该主机"
+	refusal := "Blocked by hook: 【LIMINWALL 平台管控·非目标防御】禁止访问该主机"
 	if strings.Contains(refusal, "<untrusted_data") {
 		t.Fatal("hook refusal must remain unframed")
 	}

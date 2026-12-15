@@ -3,8 +3,8 @@ package agent
 import (
 	actool "github.com/Autumn-27/norma/tool"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/untrusted"
-	"github.com/Elysia20220909/kurogaki/internal/ai/webfetch"
+	"github.com/Elysia20220909/liminwall/internal/ai/untrusted"
+	"github.com/Elysia20220909/liminwall/internal/ai/webfetch"
 )
 
 // webFetchTool は、エージェントに渡す WebFetch を作る。proxy は記録プロキシのアドレス

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
 )
 
 // RFC 0005 (5a). forbidden is a call the seeded deny rule refuses (a rule a person can edit).

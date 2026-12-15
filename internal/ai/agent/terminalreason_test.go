@@ -11,8 +11,8 @@ import (
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale/localetest"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale/localetest"
 )
 
 func TestReasonHintCoversEveryTerminalReason(t *testing.T) {
@@ -171,7 +171,7 @@ func TestFirstLineCapsByRuneNotByte(t *testing.T) {
 	}
 }
 
-// KUROGAKI_LOCALE=ja: every user-visible terminal/abort text must be Japanese. The ko
+// LIMINWALL_LOCALE=ja: every user-visible terminal/abort text must be Japanese. The ko
 // build deliberately keeps the upstream Chinese text, so this only runs under ja.
 func TestTerminalTextsAreJapaneseUnderJA(t *testing.T) {
 	if locale.Current() != locale.JA {

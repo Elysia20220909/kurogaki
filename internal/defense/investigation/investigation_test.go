@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 func testScope() Scope {
@@ -171,14 +171,14 @@ func TestWindowFilteringAndEmptyComplete(t *testing.T) {
 		t.Fatal("missing coverage")
 	}
 }
-func TestKnownKurogakiRequiresKnownExactMarker(t *testing.T) {
-	content := row("a", "/ftp/a", map[string]any{"kurogaki_verification_id": "known-id"}) + "\n" + row("b", "/ftp/b", map[string]any{"kurogaki_verification_id": "unknown-id"})
+func TestKnownLiminwallRequiresKnownExactMarker(t *testing.T) {
+	content := row("a", "/ftp/a", map[string]any{"liminwall_verification_id": "known-id"}) + "\n" + row("b", "/ftp/b", map[string]any{"liminwall_verification_id": "unknown-id"})
 	c, e := ParseFiles([]InputFile{{Name: "a.jsonl", Content: content}}, testScope(), DefaultMapping(), true, false, []string{"known-id"})
 	if e != nil {
 		t.Fatal(e)
 	}
 	a := Analyze(plan(), testScope(), c)
-	if a.KnownKurogakiCount != 1 || a.ObservedCount != 1 || len(a.Hypotheses[0].EvidenceRefs) != 1 || c.Stats.UnrecognizedMarkers != 1 {
+	if a.KnownLiminwallCount != 1 || a.ObservedCount != 1 || len(a.Hypotheses[0].EvidenceRefs) != 1 || c.Stats.UnrecognizedMarkers != 1 {
 		t.Fatal(c, a)
 	}
 	if a.Hypotheses[1].Status == "suspicious" {

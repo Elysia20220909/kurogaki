@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // このファイルは F4 ③（メール本文・HTML テンプレート）の日本語化を回帰から守る。

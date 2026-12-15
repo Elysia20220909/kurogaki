@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
 )
 
 func TestPauseCancelsWithNamedCause(t *testing.T) {

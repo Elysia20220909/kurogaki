@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 )
 
 // The wire allowance accounts for JSON escaping. ParseUpload independently

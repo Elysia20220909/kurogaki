@@ -1,4 +1,4 @@
--- Kurogaki PostgreSQL schema (单一数据源)
+-- Liminwall PostgreSQL schema (单一数据源)
 -- 幂等：可重复执行（IF NOT EXISTS / OR REPLACE / DROP TRIGGER IF EXISTS）。
 
 -- =====================================================================
@@ -1645,7 +1645,7 @@ CREATE TABLE IF NOT EXISTS closed_loop_iterations (
 );
 CREATE INDEX IF NOT EXISTS idx_closed_loop_iterations_history ON closed_loop_iterations(id DESC);
 
--- Real Kurogaki reruns and bounded SIEM observations are distinct from offline
+-- Real Liminwall reruns and bounded SIEM observations are distinct from offline
 -- labeled replay. Snapshots survive source deletion; no write/deploy privilege.
 CREATE TABLE IF NOT EXISTS closed_loop_live_cycles (
  id BIGSERIAL PRIMARY KEY,
@@ -1681,7 +1681,7 @@ CREATE TABLE IF NOT EXISTS closed_loop_live_observations (
 );
 CREATE INDEX IF NOT EXISTS idx_closed_loop_live_observations_history ON closed_loop_live_observations(cycle_id,id DESC);
 
--- RFC 0011: KUROGAKI // CONTAINMENT OPS (isolated simulation game mode; never touches production ICE/tasks/runner).
+-- RFC 0011: LIMINWALL // CONTAINMENT OPS (isolated simulation game mode; never touches production ICE/tasks/runner).
 CREATE TABLE IF NOT EXISTS game_runs (
     id              BIGSERIAL PRIMARY KEY,
     mode            TEXT NOT NULL CHECK (mode IN ('campaign','endless')),

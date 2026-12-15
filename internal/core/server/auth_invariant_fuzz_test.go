@@ -273,7 +273,7 @@ func FuzzInvParseSessionJWT(f *testing.F) {
 	valid, _ := signSessionJWT(key, "$argon2id$x")
 	f.Add(valid)
 	f.Add(invToken(f, key, jwt.SigningMethodHS384, jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}))
-	f.Add(invToken(f, key, jwt.SigningMethodHS256, jwt.RegisteredClaims{Subject: "Kurogaki"}))
+	f.Add(invToken(f, key, jwt.SigningMethodHS256, jwt.RegisteredClaims{Subject: "Liminwall"}))
 	f.Add(invToken(f, key, jwt.SigningMethodHS256, jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(-time.Hour))}))
 	none, _ := jwt.NewWithClaims(jwt.SigningMethodNone, jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}).SignedString(jwt.UnsafeAllowNoneSignatureType)
 	f.Add(none)

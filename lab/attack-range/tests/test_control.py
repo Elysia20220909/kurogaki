@@ -200,7 +200,7 @@ class ControlTests(unittest.TestCase):
             control.compose('stop')
         args = run.call_args.args
         self.assertIn('aegis-attack-range', args)
-        self.assertNotIn('kurogaki-local', args)
+        self.assertNotIn('liminwall-local', args)
         self.assertEqual(args[-1], 'stop')
 
     def test_start_never_builds_or_deletes_state(self):

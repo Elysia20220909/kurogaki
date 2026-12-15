@@ -9,12 +9,12 @@ import (
 	"strconv"
 
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/containment/traffic"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/containment/traffic"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
-// 現地化を保つ判断（kurogaki）: このファイルの中国語文字列はすべてエージェント（頭脳）入力であり、
+// 現地化を保つ判断（liminwall）: このファイルの中国語文字列はすべてエージェント（頭脳）入力であり、
 // HTTP の利用者応答には出ない。BRIEF 境界 #1（頭脳は翻訳しない — 性能を
 // 保つ）に従い、原文のままにする。このファイルに writeErr は 0 — 利用者に見える経路がない。
 // 通り道は三つである（行番号ではなくシンボルで指す。編集でずれても有効なように）。

@@ -1,11 +1,11 @@
 日本語 · [English](README.en.md)
 
-# Kurogaki 侵害指標（機械可読）
+# Liminwall 侵害指標（機械可読）
 
-> このリポジトリの正本は日本語です。`KUROGAKI_LOCALE=ko` と `NEXT_PUBLIC_LOCALE=ko` は廃止され、日本語になります。
+> このリポジトリの正本は日本語です。`LIMINWALL_LOCALE=ko` と `NEXT_PUBLIC_LOCALE=ko` は廃止され、日本語になります。
 
-Kurogaki が自分で外へ出す固有の指紋を一ファイルに集めた、機械が読む一覧です。検知ロジックではなく
-原子指標そのものが欲しい防御者のためのものです。[`kurogaki_indicators.csv`](kurogaki_indicators.csv) を
+Liminwall が自分で外へ出す固有の指紋を一ファイルに集めた、機械が読む一覧です。検知ロジックではなく
+原子指標そのものが欲しい防御者のためのものです。[`liminwall_indicators.csv`](liminwall_indicators.csv) を
 脅威インテリジェンスのプラットフォームや SIEM のルックアップテーブル、ホストのトリアージ用チェックリストへそのまま入れてください。
 すべての値は、このリポジトリのソースで確認した文字列です。[検知ルール](../README.md) と防御ガイド
 （[defense.md](../../docs/security/defense.md)（日本語）・[defense-en.md](../../docs/security/defense-en.md)（英語）。第2節）が根拠にする、まさに
@@ -18,8 +18,8 @@ Kurogaki が自分で外へ出す固有の指紋を一ファイルに集めた�
   `ip-dst|port`、`other`（上の範疇に入らないホストのアーティファクト。例: データベースのスキーマオブジェクト名）。
   これらは対応する MISP/STIX の属性型に対応付けます。
 - **`value`**: 正確な指標です。非 ASCII のガードマーカーを含め、原文のまま保ちます。
-- **`perspective`**: `target`（Kurogaki が探るシステム*へ向かう*トラフィックで観測）または
-  `forensic`（Kurogaki が実行されたか、経由したホスト*の上で*観測）です。防御ガイドはこの二つをあえて
+- **`perspective`**: `target`（Liminwall が探るシステム*へ向かう*トラフィックで観測）または
+  `forensic`（Liminwall が実行されたか、経由したホスト*の上で*観測）です。防御ガイドはこの二つをあえて
   分けます。混ぜると誤った結論になります。
 - **`source`**: その値を出す、リポジトリ基準の相対パスのソースファイルです（`;` 区切り）。これが
   根拠です。上流の再同期が出す側を変えたら、ここの指標も一緒に変わらなければなりません。
@@ -30,7 +30,7 @@ Kurogaki が自分で外へ出す固有の指紋を一ファイルに集めた�
 ## MISP イベントのエクスポート
 
 同じ指標を、そのまま取り込める [MISP](https://www.misp-project.org/) イベント
-[`kurogaki_indicators.misp.json`](kurogaki_indicators.misp.json) でも提供します。MISP インスタンスを運用する
+[`liminwall_indicators.misp.json`](liminwall_indicators.misp.json) でも提供します。MISP インスタンスを運用する
 （または MISP 形式を読み込む脅威インテリジェンスのプラットフォームを使う）防御者は、CSV の列を手で対応付けずに
 指紋をそのまま取り込めます。STIX 2.1 は MISP 自身の変換器で一度書き出せばよいので、リポジトリが
 欠落のある第二の形式を別に作りません。
@@ -46,33 +46,33 @@ Kurogaki が自分で外へ出す固有の指紋を一ファイルに集めた�
   名が MISP の相関を汚してはいけません）。これは CSV の `rule` 列と下の注意がすでに含んでいるのと
   同じ区別です。
 - **取り込み。** [pymisp](https://github.com/MISP/PyMISP) で
-  `MISPEvent().load_file("kurogaki_indicators.misp.json")`、または *Add event → Populate from … → MISP
+  `MISPEvent().load_file("liminwall_indicators.misp.json")`、または *Add event → Populate from … → MISP
   format* の UI、または REST API で取り込みます。イベントは未発行で、`tlp:clear` タグが付いて
   います。取り込むときに、インスタンスに合う配布範囲と発行状態を設定してください。
 
 ## この一覧を正直に読む
 
 - **これらは変わり得る指紋であり、安全の証拠ではありません。** 運用者が User-Agent を別の値に
-  設定したり、既定のポートを変えたりできるため、ここにある値が*ない*からといって Kurogaki がないという意味では
+  設定したり、既定のポートを変えたりできるため、ここにある値が*ない*からといって Liminwall がないという意味では
   **ありません**。長く残る信号は行動です。相関ルールと防御ガイド第1・2・4.1〜4.2節を参照してください。
-- **一般的なハンティングの手がかりは意図的に外しました。** 破壊的なシェル・DB コマンド（`rm -rf`、`DROP DATABASE`、…）は Kurogaki
+- **一般的なハンティングの手がかりは意図的に外しました。** 破壊的なシェル・DB コマンド（`rm -rf`、`DROP DATABASE`、…）は Liminwall
   の指紋では*ありません*。正当な管理者も実行します。取り込み用の指標ではなくハンティングの手がかりなので、この
   一覧ではなく [`destructive_command_hunting.yml`](../sigma/destructive_command_hunting.yml) と防御
   ガイドに置きます。これらを遮断用の指標として取り込むと誤検知が起きます。
 - **norma の WebFetch User-Agent はネットワーク署名であり、取り込み用の原子指標ではありません。** ワーカーの
   ページ取得ツールは攻撃段階で `norma/0.4` を送り、Suricata ルール sid 1000003 が `norma/`
   接頭辞で発火しますが、その文字列は norma SDK にハードコードされた独自の User-Agent（`github.com/Autumn-27/norma/tool/webfetch.go`）であり、
-  norma の上に立てたすべてのツールが同じように出す値で、Kurogaki 固有の指紋ではありません。この値を遮断用
+  norma の上に立てたすべてのツールが同じように出す値で、Liminwall 固有の指紋ではありません。この値を遮断用
   指標としてこの一覧に入れると、すべての norma SDK トラフィックで警報が鳴ります。これは破壊的コマンドを外したのと同じ
   誤検知の落とし穴です。そのため norma UA はこの一覧から意図的に外し、ネットワークルールとしてだけ載せます
   （[`../suricata/README.md`](../suricata/README.md)、sid 1000003）。またこの値は、このリポジトリの
   ソースではなく固定した依存（`github.com/Autumn-27/norma`）に根拠を置くため、下の根拠テストが
-  Kurogaki 自身が出す文字列を読み直すようには、この値を読み直せません。
-- **ホストのフォレンジック用ポートは遮断ではなくトリアージ用です。** `:8787` と `127.0.0.1:8788` は、Kurogaki を
+  Liminwall 自身が出す文字列を読み直すようには、この値を読み直せません。
+- **ホストのフォレンジック用ポートは遮断ではなくトリアージ用です。** `:8787` と `127.0.0.1:8788` は、Liminwall を
   動かしているかもしれないホストを指します。`ss`・`netstat` で確認し、むやみにファイアウォールを掛けないで
   ください。
 - **探索グラフのスキーマ指紋は、ネットワークやファイルの IoC ではなく DB 調査用です。** `exploration_nodes`
-  テーブルは、Kurogaki が PostgreSQL に置く探索グラフの中心テーブルです。単独のヒットで断定せず、
+  テーブルは、Liminwall が PostgreSQL に置く探索グラフの中心テーブルです。単独のヒットで断定せず、
   兄弟テーブル（`exploration_edges`・`exploration_anchors`・`assets`・`companies`・`activity`）と
   `agent_prompts` のシードが同じデータベースに一緒にあるかで確認してください。運用者がテーブルを変えたり
   消したりできるため、ないことが安全を意味するわけではありません。
@@ -98,7 +98,7 @@ MISP イベントは、専用の [MISP エクスポート一貫性テスト](../
 イベントは CSV と並べて手で管理します。CSV が持たない、属性ごとに整理したコメント・安定した
 UUID・イベント水準のタグも一緒に持つため、欠落のある既定値でこれらを上書きする生成器はありません。
 CSV の行を足したり外したり型を変えたりするときは、同じコミットで
-[`kurogaki_indicators.misp.json`](kurogaki_indicators.misp.json) も合わせて直してください（新しい属性には新しい `uuid` と
+[`liminwall_indicators.misp.json`](liminwall_indicators.misp.json) も合わせて直してください（新しい属性には新しい `uuid` と
 根拠となる `comment` を付けてください）。両者が一致するまでこのテストが失敗するので、更新を静かに忘れる
 ことはできません。次で回してください。
 

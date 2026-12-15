@@ -121,7 +121,7 @@ import type {
 
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("kurogaki_token");
+  return localStorage.getItem("liminwall_token");
 }
 
 export class HttpError extends Error {
@@ -165,8 +165,8 @@ export async function http<T>(
   // A failed sign-in is not an expired session: leave it to the login page to report.
   if (r.status === 401 && path !== "/auth/login") {
     if (typeof window !== "undefined") {
-      localStorage.removeItem("kurogaki_token");
-      document.cookie = "kurogaki_token=; path=/; max-age=0";
+      localStorage.removeItem("liminwall_token");
+      document.cookie = "liminwall_token=; path=/; max-age=0";
       window.location.href = "/login";
     }
     throw new Error(byLocale("認証されていません"));
@@ -194,7 +194,7 @@ export async function http<T>(
 
 // mockReport returns a canned Markdown report for the demo.
 function mockReport(_task?: string): string {
-  return `# Kurogaki ペネトレーションテスト報告書: Acme Corp
+  return `# Liminwall ペネトレーションテスト報告書: Acme Corp
 
 ## 概要
 - 範囲: example.com (www / admin / api / shop / vpn のサブドメインを含む)
@@ -1334,7 +1334,7 @@ export const api = {
   applyUpdate: (target: string) => post<{ ok: boolean; target: string }>(`/update/apply`, { target }),
   rollbackUpdate: () => post<{ ok: boolean }>(`/update/rollback`),
 
-  // ---- Kurogaki ICE (RFC 0009) ----
+  // ---- Liminwall ICE (RFC 0009) ----
   iceStatus: () => get<ICEStatus>(`/ice/status`),
   iceDecoys: () => get<ICEDecoysResponse>(`/ice/decoys`),
   iceEvidence: () => get<ICEEvidenceResponse>(`/ice/evidence`),
@@ -1343,7 +1343,7 @@ export const api = {
   iceLockdown: (confirm: string, reason: string) => post<ICEStatus>(`/ice/lockdown`, { confirm, reason }),
   iceRecover: (confirm: string, reason: string) => post<ICEStatus>(`/ice/recover`, { confirm, reason }),
 
-  // ---- KUROGAKI // CONTAINMENT OPS (RFC 0011) ----
+  // ---- LIMINWALL // CONTAINMENT OPS (RFC 0011) ----
   gameCatalog: () => get<GameCatalogResponse>(`/game/catalog`),
   gameCreateRun: (input: string | GameRunOptions) =>
     post<{ run: GameRunState; progress: GameProgress }>(

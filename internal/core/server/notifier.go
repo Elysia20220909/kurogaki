@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
 )
 
 // 全局设置键（存在 settings 键值表里，无需建表）。
@@ -19,7 +19,7 @@ const (
 	// 而不是功能的启用条件——真正的启用条件是「有没有配渠道」。
 	settingNotifyEnabled = "notify_enabled"
 	// settingNotifyPublicBaseURL 是生成漏洞详情回链的外部访问地址
-	// （如 https://kurogaki.example.com）。留空则消息里不带回链按钮。
+	// （如 https://liminwall.example.com）。留空则消息里不带回链按钮。
 	// 项目里没有可复用的外部地址配置，所以这里新增一项。
 	settingNotifyPublicBaseURL = "notify_public_base_url"
 	// settingNotifyDigestMinutes 是汇总模式的周期（分钟）。
@@ -35,7 +35,7 @@ const (
 	// 直接呼び出して分配結果を決定的に検証するが、3 秒周期のバックグラウンドループが
 	// 同じチャンネルを同時に処理すると、集計がタイミングで揺れる。それを防ぐための
 	// テスト専用スイッチであり、変数がなければ普段どおり起動する（プロダクションの動作は不変）。
-	notifyBackgroundDisabledEnv = "KUROGAKI_NOTIFY_BACKGROUND_DISABLED"
+	notifyBackgroundDisabledEnv = "LIMINWALL_NOTIFY_BACKGROUND_DISABLED"
 	// notifyLease 是领取投递时的租约时长。必须显著大于单次投递的最坏耗时
 	// （notify 包的 HTTP 客户端超时 15 秒），否则会出现同一行被两个
 	// dispatcher 同时投递。

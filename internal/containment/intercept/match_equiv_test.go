@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // Match must keep giving exactly the decisions it gave before it learned to skip rules early.

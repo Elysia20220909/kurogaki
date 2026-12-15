@@ -3,11 +3,11 @@
 package guard
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../rust/kurogaki-accel/include
-#cgo LDFLAGS: ${SRCDIR}/../../../rust/kurogaki-accel/target/release/libkurogaki_accel.a
+#cgo CFLAGS: -I${SRCDIR}/../../../rust/liminwall-accel/include
+#cgo LDFLAGS: ${SRCDIR}/../../../rust/liminwall-accel/target/release/libliminwall_accel.a
 #cgo windows LDFLAGS: -lws2_32 -luserenv -lntdll -lbcrypt -lsynchronization
 #cgo linux LDFLAGS: -lm -ldl -lpthread
-#include "kurogaki_accel.h"
+#include "liminwall_accel.h"
 */
 import "C"
 import "unsafe"
@@ -19,5 +19,5 @@ func isBlockedDispatch(b []byte) bool {
 	if len(b) < 64 {
 		return isBlockedGo(b)
 	}
-	return C.kurogaki_guard_is_blocked((*C.uint8_t)(unsafe.Pointer(&b[0])), C.size_t(len(b))) != 0
+	return C.liminwall_guard_is_blocked((*C.uint8_t)(unsafe.Pointer(&b[0])), C.size_t(len(b))) != 0
 }

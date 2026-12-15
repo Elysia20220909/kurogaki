@@ -1,4 +1,4 @@
-name: kurogaki-practice-observer
+name: liminwall-practice-observer
 
 services:
   observer:
@@ -24,7 +24,7 @@ services:
     cpus: 0.5
     pids_limit: 64
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/__kurogaki_health',r=>{r.resume();process.exit(r.statusCode===200?0:1)}).on('error',()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/__liminwall_health',r=>{r.resume();process.exit(r.statusCode===200?0:1)}).on('error',()=>process.exit(1))"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -32,4 +32,4 @@ services:
 networks:
   observed:
     external: true
-    name: kurogaki-practice-observe
+    name: liminwall-practice-observe

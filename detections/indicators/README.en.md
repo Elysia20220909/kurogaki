@@ -1,9 +1,9 @@
-# Kurogaki indicators (machine-readable)
+# Liminwall indicators (machine-readable)
 
 [日本語](README.md) · English
 
-A single, machine-readable list of the unique fingerprints Kurogaki itself emits, for defenders who want the
-atomic indicators rather than the detection logic: drop [`kurogaki_indicators.csv`](kurogaki_indicators.csv)
+A single, machine-readable list of the unique fingerprints Liminwall itself emits, for defenders who want the
+atomic indicators rather than the detection logic: drop [`liminwall_indicators.csv`](liminwall_indicators.csv)
 into a threat-intelligence platform, a SIEM lookup table, or a host-triage checklist. Every value is a
 string verified in this repository's source — the same grounding the
 [detection rules](../README.md) and the defense guide
@@ -17,8 +17,8 @@ row records where it comes from and which rule (if any) is built on it.
   `port`, `ip-dst|port`, or `other` (a host artifact that fits none of the above, e.g. a database schema
   object name). These map onto the equivalent MISP/STIX attribute types.
 - **`value`** — the exact indicator. Preserved verbatim, including the non-ASCII guard marker.
-- **`perspective`** — `target` (observable in traffic *toward* a system Kurogaki probes) or `forensic`
-  (observable *on* a host where Kurogaki ran or was relayed through). The defense guide keeps these apart on
+- **`perspective`** — `target` (observable in traffic *toward* a system Liminwall probes) or `forensic`
+  (observable *on* a host where Liminwall ran or was relayed through). The defense guide keeps these apart on
   purpose; mixing them produces false conclusions.
 - **`source`** — the repository-relative source file(s) that emit the value, `;`-separated. This is the
   grounding: if an upstream re-sync changes the emitter, the indicator here must change with it.
@@ -29,7 +29,7 @@ row records where it comes from and which rule (if any) is built on it.
 ## MISP event export
 
 The same indicators ship as a ready-to-import [MISP](https://www.misp-project.org/) event,
-[`kurogaki_indicators.misp.json`](kurogaki_indicators.misp.json), so a defender running a MISP instance (or a
+[`liminwall_indicators.misp.json`](liminwall_indicators.misp.json), so a defender running a MISP instance (or a
 threat-intelligence platform that ingests the MISP format) can import the fingerprints directly instead of
 mapping the CSV columns by hand. STIX 2.1 is then one export away using MISP's own converter, so the
 repository does not hand-roll a second, lossy format.
@@ -45,7 +45,7 @@ repository does not hand-roll a second, lossy format.
   IoC, so it is `to_ids: false` with `disable_correlation: true` (a common port, `127.0.0.1`, or a generic
   table name should not pollute MISP correlations). This is the same distinction the CSV `rule` column and
   the caveats below already carry.
-- **Import.** `MISPEvent().load_file("kurogaki_indicators.misp.json")` with
+- **Import.** `MISPEvent().load_file("liminwall_indicators.misp.json")` with
   [pymisp](https://github.com/MISP/PyMISP), the *Add event → Populate from … → MISP format* UI, or the REST
   API. The event is unpublished and tagged `tlp:clear`; set the distribution and publish state your instance
   needs on import.
@@ -53,27 +53,27 @@ repository does not hand-roll a second, lossy format.
 ## How to read this honestly
 
 - **These are changeable fingerprints, not proof of safety.** An operator can set a different User-Agent
-  or change a default port, so the *absence* of any value here does **not** mean Kurogaki is absent. The
+  or change a default port, so the *absence* of any value here does **not** mean Liminwall is absent. The
   durable signal is behaviour — see the correlation rules and sections 1, 2, and 4.1–4.2 of the defense
   guide.
 - **Generic hunting leads are deliberately excluded.** Destructive shell/DB commands (`rm -rf`, `DROP
-  DATABASE`, …) are *not* Kurogaki fingerprints — legitimate administrators run them too. They are a hunting
+  DATABASE`, …) are *not* Liminwall fingerprints — legitimate administrators run them too. They are a hunting
   lead, not an import-ready indicator, so they live in
   [`destructive_command_hunting.yml`](../sigma/destructive_command_hunting.yml) and the defense guide, not
   in this list. Importing them as blocking indicators would cause false positives.
 - **The norma WebFetch User-Agent is a wire signature, not an atomic indicator.** The worker's page-fetch
   tool sends `norma/0.4` during the attack phase, and Suricata sid 1000003 fires on the `norma/` prefix, but
   that string is the norma SDK's own hardcoded User-Agent (`github.com/Autumn-27/norma/tool/webfetch.go`), shared by every tool built on
-  norma rather than a Kurogaki-unique fingerprint. Importing it here as a blocking indicator would alert on all
+  norma rather than a Liminwall-unique fingerprint. Importing it here as a blocking indicator would alert on all
   norma-SDK traffic — the same false-positive trap the destructive commands sit in — so it is deliberately
   kept out of this list and shipped only as the network rule
   ([`../suricata/README.md`](../suricata/README.md), sid 1000003). It is also grounded in a pinned dependency
   (`github.com/Autumn-27/norma`), not this repository's own source, so the source-of-truth test below cannot
-  re-read it the way it re-reads Kurogaki's own emitters.
+  re-read it the way it re-reads Liminwall's own emitters.
 - **Host-forensic ports are for triage, not blocking.** `:8787` and `127.0.0.1:8788` describe a host that
-  may be running Kurogaki; check them with `ss`/`netstat`, do not firewall them blindly.
+  may be running Liminwall; check them with `ss`/`netstat`, do not firewall them blindly.
 - **The exploration-graph schema fingerprint is for DB inspection, not a network/file IoC.** The
-  `exploration_nodes` table is the core of the exploration graph Kurogaki keeps in PostgreSQL. Do not conclude
+  `exploration_nodes` table is the core of the exploration graph Liminwall keeps in PostgreSQL. Do not conclude
   from a single hit; confirm that the sibling tables (`exploration_edges`, `exploration_anchors`, `assets`,
   `companies`, `activity`) and the `agent_prompts` seed sit in the same database. An operator can rename or
   drop tables, so absence does not mean safety.
@@ -99,7 +99,7 @@ row-for-row in sync with this CSV — same values, the intended type/category, a
 the `rule` column. The event is maintained by hand alongside the CSV — it also carries curated per-attribute
 comments, stable UUIDs, and event-level tags that the CSV does not hold, so there is no generator that would
 overwrite them with lossy defaults. When you add, remove, or retype a CSV row, edit
-[`kurogaki_indicators.misp.json`](kurogaki_indicators.misp.json) to match in the same commit (give a new attribute a
+[`liminwall_indicators.misp.json`](liminwall_indicators.misp.json) to match in the same commit (give a new attribute a
 fresh `uuid` and a grounding `comment`); this test fails until the two agree, so the update cannot be silently
 forgotten. Run it with:
 

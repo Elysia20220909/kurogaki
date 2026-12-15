@@ -20,7 +20,7 @@ func TestCrossOriginProtectionMatrixProperty(t *testing.T) {
 	handler := (&Server{jwtKey: []byte("cross-origin-pbt-key-32-bytes-00"), m: &Manager{}}).Handler()
 
 	methods := []string{http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch}
-	hosts := []string{"localhost:8787", "127.0.0.1:8787", "kurogaki.example:9000", "localhost"}
+	hosts := []string{"localhost:8787", "127.0.0.1:8787", "liminwall.example:9000", "localhost"}
 	secFetchSites := []string{"", "same-origin", "none", "same-site", "cross-site", "unexpected"}
 
 	cfg := &quick.Config{

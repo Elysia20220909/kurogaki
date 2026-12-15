@@ -3,14 +3,14 @@ package server
 import (
 	"context"
 	"errors"
-	"github.com/Elysia20220909/kurogaki/internal/containment/containment"
+	"github.com/Elysia20220909/liminwall/internal/containment/containment"
 	"strconv"
 	"testing"
 )
 
 func TestEgressDenialsCoolAndQuarantineOnlyTheirTask(t *testing.T) {
-	t.Setenv("KUROGAKI_CONTAINMENT_DENIALS", "2")
-	t.Setenv("KUROGAKI_CONTAINMENT_DURING", "1")
+	t.Setenv("LIMINWALL_CONTAINMENT_DENIALS", "2")
+	t.Setenv("LIMINWALL_CONTAINMENT_DURING", "1")
 	m, _, task, other := quarantineFixture(t)
 	id, _ := strconv.ParseInt(task.ID, 10, 64)
 	otherID, _ := strconv.ParseInt(other.ID, 10, 64)

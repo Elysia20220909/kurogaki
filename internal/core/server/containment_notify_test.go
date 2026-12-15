@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/containment"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/containment/containment"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
 )
 
 // RFC 0005: quarantine and cooldown reach the notification channels people already configured,
@@ -103,7 +103,7 @@ func TestContainmentNoticeReachesFakeChannel(t *testing.T) {
 		snap := containmentSnapshot(kind, 7, "web scan", containmentReasonRepeatedDenials, at)
 		raw, _ := json.Marshal(snap)
 		dl := &db.NotificationDelivery{ID: 1, Snapshot: raw, EventKind: kind}
-		msg, err := (&Notifier{}).renderSingle(context.Background(), dl, "https://kurogaki.example")
+		msg, err := (&Notifier{}).renderSingle(context.Background(), dl, "https://liminwall.example")
 		if err != nil {
 			t.Fatalf("%s: %v", kind, err)
 		}
@@ -119,7 +119,7 @@ func TestContainmentNoticeReachesFakeChannel(t *testing.T) {
 			!strings.Contains(it.Summary, "2026-12-01T00:30:00Z") {
 			t.Errorf("%s: the channel does not get the task, reason and time: %+v", kind, it)
 		}
-		if it.DetailURL != "https://kurogaki.example/function/tasks/detail?id=7" {
+		if it.DetailURL != "https://liminwall.example/function/tasks/detail?id=7" {
 			t.Errorf("%s: detail link = %q", kind, it.DetailURL)
 		}
 	}
@@ -271,8 +271,8 @@ func TestDigestContainmentNoticesTakeRateTokens(t *testing.T) {
 // The rest needs PostgreSQL (quarantineFixture skips without it); CI runs it.
 
 func TestCooldownAndQuarantineAreQueuedForChannels(t *testing.T) {
-	t.Setenv("KUROGAKI_CONTAINMENT_DENIALS", "2")
-	t.Setenv("KUROGAKI_CONTAINMENT_DURING", "1")
+	t.Setenv("LIMINWALL_CONTAINMENT_DENIALS", "2")
+	t.Setenv("LIMINWALL_CONTAINMENT_DURING", "1")
 	m, _, task, other := quarantineFixture(t)
 	rec := m.notices.(*recordingNotices)
 	id, _ := strconv.ParseInt(task.ID, 10, 64)
@@ -638,7 +638,7 @@ func TestContainmentWebhookDefaultTemplateCarriesEventAndNoSecrets(t *testing.T)
 		}
 		msg, err := (&Notifier{}).renderSingle(context.Background(), &db.NotificationDelivery{
 			ID: 1, Snapshot: raw, EventKind: kind,
-		}, "https://kurogaki.example")
+		}, "https://liminwall.example")
 		if err != nil {
 			t.Fatalf("%s: %v", kind, err)
 		}

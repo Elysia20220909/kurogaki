@@ -17,9 +17,9 @@ import (
 
 // PR #83 (ffeab42, pre-fix compatible via Server.runHTTPTool):
 // When an HTTP custom tool goes through a proxy without a "task-" credential and
-// KUROGAKI_HTTP_TOOL_ALLOW_LOCAL is not "1", targets resolving to blocked local/link-local
+// LIMINWALL_HTTP_TOOL_ALLOW_LOCAL is not "1", targets resolving to blocked local/link-local
 // IPs must be refused before hitting the proxy. With a "task-" proxy credential OR
-// KUROGAKI_HTTP_TOOL_ALLOW_LOCAL=1, the request proceeds to the proxy.
+// LIMINWALL_HTTP_TOOL_ALLOW_LOCAL=1, the request proceeds to the proxy.
 
 func TestHTTPToolUntaggedProxyBlocksLocalTargetsProperty(t *testing.T) {
 	var proxyHits atomic.Int32
@@ -61,12 +61,12 @@ func TestHTTPToolUntaggedProxyBlocksLocalTargetsProperty(t *testing.T) {
 
 		switch proxyMode % 4 {
 		case 0: // Session proxy without credentials (untagged recording proxy)
-			t.Setenv("KUROGAKI_HTTP_TOOL_ALLOW_LOCAL", "")
+			t.Setenv("LIMINWALL_HTTP_TOOL_ALLOW_LOCAL", "")
 			specMap = map[string]any{"url": target}
 			tc = &actool.ToolContext{Env: []string{"HTTPS_PROXY=" + px.URL, "SSL_CERT_FILE=/nonexistent/ca.pem"}}
 			expectBlocked = true
 		case 1: // Tool's own proxy with non-"task-" username (or no username)
-			t.Setenv("KUROGAKI_HTTP_TOOL_ALLOW_LOCAL", "")
+			t.Setenv("LIMINWALL_HTTP_TOOL_ALLOW_LOCAL", "")
 			ownURL := px.URL
 			if rng.Intn(2) == 1 {
 				ownURL = strings.Replace(px.URL, "http://", fmt.Sprintf("http://user%d:pw@", rng.Intn(100)), 1)
@@ -75,13 +75,13 @@ func TestHTTPToolUntaggedProxyBlocksLocalTargetsProperty(t *testing.T) {
 			tc = nil
 			expectBlocked = true
 		case 2: // Task-credential proxy ("task-<id>") -> proxy itself enforces allow rules, not blocked here
-			t.Setenv("KUROGAKI_HTTP_TOOL_ALLOW_LOCAL", "")
+			t.Setenv("LIMINWALL_HTTP_TOOL_ALLOW_LOCAL", "")
 			taskURL := strings.Replace(px.URL, "http://", fmt.Sprintf("http://task-%d:pw@", 1+rng.Intn(500)), 1)
 			specMap = map[string]any{"url": target}
 			tc = &actool.ToolContext{Env: []string{"HTTPS_PROXY=" + taskURL, "SSL_CERT_FILE=/nonexistent/ca.pem"}}
 			expectBlocked = false
-		default: // KUROGAKI_HTTP_TOOL_ALLOW_LOCAL=1 opt-in with untagged proxy -> allowed
-			t.Setenv("KUROGAKI_HTTP_TOOL_ALLOW_LOCAL", "1")
+		default: // LIMINWALL_HTTP_TOOL_ALLOW_LOCAL=1 opt-in with untagged proxy -> allowed
+			t.Setenv("LIMINWALL_HTTP_TOOL_ALLOW_LOCAL", "1")
 			specMap = map[string]any{"url": target, "proxy": px.URL}
 			tc = nil
 			expectBlocked = false

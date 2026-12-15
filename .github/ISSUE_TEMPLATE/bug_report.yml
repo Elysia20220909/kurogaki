@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        報告ありがとうございます。**セキュリティ脆弱性は、ここではなく [非公開の報告](https://github.com/Elysia20220909/kurogaki/security/advisories/new) からお願いします。**
+        報告ありがとうございます。**セキュリティ脆弱性は、ここではなく [非公開の報告](https://github.com/Elysia20220909/liminwall/security/advisories/new) からお願いします。**
         ログやスクリーンショットに、API キー・パスワード・トークン・診断対象の機密情報が含まれていないか確認してから貼ってください。
   - type: textarea
     id: summary

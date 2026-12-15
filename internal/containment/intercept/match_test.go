@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // seededRmRf is the "[内置] 递归强制删除 rm -rf" pattern from db/db.go.

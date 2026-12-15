@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 )
 
 type defensiveCaseRequest struct {
@@ -240,8 +240,8 @@ func (s *Server) createDefensiveCase(w http.ResponseWriter, r *http.Request) {
 func boundDefensiveCaseMarkers(c *investigation.Collection, runs []db.InvestigationVerification) {
 	originalWarnings := len(c.Warnings)
 	boundInvestigationMarkers(c, runs)
-	if len(c.Warnings) > originalWarnings && c.Stats.KnownKurogaki > 0 {
-		c.Warnings[len(c.Warnings)-1] = locale.T("Kurogaki の区別は、登録されたすべての検証実行 ID と、実際の実行時間の区間が一致することに基づきます。目印は認証手段ではないため、元のリクエスト・点検スケジュールと照らし合わせてください。")
+	if len(c.Warnings) > originalWarnings && c.Stats.KnownLiminwall > 0 {
+		c.Warnings[len(c.Warnings)-1] = locale.T("Liminwall の区別は、登録されたすべての検証実行 ID と、実際の実行時間の区間が一致することに基づきます。目印は認証手段ではないため、元のリクエスト・点検スケジュールと照らし合わせてください。")
 	}
 }
 

@@ -1,7 +1,7 @@
 /**
  * Script: extract-i18n.ts
  *
- * Kurogaki 日本語版 — UI 文字列の一次抽出器。
+ * Liminwall 日本語版 — UI 文字列の一次抽出器。
  *
  * `src/` 以下のすべての `.ts`/`.tsx` を TypeScript AST で解析し、ユーザーに見える
  * ハードコードされた中国語文字列だけを抜き出す。抽出対象は三種類。
@@ -267,7 +267,7 @@ for (const absFile of scannedFiles) {
 const topNs = [...byNs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15);
 
 console.log("─".repeat(64));
-console.log("Kurogaki i18n 抽出完了");
+console.log("Liminwall i18n 抽出完了");
 console.log("─".repeat(64));
 console.log(`走査したファイル        : ${scannedFiles.length} (src/ 以下の .ts/.tsx。scripts は除く)`);
 console.log(`漢字を含むファイル      : ${fileWithHan}`);

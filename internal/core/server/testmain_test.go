@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/egresstest"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/egresstest"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 

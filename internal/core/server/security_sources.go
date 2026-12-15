@@ -10,10 +10,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 func (s *Server) registerSecuritySources(mux *http.ServeMux) {
@@ -44,7 +44,7 @@ func (s *Server) legacySourceCipher() (cipher.AEAD, error) {
 	if len(s.jwtKey) == 0 {
 		return nil, errors.New(locale.T("接続の認証情報を暗号化するキーがありません"))
 	}
-	key := sha256.Sum256(append([]byte("kurogaki-security-sources/v1\x00"), s.jwtKey...))
+	key := sha256.Sum256(append([]byte("liminwall-security-sources/v1\x00"), s.jwtKey...))
 	block, e := aes.NewCipher(key[:])
 	if e != nil {
 		return nil, e

@@ -6,8 +6,8 @@ import (
 	"github.com/Autumn-27/norma/llm"
 )
 
-// TestFromEnvProvider は、KUROGAKI_LLM_PROVIDER の書き方ひとつで、別のプロバイダーの
-// キーが KUROGAKI_LLM_BASE_URL の宛先へ送られないことを確かめる。大文字や前後の空白は
+// TestFromEnvProvider は、LIMINWALL_LLM_PROVIDER の書き方ひとつで、別のプロバイダーの
+// キーが LIMINWALL_LLM_BASE_URL の宛先へ送られないことを確かめる。大文字や前後の空白は
 // 同じ値として扱い、知らない値は Anthropic に倒さず、設定なしにする。
 func TestFromEnvProvider(t *testing.T) {
 	const anthKey, oaiKey = "anthropic-test-key", "openai-test-key"
@@ -37,12 +37,12 @@ func TestFromEnvProvider(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("KUROGAKI_LLM_PROVIDER", tc.provider)
+			t.Setenv("LIMINWALL_LLM_PROVIDER", tc.provider)
 			t.Setenv("ANTHROPIC_API_KEY", tc.anth)
 			t.Setenv("OPENAI_API_KEY", tc.oai)
-			t.Setenv("KUROGAKI_LLM_BASE_URL", "https://compat.example.test/v1")
-			t.Setenv("KUROGAKI_LLM_MODEL", "")
-			t.Setenv("KUROGAKI_LLM_PROXY", "")
+			t.Setenv("LIMINWALL_LLM_BASE_URL", "https://compat.example.test/v1")
+			t.Setenv("LIMINWALL_LLM_MODEL", "")
+			t.Setenv("LIMINWALL_LLM_PROXY", "")
 
 			cfg, ok := FromEnv()
 			if ok != tc.wantOK {

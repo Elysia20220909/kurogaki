@@ -5,7 +5,7 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/untrusted"
+	"github.com/Elysia20220909/liminwall/internal/ai/untrusted"
 )
 
 // PromptOverride, if set, returns the stored system-prompt template for an agent

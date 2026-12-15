@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // validateTaskInterceptRuleReq の action 検証エラー。この検証器と buildTaskInterceptRules

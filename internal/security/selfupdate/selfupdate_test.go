@@ -20,15 +20,15 @@ func testPaths(t *testing.T) Paths {
 	dir := t.TempDir()
 	return Paths{
 		Dir:     dir,
-		Current: filepath.Join(dir, "kurogaki"),
-		New:     filepath.Join(dir, "kurogaki.new"),
-		Sum:     filepath.Join(dir, "kurogaki.new.sha256"),
-		Old:     filepath.Join(dir, "kurogaki.old"),
-		Marker:  filepath.Join(dir, "kurogaki.upgrade.json"),
+		Current: filepath.Join(dir, "liminwall"),
+		New:     filepath.Join(dir, "liminwall.new"),
+		Sum:     filepath.Join(dir, "liminwall.new.sha256"),
+		Old:     filepath.Join(dir, "liminwall.old"),
+		Marker:  filepath.Join(dir, "liminwall.upgrade.json"),
 	}
 }
 
-// fakeBin 写一个可执行的壳脚本冒充 kurogaki。smokeTest 只是用 -h 拉起它看退出码，
+// fakeBin 写一个可执行的壳脚本冒充 liminwall。smokeTest 只是用 -h 拉起它看退出码，
 // 脚本完全够用，而且比编译一个真二进制快得多。
 func fakeBin(t *testing.T, path, marker string, exitCode int) {
 	t.Helper()
@@ -45,7 +45,7 @@ func itoa(n int) string {
 	return string(rune('0' + n))
 }
 
-// stage 把 bin 布置成"已暂存待换装"的样子：写好 kurogaki.new 和它的校验和。
+// stage 把 bin 布置成"已暂存待换装"的样子：写好 liminwall.new 和它的校验和。
 func stage(t *testing.T, p Paths, marker string, exitCode int) {
 	t.Helper()
 	fakeBin(t, p.New, marker, exitCode)
@@ -165,13 +165,13 @@ func TestApplyStagedHappyPath(t *testing.T) {
 		t.Error("换装后状态应为 Pending")
 	}
 	if !strings.Contains(readAll(t, p.Current), "new") {
-		t.Error("kurogaki 应已被替换为新版本")
+		t.Error("liminwall 应已被替换为新版本")
 	}
 	if !strings.Contains(readAll(t, p.Old), "old") {
-		t.Error("旧版本应备份到 kurogaki.old")
+		t.Error("旧版本应备份到 liminwall.old")
 	}
 	if _, err := os.Stat(p.New); !os.IsNotExist(err) {
-		t.Error("换装后 kurogaki.new 应已消失")
+		t.Error("换装后 liminwall.new 应已消失")
 	}
 	if _, err := os.Stat(p.Sum); !os.IsNotExist(err) {
 		t.Error("换装后校验和文件应已清理")
@@ -296,18 +296,18 @@ func TestParseSums(t *testing.T) {
 		winSum   = "ABCDEF0000000000000000000000000000000000000000000000000000000000"
 	)
 	// sha256sum 输出是双空格分隔；shasum -a 256 在二进制模式下会给文件名加 *。
-	raw := linuxSum + "  kurogaki-0.3.8-linux-amd64.zip\n" +
-		winSum + " *kurogaki-0.3.8-windows-amd64.zip\n" +
+	raw := linuxSum + "  liminwall-0.3.8-linux-amd64.zip\n" +
+		winSum + " *liminwall-0.3.8-windows-amd64.zip\n" +
 		"\n" +
 		"garbage line\n" + // 恰好两个字段，但第一个不是摘要
-		"deadbeef  kurogaki-0.3.8-darwin-arm64.zip\n" // 摘要长度不对
+		"deadbeef  liminwall-0.3.8-darwin-arm64.zip\n" // 摘要长度不对
 
 	out := parseSums(raw)
-	if out["kurogaki-0.3.8-linux-amd64.zip"] != linuxSum {
+	if out["liminwall-0.3.8-linux-amd64.zip"] != linuxSum {
 		t.Errorf("linux 条目解析错误: %v", out)
 	}
 	// 摘要统一小写，比对时才不会因大小写误判为不匹配。
-	if got := out["kurogaki-0.3.8-windows-amd64.zip"]; got != strings.ToLower(winSum) {
+	if got := out["liminwall-0.3.8-windows-amd64.zip"]; got != strings.ToLower(winSum) {
 		t.Errorf("windows 条目错误（* 前缀应剥离、摘要应转小写）: %q", got)
 	}
 	if len(out) != 2 {
@@ -317,7 +317,7 @@ func TestParseSums(t *testing.T) {
 
 func TestExtractBinaryFindsNestedEntry(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("包内基名在 Windows 上是 kurogaki.exe，此用例按 Unix 命名构造")
+		t.Skip("包内基名在 Windows 上是 liminwall.exe，此用例按 Unix 命名构造")
 	}
 	dir := t.TempDir()
 	zipPath := filepath.Join(dir, "release.zip")
@@ -327,12 +327,12 @@ func TestExtractBinaryFindsNestedEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	zw := zip.NewWriter(f)
-	// 真实发布包的结构：kurogaki-<版本>-<os>-<arch>/kurogaki，外加若干干扰文件。
+	// 真实发布包的结构：liminwall-<版本>-<os>-<arch>/liminwall，外加若干干扰文件。
 	for name, body := range map[string]string{
-		"kurogaki-0.3.8-linux-amd64/README.md":           "readme",
-		"kurogaki-0.3.8-linux-amd64/skills/a.md":         "skill",
-		"kurogaki-0.3.8-linux-amd64/kurogaki":            "#!/bin/sh\nexit 0\n",
-		"kurogaki-0.3.8-linux-amd64/config.example.json": "{}",
+		"liminwall-0.3.8-linux-amd64/README.md":           "readme",
+		"liminwall-0.3.8-linux-amd64/skills/a.md":         "skill",
+		"liminwall-0.3.8-linux-amd64/liminwall":            "#!/bin/sh\nexit 0\n",
+		"liminwall-0.3.8-linux-amd64/config.example.json": "{}",
 	} {
 		w, err := zw.Create(name)
 		if err != nil {
@@ -352,7 +352,7 @@ func TestExtractBinaryFindsNestedEntry(t *testing.T) {
 		t.Fatalf("extractBinary: %v", err)
 	}
 	if got := readAll(t, dst); !strings.Contains(got, "exit 0") {
-		t.Errorf("解压出来的不是 kurogaki 可执行文件: %q", got)
+		t.Errorf("解压出来的不是 liminwall 可执行文件: %q", got)
 	}
 	info, err := os.Stat(dst)
 	if err != nil {
@@ -371,7 +371,7 @@ func TestExtractBinaryMissingEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	zw := zip.NewWriter(f)
-	w, _ := zw.Create("kurogaki-0.3.8-linux-amd64/README.md")
+	w, _ := zw.Create("liminwall-0.3.8-linux-amd64/README.md")
 	_, _ = w.Write([]byte("readme"))
 	_ = zw.Close()
 	f.Close()
@@ -384,7 +384,7 @@ func TestExtractBinaryMissingEntry(t *testing.T) {
 func TestCheckURLRejectsNonGitHub(t *testing.T) {
 	bad := []string{
 		"http://github.com/x",           // 非 HTTPS
-		"https://evil.com/kurogaki.zip", // 域名不在白名单
+		"https://evil.com/liminwall.zip", // 域名不在白名单
 		"https://github.com.evil.com/x", // 后缀伪装
 		"https://raw.githubusercontent.com.evil.com/x",
 	}
@@ -408,7 +408,7 @@ func TestCheckURLRejectsNonGitHub(t *testing.T) {
 }
 
 func TestReleaseSourceIsThisFork(t *testing.T) {
-	const want = "Elysia20220909/kurogaki"
+	const want = "Elysia20220909/liminwall"
 	if Repo != want {
 		t.Fatalf("Repo = %q, want %q", Repo, want)
 	}
@@ -420,7 +420,7 @@ func TestReleaseSourceIsThisFork(t *testing.T) {
 		t.Fatalf("latestURL = %q, want %q", latestURL, wantURL)
 	}
 	// モジュールパスは更新源ではない。このテストファイルの import が
-	// github.com/Elysia20220909/kurogaki のままでも、公開先の定数とは別物である。
+	// github.com/Elysia20220909/liminwall のままでも、公開先の定数とは別物である。
 	if strings.Contains(want, "github.com/") {
 		t.Fatal("Repo は owner/name であり、モジュールパスではない")
 	}
@@ -438,7 +438,7 @@ func TestFetchLatestNoReleaseIsNotANetworkError(t *testing.T) {
 	if strings.Contains(err.Error(), "プロキシ") || strings.Contains(err.Error(), "接続できません") {
 		t.Fatalf("正式リリースなしを接続失敗と表示しています: %q", err.Error())
 	}
-	if !strings.Contains(err.Error(), "Elysia20220909/kurogaki") {
+	if !strings.Contains(err.Error(), "Elysia20220909/liminwall") {
 		t.Fatalf("どのリポジトリかを示していません: %q", err.Error())
 	}
 }
@@ -497,13 +497,13 @@ func TestAssetNamesAndChecksumMatchReleaseLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(script)
-	if !strings.Contains(src, `package_name="kurogaki-${KUROGAKI_BUILD_VERSION}-${goos}-${goarch}"`) {
+	if !strings.Contains(src, `package_name="liminwall-${LIMINWALL_BUILD_VERSION}-${goos}-${goarch}"`) {
 		t.Fatal("build.sh の zip 名が updater の AssetName と揃っていません")
 	}
-	if !strings.Contains(src, `KUROGAKI_BUILD_VERSION="${KUROGAKI_BUILD_VERSION#v}"`) {
+	if !strings.Contains(src, `LIMINWALL_BUILD_VERSION="${LIMINWALL_BUILD_VERSION#v}"`) {
 		t.Fatal("build.sh がタグの v を外していません。AssetName は v なしの名前を要求します")
 	}
-	if !strings.Contains(src, `checksum_file="$KUROGAKI_PACKAGE_DIR/SHA256SUMS"`) {
+	if !strings.Contains(src, `checksum_file="$LIMINWALL_PACKAGE_DIR/SHA256SUMS"`) {
 		t.Fatal("build.sh が SHA256SUMS を書きません")
 	}
 	workflow, err := os.ReadFile(filepath.Join("..", "..", "..", ".github", "workflows", "release.yml"))
@@ -533,12 +533,12 @@ func TestAssetNamesAndChecksumMatchReleaseLayout(t *testing.T) {
 }
 
 func TestAssetNameMatchesBuildScript(t *testing.T) {
-	// build.sh 的 package_binary 用的是 kurogaki-<版本>-<os>-<arch>.zip，且版本号
+	// build.sh 的 package_binary 用的是 liminwall-<版本>-<os>-<arch>.zip，且版本号
 	// 去掉了 v 前缀。这里对错一个字符，所有平台的一键更新都会找不到资产。
-	if got := AssetName("v0.3.8", "linux", "amd64"); got != "kurogaki-0.3.8-linux-amd64.zip" {
+	if got := AssetName("v0.3.8", "linux", "amd64"); got != "liminwall-0.3.8-linux-amd64.zip" {
 		t.Errorf("AssetName = %q", got)
 	}
-	if got := AssetName("0.3.8", "windows", "amd64"); got != "kurogaki-0.3.8-windows-amd64.zip" {
+	if got := AssetName("0.3.8", "windows", "amd64"); got != "liminwall-0.3.8-windows-amd64.zip" {
 		t.Errorf("AssetName = %q", got)
 	}
 }

@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// RFC 0004 / #175（居座り）：ランナーの HOME（/home/kurogaki）と /tmp は、すべてのタスクが共有する。
+// RFC 0004 / #175（居座り）：ランナーの HOME（/home/liminwall）と /tmp は、すべてのタスクが共有する。
 // あるタスクのコマンドが置いた ~/.gitconfig などを、ほかのタスクのコマンドが読み込まないように、
 // コマンドの HOME と TMPDIR を、その実行の作業用フォルダーの中に向ける。
 
@@ -250,14 +250,14 @@ func TestRunHomeDoesNotCreateAMissingRunFolder(t *testing.T) {
 // 場所を HOME の外へ向ける変数（XDG_*、PYTHONUSERBASE）は、ランナーから引き継がない。
 func TestCommandEnvPointsHomeAndTmpAtTheRun(t *testing.T) {
 	base := []string{
-		"PATH=/usr/bin", "HOME=/home/kurogaki", "TMPDIR=/tmp", "LANG=C.UTF-8",
-		"XDG_CONFIG_HOME=/home/kurogaki/.config", "XDG_CACHE_HOME=/home/kurogaki/.cache",
-		"XDG_DATA_HOME=/home/kurogaki/.local/share", "XDG_STATE_HOME=/home/kurogaki/.local/state",
-		"PYTHONUSERBASE=/home/kurogaki/.local", "PLAYWRIGHT_BROWSERS_PATH=/opt/playwright",
-		"PYTHONSTARTUP=/home/kurogaki/.pythonrc", "PIP_CONFIG_FILE=/home/kurogaki/pip.conf",
-		"GIT_CONFIG_GLOBAL=/home/kurogaki/.gitconfig", "NPM_CONFIG_USERCONFIG=/home/kurogaki/.npmrc",
-		"CURL_HOME=/home/kurogaki", "GNUPGHOME=/home/kurogaki/.gnupg",
-		"BASH_ENV=/home/kurogaki/.bash_env", "ENV=/home/kurogaki/.shrc",
+		"PATH=/usr/bin", "HOME=/home/liminwall", "TMPDIR=/tmp", "LANG=C.UTF-8",
+		"XDG_CONFIG_HOME=/home/liminwall/.config", "XDG_CACHE_HOME=/home/liminwall/.cache",
+		"XDG_DATA_HOME=/home/liminwall/.local/share", "XDG_STATE_HOME=/home/liminwall/.local/state",
+		"PYTHONUSERBASE=/home/liminwall/.local", "PLAYWRIGHT_BROWSERS_PATH=/opt/playwright",
+		"PYTHONSTARTUP=/home/liminwall/.pythonrc", "PIP_CONFIG_FILE=/home/liminwall/pip.conf",
+		"GIT_CONFIG_GLOBAL=/home/liminwall/.gitconfig", "NPM_CONFIG_USERCONFIG=/home/liminwall/.npmrc",
+		"CURL_HOME=/home/liminwall", "GNUPGHOME=/home/liminwall/.gnupg",
+		"BASH_ENV=/home/liminwall/.bash_env", "ENV=/home/liminwall/.shrc",
 	}
 	home := filepath.Join("data", "tasks", "7", HomeDirName)
 	// 中継が渡した変数に HOME や TMPDIR が紛れても、残るのは実行のものだけ。
@@ -346,7 +346,7 @@ func TestCheckDataDirAcceptsTheRunFolders(t *testing.T) {
 
 // 実行に属さないコマンドの環境は、これまでどおり（ランナーの環境と、中継が渡した変数）。
 func TestCommandEnvOutsideARunIsUnchanged(t *testing.T) {
-	base := []string{"PATH=/usr/bin", "HOME=/home/kurogaki", "XDG_CACHE_HOME=/home/kurogaki/.cache"}
+	base := []string{"PATH=/usr/bin", "HOME=/home/liminwall", "XDG_CACHE_HOME=/home/liminwall/.cache"}
 	env := commandEnv(base, []string{"TOOL_TARGET=example.test"}, "")
 	if want := append(slices.Clone(base), "TOOL_TARGET=example.test"); !slices.Equal(env, want) {
 		t.Errorf("env = %q, want %q", env, want)

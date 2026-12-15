@@ -4,7 +4,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale/localetest"
+	"github.com/Elysia20220909/liminwall/internal/core/locale/localetest"
 )
 
 // proxyHasKana は、ひらがなかカタカナがあるかを返す。共通の判定（localetest）は、日本語と共通の

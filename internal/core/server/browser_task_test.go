@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // RFC 0004 の 3d：ランナーを使う構成で、タスクの実行が起動するブラウザー MCP に、
@@ -148,7 +148,7 @@ func TestMCPForRunAppliesOnlyToTaskBrowser(t *testing.T) {
 	}
 }
 
-// #248 案 B：KUROGAKI_BROWSER_RUNNER_ADDR が設定されているときは browser MCP を専用ランナーへ
+// #248 案 B：LIMINWALL_BROWSER_RUNNER_ADDR が設定されているときは browser MCP を専用ランナーへ
 // 振り分け、chromiumSandbox: true を有効にして --no-sandbox 引数を除去する。
 func TestBrowserRunnerModeEnablesSandboxAndRoutesOnlyBrowserMCP(t *testing.T) {
 	t.Setenv(runner.BrowserAddrVar, "browser-runner:8791")

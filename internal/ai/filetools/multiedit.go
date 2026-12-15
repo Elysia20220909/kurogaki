@@ -1,7 +1,7 @@
 package filetools
 
 // norma v0.4.4 の tool/multiedit.go から写したもの（Copyright 2026 Autumn-27、Apache License 2.0。
-// 全文は LICENSE-APACHE-2.0）。kurogaki で変えたのは、パッケージの名前と、ファイルを disk（disk.go）で
+// 全文は LICENSE-APACHE-2.0）。liminwall で変えたのは、パッケージの名前と、ファイルを disk（disk.go）で
 // 読み書きするようにした所と、大きさの上限（limits.go）を超えるファイルを読まずに断る所だけ。
 
 import (

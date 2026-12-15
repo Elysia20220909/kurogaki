@@ -340,7 +340,7 @@ func TestProxychainsWrapperUsesTheTasksCredential(t *testing.T) {
 	run := func(f *socksFixture, httpProxy string, command []string) (string, error) {
 		_, socksPort, _ := net.SplitHostPort(f.socks)
 		cmd := exec.Command("sh", append([]string{"../../../scripts/dev/proxychains-task.sh"}, command...)...)
-		cmd.Env = append(os.Environ(), "KUROGAKI_SOCKS_PORT="+socksPort, "HTTP_PROXY="+httpProxy)
+		cmd.Env = append(os.Environ(), "LIMINWALL_SOCKS_PORT="+socksPort, "HTTP_PROXY="+httpProxy)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}

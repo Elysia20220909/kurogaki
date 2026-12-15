@@ -10,15 +10,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/mcphttp"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/ai/mcphttp"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // 資産同期（ScopeSentry データソース）。
 //
 // ScopeSentry は ASM 資産測量プラットフォームで、MCP インターフェースを通じて [プロジェクト]/[タスク] の 2 次元で
-// サブドメイン・ウェブアプリケーション・サービスなどの資産を取り、Kurogaki の企業 + 資産モデルへマッピングする。
+// サブドメイン・ウェブアプリケーション・サービスなどの資産を取り、Liminwall の企業 + 資産モデルへマッピングする。
 // データソース自体は "ScopeSentry" という名前の http 転送 MCP 行である（url + X-API-Key ヘッダーを mcp_servers に保存）。
 //
 // エージェントのツール層と違い、ここでは mcphttp.Client.Call で MCP ツールを直接呼び出し、原文の JSON を受け取り、
@@ -470,7 +470,7 @@ func (s *Server) ssPageAll(ctx context.Context, cl *mcphttp.Client, ssType strin
 	return items, truncated, nil
 }
 
-// ssIngest maps one ScopeSentry asset JSON to the Kurogaki asset store and upserts it.
+// ssIngest maps one ScopeSentry asset JSON to the Liminwall asset store and upserts it.
 // Returns a non-empty error string on failure. synced is incremented per kind.
 func (s *Server) ssIngest(as *db.AssetStore, assetType string, raw json.RawMessage, synced map[string]int) string {
 	switch assetType {

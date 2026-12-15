@@ -106,14 +106,14 @@ func testService(t *testing.T, maxContainers int, authToken string) (*Service, *
 	}
 	fb := newFakeDocker()
 	svc, err := NewService(Config{
-		Image:            "kurogaki-local:offensive@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-		SandboxNetwork:   "kurogaki_sandbox",
-		HostDataDir:      "/srv/kurogaki/data",
+		Image:            "liminwall-local:offensive@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		SandboxNetwork:   "liminwall_sandbox",
+		HostDataDir:      "/srv/liminwall/data",
 		ContainerDataDir: dataDir,
-		HostRuntimeDir:   "/srv/kurogaki/.local-runtime/launcher-tokens",
+		HostRuntimeDir:   "/srv/liminwall/.local-runtime/launcher-tokens",
 		RuntimeDir:       runtimeDir,
-		HostSkillsDir:    "/srv/kurogaki/skills",
-		HostICELockDir:   "/srv/kurogaki/.local-runtime/ice-lock",
+		HostSkillsDir:    "/srv/liminwall/skills",
+		HostICELockDir:   "/srv/liminwall/.local-runtime/ice-lock",
 		MaxContainers:    maxContainers,
 		AuthToken:        authToken,
 	}, fb)
@@ -162,20 +162,20 @@ func TestBuildContainerSpecEnforcesHardenedAllowlist(t *testing.T) {
 	if len(spec.HostConfig.SecurityOpt) != 1 || spec.HostConfig.SecurityOpt[0] != "no-new-privileges:true" {
 		t.Fatalf("SecurityOpt must require no-new-privileges:true, got %v", spec.HostConfig.SecurityOpt)
 	}
-	if spec.HostConfig.NetworkMode != "kurogaki_sandbox" {
+	if spec.HostConfig.NetworkMode != "liminwall_sandbox" {
 		t.Fatalf("NetworkMode must be sandbox network only, got %q", spec.HostConfig.NetworkMode)
 	}
 	if len(spec.NetworkingConfig.EndpointsConfig) != 1 {
 		t.Fatalf("expected exactly 1 network endpoint, got %v", spec.NetworkingConfig.EndpointsConfig)
 	}
-	if _, ok := spec.NetworkingConfig.EndpointsConfig["kurogaki_sandbox"]; !ok {
+	if _, ok := spec.NetworkingConfig.EndpointsConfig["liminwall_sandbox"]; !ok {
 		t.Fatalf("expected sandbox endpoint, got %v", spec.NetworkingConfig.EndpointsConfig)
 	}
 	if spec.HostConfig.Memory != DefaultMemoryBytes || spec.HostConfig.PidsLimit != DefaultPidsLimit {
 		t.Fatalf("unexpected resource caps: mem=%d pids=%d", spec.HostConfig.Memory, spec.HostConfig.PidsLimit)
 	}
 	if len(spec.Env) != 0 {
-		t.Fatalf("runner container must receive zero env vars (no KUROGAKI_* or DOCKER_HOST), got %v", spec.Env)
+		t.Fatalf("runner container must receive zero env vars (no LIMINWALL_* or DOCKER_HOST), got %v", spec.Env)
 	}
 
 	// Verify ONLY task 42's workspace and cmd-output are mounted (never parent dirs or sibling tasks).
@@ -190,13 +190,13 @@ func TestBuildContainerSpecEnforcesHardenedAllowlist(t *testing.T) {
 		if strings.HasSuffix(b, ":/app/data/cmd-output:ro") || strings.HasSuffix(b, ":/app/data/cmd-output") {
 			t.Fatalf("shared data/cmd-output root must not be mounted in per-task container: %s", b)
 		}
-		if b == "/srv/kurogaki/data/tasks/42:/app/data/tasks/42" {
+		if b == "/srv/liminwall/data/tasks/42:/app/data/tasks/42" {
 			sawTask42 = true
 		}
-		if b == "/srv/kurogaki/data/cmd-output/tasks/42:/app/data/cmd-output/tasks/42:ro" {
+		if b == "/srv/liminwall/data/cmd-output/tasks/42:/app/data/cmd-output/tasks/42:ro" {
 			sawCmdOut42 = true
 		}
-		if b == "/srv/kurogaki/.local-runtime/launcher-tokens/task-42.token:/run/kurogaki-runner/token:ro" {
+		if b == "/srv/liminwall/.local-runtime/launcher-tokens/task-42.token:/run/liminwall-runner/token:ro" {
 			sawToken = true
 		}
 	}
@@ -204,7 +204,7 @@ func TestBuildContainerSpecEnforcesHardenedAllowlist(t *testing.T) {
 		t.Fatalf("missing required per-task binds (task42=%v cmdOut42=%v token=%v): %v", sawTask42, sawCmdOut42, sawToken, spec.HostConfig.Binds)
 	}
 	epLine := strings.Join(spec.Entrypoint, " ")
-	if !strings.Contains(epLine, "-reject-self-peer") || !strings.Contains(epLine, "-token-file /run/kurogaki-runner/token") {
+	if !strings.Contains(epLine, "-reject-self-peer") || !strings.Contains(epLine, "-token-file /run/liminwall-runner/token") {
 		t.Fatalf("entrypoint must enforce -reject-self-peer and -token-file: %s", epLine)
 	}
 	if spec.Labels[LabelManaged] != "true" || spec.Labels[LabelRole] != RoleValue || spec.Labels[LabelTaskID] != "42" {
@@ -216,11 +216,11 @@ func TestNewServiceFailsClosedWithoutAuthToken(t *testing.T) {
 	dataDir := filepath.Join(t.TempDir(), "data")
 	runtimeDir := filepath.Join(t.TempDir(), "runtime")
 	if _, err := NewService(Config{
-		Image:            "kurogaki-local:offensive",
-		SandboxNetwork:   "kurogaki_sandbox",
-		HostDataDir:      "/srv/kurogaki/data",
+		Image:            "liminwall-local:offensive",
+		SandboxNetwork:   "liminwall_sandbox",
+		HostDataDir:      "/srv/liminwall/data",
 		ContainerDataDir: dataDir,
-		HostRuntimeDir:   "/srv/kurogaki/.local-runtime/launcher-tokens",
+		HostRuntimeDir:   "/srv/liminwall/.local-runtime/launcher-tokens",
 		RuntimeDir:       runtimeDir,
 		AuthToken:        "",
 	}, newFakeDocker()); err == nil {

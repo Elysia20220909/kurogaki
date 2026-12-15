@@ -10,7 +10,7 @@ import (
 	"unicode"
 
 	"github.com/Autumn-27/norma/llm"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale/localetest"
+	"github.com/Elysia20220909/liminwall/internal/core/locale/localetest"
 )
 
 // 接続テスト（LLM の設定の画面の「接続テスト」）で、要求は通ったのにモデルが 1 文字も返さない

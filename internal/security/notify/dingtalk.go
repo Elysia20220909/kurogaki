@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // dingTalkChannel 实现钉钉自定义机器人。

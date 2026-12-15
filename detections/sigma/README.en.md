@@ -1,8 +1,8 @@
-# Kurogaki detection rules (Sigma / host · log · SIEM)
+# Liminwall detection rules (Sigma / host · log · SIEM)
 
 [日本語](README.md) · English
 
-The host, log, and SIEM layer of the Kurogaki detection set. These [Sigma](https://sigmahq.io) rules
+The host, log, and SIEM layer of the Liminwall detection set. These [Sigma](https://sigmahq.io) rules
 formalize the pseudo-rules in the defense guide ([Japanese](../../docs/security/defense.md) ·
 [English](../../docs/security/defense-en.md), section 4) into a vendor-neutral format you convert to your own
 SIEM or EDR query language. Every indicator is grounded in a string or behaviour verified in this
@@ -14,22 +14,22 @@ script — is indexed in [`../README.md`](../README.md).
 
 One rule, one observable fact. Convert them individually or as part of the whole tree.
 
-- **[`kurogaki_enrich_user_agent.yml`](kurogaki_enrich_user_agent.yml)** — *Kurogaki Asset Enrichment Probe
-  User-Agent*. Inbound `kurogaki-enrich/1.0` User-Agent from asset enrichment (`enrich/enrich.go`).
+- **[`liminwall_enrich_user_agent.yml`](liminwall_enrich_user_agent.yml)** — *Liminwall Asset Enrichment Probe
+  User-Agent*. Inbound `liminwall-enrich/1.0` User-Agent from asset enrichment (`enrich/enrich.go`).
   Target-side, supporting indicator. `level: high`.
-- **[`kurogaki_selfupdate_egress.yml`](kurogaki_selfupdate_egress.yml)** — *Kurogaki Self-Update Egress
-  User-Agent*. Outbound `kurogaki-selfupdate` User-Agent from the self-update routine
+- **[`liminwall_selfupdate_egress.yml`](liminwall_selfupdate_egress.yml)** — *Liminwall Self-Update Egress
+  User-Agent*. Outbound `liminwall-selfupdate` User-Agent from the self-update routine
   (`selfupdate/github.go`). Host/forensic egress indicator. `level: medium`.
-- **[`kurogaki_guard_audit_framing.yml`](kurogaki_guard_audit_framing.yml)** — *Kurogaki Platform Guard
+- **[`liminwall_guard_audit_framing.yml`](liminwall_guard_audit_framing.yml)** — *Liminwall Platform Guard
   Audit-Log Framing*. The platform-guard control marker written to the audit log on a blocked tool
   call (`guard/guard.go`). Host/forensic indicator. `level: high`.
-- **[`kurogaki_recording_proxy_ca.yml`](kurogaki_recording_proxy_ca.yml)** — *Kurogaki Recording-Proxy MITM CA
+- **[`liminwall_recording_proxy_ca.yml`](liminwall_recording_proxy_ca.yml)** — *Liminwall Recording-Proxy MITM CA
   Certificate Artifact*. Creation of the recording proxy's MITM CA file under the
   `_ca/mitmproxy-ca-cert.pem` layout (`traffic/traffic.go`). Host/forensic artifact; the bare filename
   is shared with standalone mitmproxy, so it is a hunting lead. `level: medium`.
 - **[`destructive_command_hunting.yml`](destructive_command_hunting.yml)** — *Destructive Command
-  Execution (Kurogaki Guard-List Hunting)*. Destructive shell/DB commands mirroring the Kurogaki guard's
-  built-in deny list (`db/db.go` seed). Generic hunting lead, **not** a Kurogaki signature. `level: medium`.
+  Execution (Liminwall Guard-List Hunting)*. Destructive shell/DB commands mirroring the Liminwall guard's
+  built-in deny list (`db/db.go` seed). Generic hunting lead, **not** a Liminwall signature. `level: medium`.
 
 ## Correlation rules (behaviour) — [`correlation/`](correlation/)
 
@@ -38,27 +38,27 @@ behaviour-based layer of the defense guide (sections 4.1–4.2 and 4.4). Each re
 above by its `id`, so **convert the whole `sigma/` tree, not a single correlation file**, or the
 reference will not resolve (the [Sigma test](../tests/sigma/) asserts exactly this dependency).
 
-- **[`correlation/kurogaki_enrich_scan_velocity.yml`](correlation/kurogaki_enrich_scan_velocity.yml)** —
-  *Enrichment Scan Velocity*. A burst of `kurogaki-enrich/1.0` probes from one source in a short window
+- **[`correlation/liminwall_enrich_scan_velocity.yml`](correlation/liminwall_enrich_scan_velocity.yml)** —
+  *Enrichment Scan Velocity*. A burst of `liminwall-enrich/1.0` probes from one source in a short window
   (enrichment runs at concurrency 4 with no rate limit) — the velocity the single-request rule misses.
   `event_count`, `level: high`.
-- **[`correlation/kurogaki_enrich_fanout.yml`](correlation/kurogaki_enrich_fanout.yml)** — *Enrichment
+- **[`correlation/liminwall_enrich_fanout.yml`](correlation/liminwall_enrich_fanout.yml)** — *Enrichment
   Fan-Out*. One source carrying the enrichment User-Agent to many *distinct* hosts: machine-speed breadth
   across an asset list, where the distinct-host count, not request volume, is the tell. `value_count`,
   `level: high`.
-- **[`correlation/kurogaki_guard_block_burst.yml`](correlation/kurogaki_guard_block_burst.yml)** —
-  *Guard-Block Burst*. Repeated platform-guard control markers on one host — an actively engaged Kurogaki
+- **[`correlation/liminwall_guard_block_burst.yml`](correlation/liminwall_guard_block_burst.yml)** —
+  *Guard-Block Burst*. Repeated platform-guard control markers on one host — an actively engaged Liminwall
   run tripping its own guard, not a document that merely quotes the marker. `event_count`, `level: high`.
-- **[`correlation/kurogaki_guard_marker_then_destructive.yml`](correlation/kurogaki_guard_marker_then_destructive.yml)**
+- **[`correlation/liminwall_guard_marker_then_destructive.yml`](correlation/liminwall_guard_marker_then_destructive.yml)**
   — *Guard Marker With Destructive Command*. The guard marker and a destructive command co-occurring on
-  one host within a window (defense guide §4.2, multi-stage): combining a Kurogaki-specific marker with the
+  one host within a window (defense guide §4.2, multi-stage): combining a Liminwall-specific marker with the
   otherwise-generic destructive-command signal raises specificity. `temporal`, `level: high`.
 
 Thresholds and windows are conservative defaults — tune them to your baseline. The pure web multi-stage
 case (enumerate → probe → authenticate) still needs base rules specific to your environment, because that
-pattern does not reduce to a single Kurogaki-unique User-Agent; a generic behavioural base template to start
+pattern does not reduce to a single Liminwall-unique User-Agent; a generic behavioural base template to start
 from is in the [defense guide §4.2](../../docs/security/defense-en.md), kept out of this tested tree because it
-cannot be grounded in Kurogaki source.
+cannot be grounded in Liminwall source.
 
 ## Scope and honesty — read before deploying
 
@@ -66,11 +66,11 @@ cannot be grounded in Kurogaki source.
   file, so the absence of an atomic indicator does **not** mean safety. The durable signal is the
   behaviour the `correlation/` rules key on — one source chaining recon → enumeration → probing →
   auth/injection attempts, adapting to responses, running without pause.
-- **The destructive-command rule is generic hunting.** It mirrors Kurogaki's guard deny list, but the same
+- **The destructive-command rule is generic hunting.** It mirrors Liminwall's guard deny list, but the same
   commands are run by legitimate administrators. Treat a hit as a lead, allow-list your environment, and
-  do not attribute it to Kurogaki on its own.
+  do not attribute it to Liminwall on its own.
 - **Ports and schema are host-forensic, not Sigma.** The server default `:8787` and recording proxy
-  `127.0.0.1:8788` (`cmd/kurogaki/main.go`), and the PostgreSQL exploration-graph schema, are best checked on
+  `127.0.0.1:8788` (`cmd/liminwall/main.go`), and the PostgreSQL exploration-graph schema, are best checked on
   a suspected host, so they ship in the [indicator CSV](../indicators/) and the
   [host-triage script](../triage/) rather than as noisy rules.
 - **`logsource` and field names are generic.** The rules use generic `category`/`product` log sources and

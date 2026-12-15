@@ -51,7 +51,7 @@ const SELECT_CLASS = "h-9 w-full rounded-md border border-input bg-background px
 const fileDefaults: DefenseFileConfig = {
   label: "",
   timestamp_field: "timestamp",
-  correlation_field: "kurogaki_verification_id",
+  correlation_field: "liminwall_verification_id",
   action_field: "action",
   event_id_field: "id",
 };

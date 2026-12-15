@@ -10,8 +10,8 @@
 # detections/sigma/ are re-run by every CI push, the pre-commit hook, and
 # run-all.sh. The behaviour-based base template in the defense guide (section 4.2,
 # "same-source multi-stage web attack") is NOT in that tree on purpose: it carries
-# no Kurogaki fingerprint, so it would violate the tree's "ship only what is grounded
-# in Kurogaki source, not guessed" rule. It lives as a fenced ```yaml block inside the
+# no Liminwall fingerprint, so it would violate the tree's "ship only what is grounded
+# in Liminwall source, not guessed" rule. It lives as a fenced ```yaml block inside the
 # prose instead. The guide then states measured facts about it in the present
 # tense — "sigma check passes with 0 errors", "converts on splunk/eql/loki",
 # "lucene and kusto reject the correlation with 'Backend does not support
@@ -47,9 +47,9 @@
 #
 # Usage. check-defense-template.sh runs this inside Docker with the docs mounted at
 # /docs. To run it directly on a host that already has the pinned sigma-cli and the
-# four backends, point KUROGAKI_DOCS_DIR at the docs directory:
+# four backends, point LIMINWALL_DOCS_DIR at the docs directory:
 #
-#     KUROGAKI_DOCS_DIR="$(git rev-parse --show-toplevel)/docs/security" \
+#     LIMINWALL_DOCS_DIR="$(git rev-parse --show-toplevel)/docs/security" \
 #         python3 detections/tests/check-defense-template.py
 
 import os
@@ -57,7 +57,7 @@ import subprocess
 import sys
 import tempfile
 
-DOCS = os.environ.get("KUROGAKI_DOCS_DIR", "/docs")
+DOCS = os.environ.get("LIMINWALL_DOCS_DIR", "/docs")
 KO = os.path.join(DOCS, "defense.md")
 EN = os.path.join(DOCS, "defense-en.md")
 

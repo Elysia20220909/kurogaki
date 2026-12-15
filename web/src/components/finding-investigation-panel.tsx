@@ -207,13 +207,13 @@ export function InvestigationResult({
   const t = useTranslations("investigation");
   const ta = useTranslations("Aegis");
   const [page, setPage] = React.useState(0);
-  const [includeKurogaki, setIncludeKurogaki] = React.useState(true);
+  const [includeLiminwall, setIncludeLiminwall] = React.useState(true);
   const [selectedEvidence, setSelectedEvidence] = React.useState<InvestigationEvent | null>(null);
   const events = React.useMemo(
     () => new Map((record.collection.events ?? []).map((event) => [event.ref, event])),
     [record.collection.events],
   );
-  const timeline = (record.analysis.timeline ?? []).filter((event) => includeKurogaki || !event.known_kurogaki);
+  const timeline = (record.analysis.timeline ?? []).filter((event) => includeLiminwall || !event.known_liminwall);
   const pages = Math.max(1, Math.ceil(timeline.length / PAGE_SIZE));
   const activePage = Math.min(page, pages - 1);
   const evidenceRef = React.useRef<HTMLDivElement>(null);
@@ -247,7 +247,7 @@ export function InvestigationResult({
           <p className="mt-2 text-muted-foreground text-xs">{t("resultBoundary")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Badge variant="outline">{t("observedCount", { n: record.analysis.observed_count })}</Badge>
-            <Badge variant="secondary">{t("kurogakiCount", { n: record.analysis.known_kurogaki_count })}</Badge>
+            <Badge variant="secondary">{t("liminwallCount", { n: record.analysis.known_liminwall_count })}</Badge>
             <Badge variant="outline">{t(record.collection.complete ? "coverageComplete" : "coverageIncomplete")}</Badge>
           </div>
         </div>
@@ -298,13 +298,13 @@ export function InvestigationResult({
             <label className="flex items-center gap-2 text-xs">
               <input
                 type="checkbox"
-                checked={includeKurogaki}
+                checked={includeLiminwall}
                 onChange={(event) => {
-                  setIncludeKurogaki(event.target.checked);
+                  setIncludeLiminwall(event.target.checked);
                   setPage(0);
                 }}
               />
-              {t("includeKurogaki")}
+              {t("includeLiminwall")}
             </label>
           </div>
           {timeline.length === 0 ? (
@@ -315,9 +315,9 @@ export function InvestigationResult({
                 <div key={entry.evidence_ref} className="grid gap-2 rounded-md border p-3 md:grid-cols-[160px_1fr]">
                   <div className="space-y-1">
                     <time className="text-muted-foreground text-xs">{new Date(entry.timestamp).toLocaleString()}</time>
-                    {entry.known_kurogaki ? (
+                    {entry.known_liminwall ? (
                       <Badge variant="secondary" className="block w-fit">
-                        {t("knownKurogaki")}
+                        {t("knownLiminwall")}
                       </Badge>
                     ) : null}
                   </div>
@@ -378,7 +378,7 @@ export function InvestigationResult({
             items={Array.from(new Set([...(record.collection.warnings ?? []), ...(record.analysis.limitations ?? [])]))}
           />
           <p className="text-muted-foreground text-xs leading-relaxed">
-            {standalone ? ta("defensive.kurogakiBoundary") : t("kurogakiBoundary")}
+            {standalone ? ta("defensive.liminwallBoundary") : t("liminwallBoundary")}
           </p>
         </section>
         <section className="space-y-2">
@@ -693,7 +693,7 @@ export function FindingInvestigationPanel({
     try {
       downloadSecurityJSON(
         await investigationApi.export(findingId, record.id),
-        `kurogaki-investigation-${record.id}.json`,
+        `liminwall-investigation-${record.id}.json`,
       );
     } catch (caught) {
       setError((caught as Error).message);

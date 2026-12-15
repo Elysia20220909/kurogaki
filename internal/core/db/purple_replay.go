@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/defenseeval"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/defenseeval"
 )
 
 var ErrDefenseReplayNotFound = errors.New(locale.T("ログ再生の記録が見つかりません"))

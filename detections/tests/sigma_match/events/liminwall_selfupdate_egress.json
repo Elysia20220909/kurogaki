@@ -1,0 +1,9 @@
+{
+  "note": "forward-proxy egress log. The rule matches c-useragent EXACTLY equal to 'liminwall-selfupdate' (internal/security/selfupdate/github.go), the UA Liminwall sets when it fetches its own release from GitHub. A generic client UA must not match.",
+  "positive": [
+    {"c-useragent": "liminwall-selfupdate", "cs-host": "github.com", "cs-uri-stem": "/Elysia20220909/liminwall/releases/latest"}
+  ],
+  "negative": [
+    {"c-useragent": "curl/8.5.0", "cs-host": "github.com", "cs-uri-stem": "/"}
+  ]
+}

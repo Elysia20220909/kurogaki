@@ -46,7 +46,7 @@ func TestPreToolUsePassthrough(t *testing.T) {
 // agent behavior could drift. This test fails if the framing is accidentally localized.
 func TestSystemBlockMessagePreservedIsBrainInput(t *testing.T) {
 	got := systemBlockMessage("<原因>")
-	want := "【KUROGAKI 平台管控·非目标防御】此调用被平台拦截。原因：<原因>。此操作被禁止。"
+	want := "【LIMINWALL 平台管控·非目标防御】此调用被平台拦截。原因：<原因>。此操作被禁止。"
 	if got != want {
 		t.Errorf("systemBlockMessage framing drifted (F14 頭脳の保全 — 原文を維持すること):\n got %q\nwant %q", got, want)
 	}

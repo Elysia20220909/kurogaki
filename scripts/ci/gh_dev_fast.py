@@ -64,7 +64,7 @@ import time
 import urllib.parse
 
 API_HOST = "api.github.com"
-USER_AGENT = "kurogaki-gh-dev-fast/1.0"
+USER_AGENT = "liminwall-gh-dev-fast/1.0"
 TEXT_EXTS = {
     ".go", ".ts", ".tsx", ".mjs", ".cjs", ".js", ".json", ".md",
     ".yml", ".yaml", ".sh", ".py", ".sql", ".css", ".txt", ".ps1",

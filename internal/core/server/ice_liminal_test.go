@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
+	"github.com/Elysia20220909/liminwall/internal/containment/ice"
 )
 
 func newTestLiminalServer(t *testing.T) (*Server, http.Handler, *int) {
@@ -46,7 +46,7 @@ func TestLiminalDecoysCanaryReplayAndEndlessCorridor(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), ice.CanaryPrefix) {
 		t.Fatalf("/.env decoy failed: code=%d body=%s", rec.Code, rec.Body.String())
 	}
-	re := regexp.MustCompile(`kurogaki_canary_[a-z0-9]+_[0-9a-f]{12}_[0-9a-f]{16}`)
+	re := regexp.MustCompile(`liminwall_canary_[a-z0-9]+_[0-9a-f]{12}_[0-9a-f]{16}`)
 	canary := re.FindString(rec.Body.String())
 	if canary == "" {
 		t.Fatalf("no verifiable canary token found in /.env decoy: %s", rec.Body.String())

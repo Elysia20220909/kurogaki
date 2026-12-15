@@ -551,9 +551,9 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config', default=os.environ.get('KUROGAKI_RANGE_CONFIG', '/run/range/config.json'))
-    parser.add_argument('--token-file', default=os.environ.get('KUROGAKI_RANGE_TOKEN_FILE', '/run/range/token'))
-    parser.add_argument('--state', default=os.environ.get('KUROGAKI_RANGE_STATE_DIR', '/var/lib/aegis-range'))
+    parser.add_argument('--config', default=os.environ.get('LIMINWALL_RANGE_CONFIG', '/run/range/config.json'))
+    parser.add_argument('--token-file', default=os.environ.get('LIMINWALL_RANGE_TOKEN_FILE', '/run/range/token'))
+    parser.add_argument('--state', default=os.environ.get('LIMINWALL_RANGE_STATE_DIR', '/var/lib/aegis-range'))
     parser.add_argument('--listen', default='0.0.0.0')
     parser.add_argument('--port', default=8091, type=int)
     args = parser.parse_args()

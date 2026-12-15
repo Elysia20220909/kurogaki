@@ -21,10 +21,10 @@ import (
 	"time"
 
 	"github.com/Autumn-27/norma/hook"
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/containment/torpolicy"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/containment/torpolicy"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // AuditEntry records one gated tool call.
@@ -271,7 +271,7 @@ func (g *Guard) act(ctx context.Context, ev hook.Event, dec intercept.Decision, 
 	return hook.Result{}
 }
 
-// systemBlockMessage frames an intercept block as a Kurogaki platform-governance
+// systemBlockMessage frames an intercept block as a Liminwall platform-governance
 // decision so the agent does not mistake it for a target-side defense.
 //
 // The bare reasons ("禁止执行此工具" / "用户拒绝") read exactly like a WAF/403 on
@@ -284,7 +284,7 @@ func (g *Guard) act(ctx context.Context, ev hook.Event, dec intercept.Decision, 
 // Audit/history rows keep the raw reason (see Interceptor.Log); only the
 // model-facing tool_result carries this framing.
 func systemBlockMessage(reason string) string {
-	return "【KUROGAKI 平台管控·非目标防御】此调用被平台拦截。" +
+	return "【LIMINWALL 平台管控·非目标防御】此调用被平台拦截。" +
 		"原因：" + reason + "。此操作被禁止。"
 }
 

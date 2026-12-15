@@ -1,5 +1,5 @@
 # Optional practice environment. The product's default Compose is unchanged.
-name: kurogaki-purple-lab
+name: liminwall-purple-lab
 
 services:
   juice-shop:
@@ -59,8 +59,8 @@ services:
     volumes:
       - splunk-etc:/opt/splunk/etc
       - splunk-var:/opt/splunk/var
-      - ../../lab/purple/splunk/default:/opt/splunk/etc/apps/kurogaki_lab/default:ro
-      - ../../lab/purple/splunk/metadata/default.meta:/opt/splunk/etc/apps/kurogaki_lab/metadata/default.meta:ro
+      - ../../lab/purple/splunk/default:/opt/splunk/etc/apps/liminwall_lab/default:ro
+      - ../../lab/purple/splunk/metadata/default.meta:/opt/splunk/etc/apps/liminwall_lab/metadata/default.meta:ro
     networks:
       front:
         aliases: [purple-lab-splunk]
@@ -79,7 +79,7 @@ services:
       SPLUNK_HEC_URL: https://purple-lab-splunk:8088/services/collector/event
       SPLUNK_HEC_TOKEN_FILE: /run/lab-secrets/hec-token
       SPLUNK_HEC_PIN_FILE: /run/lab-secrets/splunk-hec.sha256
-      SPLUNK_INDEX: kurogaki_lab
+      SPLUNK_INDEX: liminwall_lab
     volumes:
       - ../../lab/purple/collector:/app:ro
       - ../../evidence-local/purple-lab/logs:/logs
@@ -111,7 +111,7 @@ services:
 
 networks:
   front:
-    name: kurogaki-purple-lab-front
+    name: liminwall-purple-lab-front
   backend:
     internal: true
 

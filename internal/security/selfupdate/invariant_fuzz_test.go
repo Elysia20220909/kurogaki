@@ -13,7 +13,7 @@ var lowerHex64 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // Invariant I-S1: parseSums yields only 64-char lowercase hex digests under whitespace-free names,
 // and well-formed lines round-trip cleanly.
 func FuzzInvParseSums(f *testing.F) {
-	f.Add("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  kurogaki-1.0.0-linux-amd64.zip\n", "x.zip")
+	f.Add("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  liminwall-1.0.0-linux-amd64.zip\n", "x.zip")
 	f.Add("note: two words\n", "*a")
 	f.Fuzz(func(t *testing.T, raw, name string) {
 		for k, v := range parseSums(raw) {
@@ -35,11 +35,11 @@ func FuzzInvParseSums(f *testing.F) {
 func invPaths(dir string) Paths {
 	return Paths{
 		Dir:     dir,
-		Current: filepath.Join(dir, "kurogaki.exe"),
-		New:     filepath.Join(dir, "kurogaki.new.exe"),
-		Sum:     filepath.Join(dir, "kurogaki.new.exe.sha256"),
-		Old:     filepath.Join(dir, "kurogaki.old.exe"),
-		Marker:  filepath.Join(dir, "kurogaki.upgrade.json"),
+		Current: filepath.Join(dir, "liminwall.exe"),
+		New:     filepath.Join(dir, "liminwall.new.exe"),
+		Sum:     filepath.Join(dir, "liminwall.new.exe.sha256"),
+		Old:     filepath.Join(dir, "liminwall.old.exe"),
+		Marker:  filepath.Join(dir, "liminwall.upgrade.json"),
 	}
 }
 

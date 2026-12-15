@@ -14,10 +14,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/closedloop"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/closedloop"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 	"github.com/google/uuid"
 )
 
@@ -223,7 +223,7 @@ func liveScope(e *DefenseExecution, target, path string, mapping *investigation.
 	return target, path, m, nil
 }
 
-// Cycle and its first real Kurogaki conversation become durable in the same tx.
+// Cycle and its first real Liminwall conversation become durable in the same tx.
 // Reusing a request key never creates or dispatches a second actual execution.
 func (d *DB) CreateClosedLoopLiveCycle(ctx context.Context, in ClosedLoopLiveInput) (*ClosedLoopLiveCycle, *FindingRetest, *Conversation, *DefenseExecution, bool, error) {
 	if _, err := uuid.Parse(in.RequestID); err != nil || in.FindingID <= 0 {
@@ -478,7 +478,7 @@ func compareLiveCycle(c *ClosedLoopLiveCycle) ClosedLoopLiveComparison {
 	}
 	for _, e := range []*DefenseExecution{c.Baseline, c.Current} {
 		if e.Retest == nil || e.Retest.Status != "completed" || e.Retest.Error != "" {
-			out.Reasons = append(out.Reasons, locale.T("Kurogaki の実行が正常に完了しませんでした"))
+			out.Reasons = append(out.Reasons, locale.T("Liminwall の実行が正常に完了しませんでした"))
 			break
 		}
 	}

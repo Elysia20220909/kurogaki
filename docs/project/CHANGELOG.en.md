@@ -2,9 +2,13 @@
 
 [日本語](../../CHANGELOG.md) · English
 
-This document tracks changes in **Kurogaki**, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For upstream lineage (`Autumn-27/artex`, `jiwoochris/artex-ko`) and modification notices under GNU AGPL-3.0 §5(a), see [`NOTICE`](../../NOTICE) and [`LICENSE`](../../LICENSE).
+This document tracks changes in **Liminwall** (formerly Kurogaki), following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For upstream lineage (`Autumn-27/artex`, `jiwoochris/artex-ko`) and modification notices under GNU AGPL-3.0 §5(a), see [`NOTICE`](../../NOTICE) and [`LICENSE`](../../LICENSE).
 
 ## [Unreleased]
+
+### Changed (Rename & Performance)
+
+- **Renamed the entire project to `Liminwall`:** Unified the Go module (`github.com/Elysia20220909/liminwall`), CLI binary (`cmd/liminwall`), Rust SIMD crate (`rust/liminwall-accel`), web UI (`liminwall-web`), environment prefix (`LIMINWALL_*`), auth cookie (`liminwall_token`), canary prefix (`liminwall_canary_`), container/detection/documentation paths, and cryptographic domains (`LIMWPQ01` / `liminwall/secretbox/v1..v2` / `liminwall-release-v1`) under `Liminwall`. Offline ML-DSA-87 key decoding continues to accept legacy `KUROGAKI ML-DSA-87` and `ARTEX ML-DSA-87` PEM headers without re-keying.
 
 ### Security
 

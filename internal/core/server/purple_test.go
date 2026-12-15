@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 func purpleAPIFixture(t *testing.T) (*Server, int64, func(string, string, string) *httptest.ResponseRecorder) {
 	t.Helper()
-	dsn := os.Getenv("KUROGAKI_PG_DSN")
+	dsn := os.Getenv("LIMINWALL_PG_DSN")
 	if dsn == "" {
-		t.Skip("KUROGAKI_PG_DSN is required for isolated PostgreSQL integration tests")
+		t.Skip("LIMINWALL_PG_DSN is required for isolated PostgreSQL integration tests")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {

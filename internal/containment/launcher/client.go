@@ -14,8 +14,8 @@ import (
 	"time"
 )
 
-// Client talks to the opt-in kurogaki launcher HTTP API (TCP on control network or
-// UNIX domain socket) from the kurogaki server process.
+// Client talks to the opt-in liminwall launcher HTTP API (TCP on control network or
+// UNIX domain socket) from the liminwall server process.
 type Client struct {
 	baseURL    string
 	authToken  string
@@ -54,7 +54,7 @@ func NewClient(addr, authToken string) (*Client, error) {
 	}, nil
 }
 
-// NewClientFromEnv configures a launcher client when KUROGAKI_LAUNCHER_ADDR is
+// NewClientFromEnv configures a launcher client when LIMINWALL_LAUNCHER_ADDR is
 // set. Returns (nil, nil) when per-task containers are not enabled.
 func NewClientFromEnv() (*Client, error) {
 	addr := strings.TrimSpace(os.Getenv(AddrVar))

@@ -1,6 +1,6 @@
 <div align="center">
 
-# Kurogaki — 黒柿（黒垣）
+# Liminwall
 
 **Defense-first security operations, closed-loop detection verification (AegisLoop), and 5-level active containment (ICE)**
 
@@ -10,7 +10,7 @@ English · [日本語](README.md)
 
 </div>
 
-**Kurogaki — 黒柿（黒垣）** is an independent, defense-first open-source security operations platform built on Go, Next.js, and PostgreSQL. It brings together incident investigation, closed-loop detection-rule validation (AegisLoop), 5-level active intrusion containment (Kurogaki ICE), and post-quantum cryptography (PQC) in a single self-hosted application.
+**Liminwall** is an independent, defense-first open-source security operations platform built on Go, Next.js, and PostgreSQL. It brings together incident investigation, closed-loop detection-rule validation (AegisLoop), 5-level active intrusion containment (Liminwall ICE), and post-quantum cryptography (PQC) in a single self-hosted application.
 
 - [User guide](docs/guides/USER_GUIDE_JA.md) (Japanese): main procedures for assessment, defense validation, and incident investigation.
 - [Attribution & Modification Notice (`NOTICE`)](NOTICE): upstream lineage (`Autumn-27/artex`, `jiwoochris/artex-ko`) and GNU AGPL-3.0 attribution.
@@ -26,12 +26,12 @@ English · [日本語](README.md)
 | Incident investigation | Default (cases that start without a vulnerability) / Full (investigations that start from a vulnerability) | Prepare historical log evidence from files or Splunk, then explicitly start the AI investigation | Hypotheses, log searches, checks of the raw records, follow-up plans, observed / inferred / insufficient evidence, investigation history and raw-record export |
 | Independent Defensive case | Default | Without a vulnerability, specify the target and time range and create a case from file/Splunk logs | Immutable log evidence and a timeline, plus the same read-only Planner/Worker investigation |
 | Defense validation | Full | Retest a vulnerability and match that run against audit/alert results from files or Splunk | Detection and blocking status, missing evidence and the causes to check, before/after comparison |
-| Real execution loop | Full | Real Kurogaki retest of an existing vulnerability → collect file/Splunk evidence → save a candidate rule → actually rerun with a new verification ID | Existing-alert judgments per run, baseline vs. candidate rule compared on the same rerun logs, rule revisions, raw-data hashes, and history |
+| Real execution loop | Full | Real Liminwall retest of an existing vulnerability → collect file/Splunk evidence → save a candidate rule → actually rerun with a new verification ID | Existing-alert judgments per run, baseline vs. candidate rule compared on the same rerun logs, rule revisions, raw-data hashes, and history |
 | Optional AWS Windows loop | Full | Run a PowerShell/scheduled-task chain and normal business activity → analyze multiple logs and real alerts → improve the rule → rerun a variant. The existing Atomic scenarios are also supported | Before/after detection and false positives on the common sample, the result for a different variant, per-stage evidence and raw-data export |
 | Log rule evaluation | Default | Separate labeled tuning and evaluation logs and compare baseline and candidate rules offline | TP/FP/TN/FN, precision, recall, false-positive rate, missing fields, and evaluation history |
-| Vulnerability assessment (attack simulation) | Full | The existing Kurogaki agents assess authorized targets | Vulnerabilities and reproduction evidence |
+| Vulnerability assessment (attack simulation) | Full | The existing Liminwall agents assess authorized targets | Vulnerabilities and reproduction evidence |
 
-**Japanese-edition note:** the Build column is the build in which the row runs. "Default" is `./scripts/dev/local-start.sh` with no arguments (defense-only); "Full" is the build started with `KUROGAKI_OFFENSIVE=1`.
+**Japanese-edition note:** the Build column is the build in which the row runs. "Default" is `./scripts/dev/local-start.sh` with no arguments (defense-only); "Full" is the build started with `LIMINWALL_OFFENSIVE=1`.
 
 > **The default build is defense-only ([RFC 0003](docs/rfcs/0003-defense-only-build.md), Japanese).** Of the rows above, only incident investigation (Defensive cases that start without a vulnerability) and log rule evaluation run by default. The rows that execute attacks (defense validation, the real execution loop, the AWS Windows loop, and vulnerability assessment) run only in the [full build](#full-build-including-attack-simulation). The attack-simulation descriptions below assume the full build.
 
@@ -47,7 +47,7 @@ Preparing the log evidence and the basic analysis need no LLM. Vulnerability ass
 
 ## The web UI in operation
 
-> **Note on screenshots:** the six captures below were taken from the current Kurogaki Japanese UI in mock preview (`NEXT_PUBLIC_MOCK=1`, 1440 × 900) on 2026-12-10. They are mock captures, not results of a real assessment or investigation.
+> **Note on screenshots:** the six captures below were taken from the current Liminwall Japanese UI in mock preview (`NEXT_PUBLIC_MOCK=1`, 1440 × 900) on 2026-12-10. They are mock captures, not results of a real assessment or investigation.
 
 ### Default build (defense-only)
 
@@ -116,7 +116,7 @@ In a separate **AWS Windows/Splunk exercise**, a PowerShell → scheduled task �
 
 #### Attack simulation · vulnerability assessment (Offensive)
 
-As attack simulation for checking defenses, the existing Kurogaki tasks, assets, vulnerabilities, traffic, and model usage are retained. Below is an assessment history saved in a separate local exercise.
+As attack simulation for checking defenses, the existing Liminwall tasks, assets, vulnerabilities, traffic, and model usage are retained. Below is an assessment history saved in a separate local exercise.
 
 ![Offensive assessment status: records of tasks, vulnerabilities, assets, and activity](docs/evidence/images/aegisloop-offensive-2026-10-11.jpg)
 
@@ -127,14 +127,14 @@ As attack simulation for checking defenses, the existing Kurogaki tasks, assets,
 You need Docker Desktop or Docker Engine with Compose v2. The current source is built inside containers, so Go and Node.js do not have to be installed on the host. The first build needs an internet connection to download images and dependencies.
 
 ```sh
-git clone https://github.com/Elysia20220909/kurogaki.git kurogaki
-cd kurogaki
+git clone https://github.com/Elysia20220909/liminwall.git liminwall
+cd liminwall
 ./scripts/dev/local-start.sh
 ```
 
-1. On the [local first-run setup page](http://localhost:8787/setup/), create **your own administrator password**. No shared login or default password is provided. The page asks for the setup token: when you started with `./scripts/dev/local-start.sh` it is `KUROGAKI_SETUP_TOKEN` in `.env.local`; otherwise it is the value printed in the server log.
+1. On the [local first-run setup page](http://localhost:8787/setup/), create **your own administrator password**. No shared login or default password is provided. The page asks for the setup token: when you started with `./scripts/dev/local-start.sh` it is `LIMINWALL_SETUP_TOKEN` in `.env.local`; otherwise it is the value printed in the server log.
 2. To use vulnerability assessment or the AI investigation, configure your own connection under **System → LLM settings**. The repository contains no provider API keys.
-3. Register targets that you own or are authorized to assess. The standard deployment starts only **Kurogaki and PostgreSQL**; it does not install a practice target app or Splunk.
+3. Register targets that you own or are authorized to assess. The standard deployment starts only **Liminwall and PostgreSQL**; it does not install a practice target app or Splunk.
 
 The script generates the database password and the login signing key locally. The app opens at [http://localhost:8787](http://localhost:8787), and by default the app and recording-proxy ports are published on `127.0.0.1` only. Changing ports that are already in use, and the operating commands, are covered in the [local run guide](docs/guides/local-development.md) (Japanese).
 
@@ -151,7 +151,7 @@ The configuration that uses the upstream image, the manual build from source, th
 To use attack simulation against targets you own or are authorized to assess, build and start the full image:
 
 ```sh
-KUROGAKI_OFFENSIVE=1 ./scripts/dev/local-start.sh
+LIMINWALL_OFFENSIVE=1 ./scripts/dev/local-start.sh
 ```
 
 In this configuration, agent commands (Bash, interactive shells, stdio MCP servers, and script-type custom tools) run in a separate container (`runner`). The only way out of `runner` is the recording proxy. Traffic outside the allow rules cannot leave, even from tools that ignore proxy settings (such as `nmap`) ([RFC 0004](docs/rfcs/0004-command-runner.md), Japanese). Compared with before, the following changes:
@@ -163,21 +163,21 @@ In this configuration, agent commands (Bash, interactive shells, stdio MCP serve
 - The agents' file tools (Read, Write, and so on) can read and write only the work folders of tasks and chats. `skills` is read-only.
 - Register MCP servers that connect to external services as http or sse, not stdio.
 
-In the full build, a task that attempts a forbidden operation is quarantined, and a task that keeps hitting refused operations has its traffic cooled down and is then quarantined ([RFC 0005](docs/rfcs/0005-task-quarantine.md), Japanese). The counts and durations for entering cool-down and quarantine can be changed with the server environment variables `KUROGAKI_CONTAINMENT_WINDOW_MIN`, `KUROGAKI_CONTAINMENT_DENIALS`, `KUROGAKI_CONTAINMENT_COOLDOWN_MIN`, `KUROGAKI_CONTAINMENT_REPEAT_WINDOW_MIN`, `KUROGAKI_CONTAINMENT_REPEATS`, and `KUROGAKI_CONTAINMENT_DURING`. The defaults and allowed ranges are in RFC 0005's "5b の設定と運用" (5b settings and operation) section. The server refuses to start with a value outside the range, and the mechanism cannot be disabled with 0 or similar. The compose files used by `KUROGAKI_OFFENSIVE=1 ./scripts/dev/local-start.sh` (`deploy/compose/local.yml`, `deploy/compose/runner.yml`) do not pass these variables to the containers, so this configuration runs with the defaults. The LLM-judgment trial (RFC 0005's 5c) has no environment-variable settings.
+In the full build, a task that attempts a forbidden operation is quarantined, and a task that keeps hitting refused operations has its traffic cooled down and is then quarantined ([RFC 0005](docs/rfcs/0005-task-quarantine.md), Japanese). The counts and durations for entering cool-down and quarantine can be changed with the server environment variables `LIMINWALL_CONTAINMENT_WINDOW_MIN`, `LIMINWALL_CONTAINMENT_DENIALS`, `LIMINWALL_CONTAINMENT_COOLDOWN_MIN`, `LIMINWALL_CONTAINMENT_REPEAT_WINDOW_MIN`, `LIMINWALL_CONTAINMENT_REPEATS`, and `LIMINWALL_CONTAINMENT_DURING`. The defaults and allowed ranges are in RFC 0005's "5b の設定と運用" (5b settings and operation) section. The server refuses to start with a value outside the range, and the mechanism cannot be disabled with 0 or similar. The compose files used by `LIMINWALL_OFFENSIVE=1 ./scripts/dev/local-start.sh` (`deploy/compose/local.yml`, `deploy/compose/runner.yml`) do not pass these variables to the containers, so this configuration runs with the defaults. The LLM-judgment trial (RFC 0005's 5c) has no environment-variable settings.
 
 A binary built from source with `-tags embedui,offensive` and run without this configuration does not execute agent commands (and does not start on anything other than Linux). To run commands in the same place as the server for development or testing, add `hostexec` to the build. In that case the egress is not restricted.
 
 ```sh
 cd web && NEXT_PUBLIC_OFFENSIVE=1 npm run build:static && cd ..
-go build -tags embedui,offensive,hostexec -o kurogaki ./cmd/kurogaki
+go build -tags embedui,offensive,hostexec -o liminwall ./cmd/liminwall
 ```
 
 To embed the frontend from `web/out` into the backend, follow `scripts/release/build.sh` and the [local run guide](docs/guides/local-development.md) (Japanese).
 
 > **Japanese-edition note:** the full build accepts the following additions. Both are optional and are not used unless you ask for them ([RFC 0004](docs/rfcs/0004-command-runner.md), Japanese).
 
-- **Choose the runner's container runtime:** set `KUROGAKI_RUNNER_RUNTIME` (for example `runsc`) together with `KUROGAKI_OFFENSIVE=1`, and the runner container starts under that runtime. If the runtime is not registered with Docker, or the runtime after start-up differs from the one you named, the runner is not left running. Set it as a shell environment variable (a value written in `.env.local` is not read). Operation under `runsc` and Kata has not been verified yet.
-- **Give each task its own runner container:** start with `KUROGAKI_OFFENSIVE=1 KUROGAKI_TASK_CONTAINERS=1 ./scripts/dev/local-start.sh`, and a dedicated `launcher` creates a runner container per task. Only the `launcher` container holds the Docker socket; the server does not get it. The Docker socket carries the same power as the host administrator, so use this only where the separation between tasks is needed.
+- **Choose the runner's container runtime:** set `LIMINWALL_RUNNER_RUNTIME` (for example `runsc`) together with `LIMINWALL_OFFENSIVE=1`, and the runner container starts under that runtime. If the runtime is not registered with Docker, or the runtime after start-up differs from the one you named, the runner is not left running. Set it as a shell environment variable (a value written in `.env.local` is not read). Operation under `runsc` and Kata has not been verified yet.
+- **Give each task its own runner container:** start with `LIMINWALL_OFFENSIVE=1 LIMINWALL_TASK_CONTAINERS=1 ./scripts/dev/local-start.sh`, and a dedicated `launcher` creates a runner container per task. Only the `launcher` container holds the Docker socket; the server does not get it. The Docker socket carries the same power as the host administrator, so use this only where the separation between tasks is needed.
 
 ## Safety mechanisms
 
@@ -195,35 +195,35 @@ The design decisions, the alternatives that were not taken, and the remaining li
 | [0006](docs/rfcs/0006-secrets-at-rest.md) | Encrypting stored secrets |
 | [0007](docs/rfcs/0007-password-hashing.md) | Hashing the administrator password with Argon2id |
 | [0008](docs/rfcs/0008-post-quantum.md) | Post-quantum cryptography upgrade |
-| [0009](docs/rfcs/0009-kurogaki-ice.md) | Kurogaki ICE — Active Intrusion Containment & Ejection |
+| [0009](docs/rfcs/0009-liminwall-ice.md) | Liminwall ICE — Active Intrusion Containment & Ejection |
 | [0010](docs/rfcs/0010-supply-chain.md) | Supply-chain readiness (SBOM, provenance, signed tags, update policy) |
-| [0011](docs/rfcs/0011-game-mode.md) | KUROGAKI // CONTAINMENT OPS — built-in isolated tactical defense simulation game mode |
+| [0011](docs/rfcs/0011-game-mode.md) | LIMINWALL // CONTAINMENT OPS — built-in isolated tactical defense simulation game mode |
 
 Related documents: [transport encryption](docs/security/transport-encryption.md) (Japanese) · [egress firewall (nftables)](docs/security/egress-firewall.md) (Japanese) · [white-hat policy](docs/security/whitehat-policy.md) (Japanese) · [security policy](docs/project/SECURITY.en.md)
 
 ## Configuration
 
-**Database** (`config.json`, or override with the `KUROGAKI_PG_DSN` environment variable):
+**Database** (`config.json`, or override with the `LIMINWALL_PG_DSN` environment variable):
 
 ```json
 {
   "database": {
     "host": "127.0.0.1", "port": 5432,
-    "user": "kurogaki", "password": "yourpass",
-    "dbname": "kurogaki", "sslmode": "disable"
+    "user": "liminwall", "password": "yourpass",
+    "dbname": "liminwall", "sslmode": "disable"
   }
 }
 ```
 
-**LLM:** `export ANTHROPIC_API_KEY=sk-...` (or `OPENAI_API_KEY`), or enter it on the UI's "LLM settings" page. Optional environment variables: `KUROGAKI_LLM_PROVIDER` / `KUROGAKI_LLM_MODEL` / `KUROGAKI_LLM_BASE_URL` / `KUROGAKI_LLM_PROXY`. To use a Korean-made or open model, point `KUROGAKI_LLM_BASE_URL` at an OpenAI-compatible endpoint.
+**LLM:** `export ANTHROPIC_API_KEY=sk-...` (or `OPENAI_API_KEY`), or enter it on the UI's "LLM settings" page. Optional environment variables: `LIMINWALL_LLM_PROVIDER` / `LIMINWALL_LLM_MODEL` / `LIMINWALL_LLM_BASE_URL` / `LIMINWALL_LLM_PROXY`. To use a Korean-made or open model, point `LIMINWALL_LLM_BASE_URL` at an OpenAI-compatible endpoint.
 
 **Concurrency:** the number of worker agents spawned per task is adjustable under "System settings" (default 3).
 
 **Common flags:** `./start.sh -addr :8787 -proxy :8788` — `-addr` serves the frontend and API, `-proxy` is the traffic-recording proxy port.
 
-**UI language:** `KUROGAKI_LOCALE` (default `ja`; the retired `zh` and `ko` also give Japanese). The frontend reads it at build time and the backend at startup. (**Japanese-edition note**)
+**UI language:** `LIMINWALL_LOCALE` (default `ja`; the retired `zh` and `ko` also give Japanese). The frontend reads it at build time and the backend at startup. (**Japanese-edition note**)
 
-The settings for running behind a reverse proxy (`KUROGAKI_ALLOWED_HOSTS`, `KUROGAKI_TRUSTED_PROXIES`, SSE buffering) are in [Deployment and other installation methods](docs/guides/deployment-en.md#reverse-proxy-deployment-https--expose-only-443).
+The settings for running behind a reverse proxy (`LIMINWALL_ALLOWED_HOSTS`, `LIMINWALL_TRUSTED_PROXIES`, SSE buffering) are in [Deployment and other installation methods](docs/guides/deployment-en.md#reverse-proxy-deployment-https--expose-only-443).
 
 ### Model selection and output language
 
@@ -257,12 +257,12 @@ cd web && npm run dev
 ```
 
 - The Japanese strings are in `web/messages/ja.json`. The Chinese catalog `zh.json` and the Korean catalog `ko.json` have been removed.
-- The backend's error messages, investigation-report boilerplate, and log notifications are also in Japanese. Whether `KUROGAKI_LOCALE` is unset, `ko`, or an unknown value, the backend runs in Japanese.
+- The backend's error messages, investigation-report boilerplate, and log notifications are also in Japanese. Whether `LIMINWALL_LOCALE` is unset, `ko`, or an unknown value, the backend runs in Japanese.
 - The agents' internal reasoning prompts stay in the original language regardless of the UI language, to preserve their decision-making performance.
 
 ## Defense and detection material
 
-This repository aims to help the **defending side** understand how autonomous AI attacks work and build the capability to detect and block them. It takes the Kurogaki behavior described in [System architecture](#system-architecture) below and turns it around into a **defender's view**, laying out what to observe and where to tighten.
+This repository aims to help the **defending side** understand how autonomous AI attacks work and build the capability to detect and block them. It takes the Liminwall behavior described in [System architecture](#system-architecture) below and turns it around into a **defender's view**, laying out what to observe and where to tighten.
 
 - **[Defense & Detection Guide (docs/security/defense-en.md)](docs/security/defense-en.md)** (also in [Japanese](docs/security/defense.md))
   - How autonomous AI attacks differ from traditional scanners, why they are hard to detect, and how to detect them anyway
@@ -272,8 +272,8 @@ This repository aims to help the **defending side** understand how autonomous AI
   - Japanese official channels for advisories (IPA, JPCERT/CC, JVN, and the Personal Information Protection Commission) and the leak-reporting duties under the Act on the Protection of Personal Information. The Telecommunications Business Act's accident report applies to telecommunications carriers
 - **[Deployable detection rules (detections/)](detections/)** — the guide's fingerprint detections shipped as ready-to-use rules: the host/log/SIEM layer as [Sigma](https://sigmahq.io) rules (atomic + correlation; use `sigma convert` for Splunk, Elasticsearch, and others), and the network layer as [Suricata](https://suricata.io) rules targeting the enrich prober and norma SDK WebFetch User-Agents.
   - **[ATT&CK coverage layer (detections/attack/)](detections/attack/)**: a [MITRE ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) layer (JSON) that maps the rules above to the techniques they tag, so you can see at a glance which attack behavior each rule catches. Every technique comes only from a rule's `attack.*` tags, with nothing added by guesswork.
-  - **[Machine-readable indicator list (detections/indicators/)](detections/indicators/)**: the unique fingerprints Kurogaki itself emits, gathered into a single CSV (`kurogaki_indicators.csv`) and shipped as a ready-to-import MISP event (`kurogaki_indicators.misp.json`) as well, so you can drop them straight into a SIEM lookup table or a threat-intelligence platform (MISP, or anything that ingests the MISP format) as indicators of compromise (IoCs). Every value is a string verified in the repository source, and each row carries its source file and detection rule.
-  - **[Host triage script (detections/triage/)](detections/triage/)**: a read-only script, [`kurogaki_host_triage.py`](detections/triage/kurogaki_host_triage.py), for the responder standing at a single suspected host's shell with no SIEM or network sensor. It checks the same fingerprints the rules above do, plus — on the box itself — the three host/DB indicators the indicator CSV deliberately carries without a Sigma rule because they are not log- or network-observable (the server listen port, the recording-proxy endpoint, the PostgreSQL exploration schema). It runs on the standard library alone with nothing to install, and every finding is a triage lead carrying the same caveat as its indicator row, never an attribution on its own.
+  - **[Machine-readable indicator list (detections/indicators/)](detections/indicators/)**: the unique fingerprints Liminwall itself emits, gathered into a single CSV (`liminwall_indicators.csv`) and shipped as a ready-to-import MISP event (`liminwall_indicators.misp.json`) as well, so you can drop them straight into a SIEM lookup table or a threat-intelligence platform (MISP, or anything that ingests the MISP format) as indicators of compromise (IoCs). Every value is a string verified in the repository source, and each row carries its source file and detection rule.
+  - **[Host triage script (detections/triage/)](detections/triage/)**: a read-only script, [`liminwall_host_triage.py`](detections/triage/liminwall_host_triage.py), for the responder standing at a single suspected host's shell with no SIEM or network sensor. It checks the same fingerprints the rules above do, plus — on the box itself — the three host/DB indicators the indicator CSV deliberately carries without a Sigma rule because they are not log- or network-observable (the server listen port, the recording-proxy endpoint, the PostgreSQL exploration schema). It runs on the standard library alone with nothing to install, and every finding is a triage lead carrying the same caveat as its indicator row, never an attribution on its own.
   - The rules, the layer, the indicators above, and the host-triage script's self-test are all re-run and verified by the repository tests ([detections/tests/](detections/tests/)): a detection rule you cannot run is only a claim.
 
 > This material is continually expanded. Suggest additional detection rules or hardening items as issues, and when you send a rule directly, please follow the contract in [the "Contributing detection rules and detection tests" section of the contributing guide](docs/project/CONTRIBUTING.en.md#contributing-detection-rules-and-detection-tests) (ground every indicator in observable fact, state the limits, pass static validation, and include a reproducible test).
@@ -320,7 +320,7 @@ The Juice Shop in the published evidence is a **separately launched practice tar
 
 ## System architecture
 
-Kurogaki is an **autonomous penetration system driven by LLM multi-agents.** It uses a single Go backend (with the Next.js frontend embedded) over PostgreSQL, and the agent capabilities are provided by the [`norma`](https://github.com/Autumn-27/norma) SDK. At its core is a **dual-graph structure** and the two autonomy mechanisms around it: process-level information exchange between workers, and the planner's multi-round shared todolist.
+Liminwall is an **autonomous penetration system driven by LLM multi-agents.** It uses a single Go backend (with the Next.js frontend embedded) over PostgreSQL, and the agent capabilities are provided by the [`norma`](https://github.com/Autumn-27/norma) SDK. At its core is a **dual-graph structure** and the two autonomy mechanisms around it: process-level information exchange between workers, and the planner's multi-round shared todolist.
 
 The overall layers, the dual graph, the engine and the intent lifecycle, the information exchange between workers, and the planner's shared todolist are described, with diagrams, in [System architecture (docs/guides/architecture-en.md)](docs/guides/architecture-en.md).
 
@@ -337,7 +337,7 @@ The overall layers, the dual graph, the engine and the intent lifecycle, the inf
 docker compose --env-file .env.local -f deploy/compose/local.yml stop
 ```
 
-The integration tests use a temporary database in the `kurogaki-purple-test` project and clean up the test containers when they finish. They run without a real LLM key or a production Splunk account. `scripts/dev/local-start.sh` performs the static UI build and the Go build. The [deployment and fresh-checkout verification procedure](docs/guides/release.md) (Japanese) collects the criteria for excluding confidential and production data and the commands to reproduce the check.
+The integration tests use a temporary database in the `liminwall-purple-test` project and clean up the test containers when they finish. They run without a real LLM key or a production Splunk account. `scripts/dev/local-start.sh` performs the static UI build and the Go build. The [deployment and fresh-checkout verification procedure](docs/guides/release.md) (Japanese) collects the criteria for excluding confidential and production data and the commands to reproduce the check.
 
 ## Development
 
@@ -347,18 +347,18 @@ Local development and testing:
 ./scripts/dev/dev.sh    # backend (:8787) + traffic proxy (:8788) + frontend next dev (:5173) → http://localhost:5173
 ```
 
-- Backend: `go run ./cmd/kurogaki` (without `-tags embedui` the frontend is not embedded)
+- Backend: `go run ./cmd/liminwall` (without `-tags embedui` the frontend is not embedded)
 - Frontend: `cd web && npm run dev` (proxies `/api` to the backend, with hot reload)
 - Tests: `go test $(./scripts/ci/go-packages.sh)` (lists the same packages as `./...` without walking `web/node_modules`)
 - Mock preview (no backend): `cd web && NEXT_PUBLIC_MOCK=1 npm run dev` (the mock demo data is in Japanese and covers only the attack-simulation side; investigations, log connections, and the improvement cycle are shown empty)
 
-The repository is organized by role and category (see [Documentation index](docs/README.md#リポジトリ構成役割種類別)): `cmd/kurogaki/` (entrypoint), `internal/{core,defense,containment,ai,security}/` (Go packages), `web/` (Next.js UI), `deploy/{compose,docker,nftables,seccomp}/` (deployment & runtime definitions), `scripts/{ci,dev,release,lab,ops,tests}/` (scripts), `docs/{guides,security,lab,project,rfcs,examples,evidence}/` (documentation), and `detections/` (detection rules & verification suites).
+The repository is organized by role and category (see [Documentation index](docs/README.md#リポジトリ構成役割種類別)): `cmd/liminwall/` (entrypoint), `internal/{core,defense,containment,ai,security}/` (Go packages), `web/` (Next.js UI), `deploy/{compose,docker,nftables,seccomp}/` (deployment & runtime definitions), `scripts/{ci,dev,release,lab,ops,tests}/` (scripts), `docs/{guides,security,lab,project,rfcs,examples,evidence}/` (documentation), and `detections/` (detection rules & verification suites).
 
 See the [changelog (docs/project/CHANGELOG.en.md)](docs/project/CHANGELOG.en.md) for release history and the [local run guide (docs/guides/local-development.md)](docs/guides/local-development.md) (Japanese) for test and build details.
 
 ## Origin and Attribution
 
-**Kurogaki — 黒柿（黒垣）** is an independent defense-first continuation evolved from GNU AGPL-3.0 upstream projects, adding a defense-only default build (RFC 0003), closed-loop detection verification (AegisLoop), isolated command/browser/per-task runners (RFC 0004), staged task quarantine (RFC 0005), encryption at rest and Argon2id auth (RFC 0006–0007), post-quantum cryptography (RFC 0008), 5-level active intrusion containment (Kurogaki ICE, RFC 0009), supply-chain hardening (RFC 0010), and an isolated tactical defense simulation mode (RFC 0011).
+**Liminwall** is an independent defense-first continuation evolved from GNU AGPL-3.0 upstream projects, adding a defense-only default build (RFC 0003), closed-loop detection verification (AegisLoop), isolated command/browser/per-task runners (RFC 0004), staged task quarantine (RFC 0005), encryption at rest and Argon2id auth (RFC 0006–0007), post-quantum cryptography (RFC 0008), 5-level active intrusion containment (Liminwall ICE, RFC 0009), supply-chain hardening (RFC 0010), and an isolated tactical defense simulation mode (RFC 0011).
 
 - **Attribution & Modification Notice (GNU AGPL-3.0 §5(a)):** see [`NOTICE`](NOTICE) and [`LICENSE`](LICENSE) at the repository root.
 - **Upstream lineage:**
@@ -374,7 +374,7 @@ See the [changelog (docs/project/CHANGELOG.en.md)](docs/project/CHANGELOG.en.md)
 >
 > **This repository is published for use only within authorized environments, and only to build defensive and detection capabilities.**
 >
-> Kurogaki's full build includes autonomous assessment and attack-simulation capabilities whose misuse can cause serious harm. In October 2026, Korean news outlets reported that investigators found indications the original upstream project (ARTEX) had been used in personal-data breaches targeting Korean financial institutions. Kurogaki is not published to assist attackers; its purpose is to help defenders understand autonomous AI attack mechanics and build detection, blocking, and containment capabilities.
+> Liminwall's full build includes autonomous assessment and attack-simulation capabilities whose misuse can cause serious harm. In October 2026, Korean news outlets reported that investigators found indications the original upstream project (ARTEX) had been used in personal-data breaches targeting Korean financial institutions. Liminwall is not published to assist attackers; its purpose is to help defenders understand autonomous AI attack mechanics and build detection, blocking, and containment capabilities.
 >
 > - **Unauthorized use can be illegal.** Do not run any scanning, probing, or exploitation against systems you do not own or for which you lack explicit written authorization. In Japan, rendering a computer available for restricted use by entering someone else's identification code, or by entering information or a command that evades an access-control function, can violate the **Act on Prohibition of Unauthorized Computer Access** (不正アクセス行為の禁止等に関する法律). Damaging a computer used in someone's business, or causing it to operate contrary to its intended purpose and thereby obstructing that business, can violate the **Penal Code**, Article 234-2 (電子計算機損壊等業務妨害). Handle personal information within the scope where the **Act on the Protection of Personal Information** (個人情報の保護に関する法律) applies.
 > - **Do not target live services or other parties' assets.** Verify only in learning, research, and locally isolated environments you own (deliberately vulnerable targets such as OWASP Juice Shop or DVWA).
@@ -384,7 +384,7 @@ See the [changelog (docs/project/CHANGELOG.en.md)](docs/project/CHANGELOG.en.md)
 
 > 📘 The project's purpose, what counts as "white hat," permitted and prohibited uses, and responsible disclosure are set out in the [white-hat policy](docs/security/whitehat-policy.md) (Japanese). Read it before performing any active operation.
 
-Kurogaki may be used **only against targets you own or for which you have explicit written authorization.** Any scanning, probing, or exploitation beyond the authorized scope can be illegal. Below is a summary of the Japanese laws that correspond to the conduct this sentence describes. Do not read it as saying that every scan is immediately a crime. Check the laws of the place where the target is located separately as well.
+Liminwall may be used **only against targets you own or for which you have explicit written authorization.** Any scanning, probing, or exploitation beyond the authorized scope can be illegal. Below is a summary of the Japanese laws that correspond to the conduct this sentence describes. Do not read it as saying that every scan is immediately a crime. Check the laws of the place where the target is located separately as well.
 
 - Using a telecommunications line to make a computer available for use that an access-control function restricts, by entering someone else's identification code or by entering information or a command that evades that function, is prohibited by the **Act on Prohibition of Unauthorized Computer Access** (不正アクセス行為の禁止等に関する法律, Act No. 128 of 1999). The Act does not, by its terms, treat port scanning in general, without access control involved, as a crime.
 - Damaging a computer or electromagnetic record used in another person's business, or giving a computer false information or an unauthorized command so that it operates contrary to its intended purpose and obstructs that business, can constitute **Penal Code** Article 234-2 (obstruction of business by damaging a computer; 電子計算機損壊等業務妨害).
@@ -412,7 +412,7 @@ This project is distributed under the **GNU Affero General Public License v3.0 (
 
 The code in `internal/ai/webfetch/` is copied, with changes, from part of [norma](https://github.com/Autumn-27/norma) (Copyright 2026 Autumn-27, Apache License 2.0). The full Apache License 2.0 text is in [internal/ai/webfetch/LICENSE-APACHE-2.0](internal/ai/webfetch/LICENSE-APACHE-2.0).
 
-Anyone is free to use, modify, and distribute it, but **derivative works must also be released under AGPL-3.0.** In particular, if you modify this project and **provide it to users over a network (e.g., as an online service), you must make the corresponding complete source code available to those users.** Kurogaki likewise keeps AGPL-3.0 and records upstream attribution in [`NOTICE`](NOTICE).
+Anyone is free to use, modify, and distribute it, but **derivative works must also be released under AGPL-3.0.** In particular, if you modify this project and **provide it to users over a network (e.g., as an online service), you must make the corresponding complete source code available to those users.** Liminwall likewise keeps AGPL-3.0 and records upstream attribution in [`NOTICE`](NOTICE).
 
 > ⚠️ **Important:** an open-source license itself does not restrict how the software may be used. The "Usage restrictions" and "Disclaimer" below are an additional covenant and a serious notice that the original author requires of users — please observe them.
 

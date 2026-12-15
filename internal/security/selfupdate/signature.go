@@ -10,7 +10,7 @@ import (
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // sigAsset は、SHA256SUMS に対する Ed25519 の署名（base64）である。
@@ -23,24 +23,26 @@ const sigAsset = "SHA256SUMS.sig"
 const pqSigAsset = "SHA256SUMS.mldsa87.sig"
 
 // pqSigContext は FIPS 204 のドメイン分離コンテキスト文字列である。
-var pqSigContext = []byte("kurogaki-release-v1")
+var pqSigContext = []byte("liminwall-release-v1")
 
-// PEM block types for offline ML-DSA-87 release signing keys (kurogaki pq sign-keygen).
-// Legacy "ARTEX ML-DSA-87 ..." headers are also accepted on decode so existing
-// offline signing keys continue to work without re-keying.
+// PEM block types for offline ML-DSA-87 release signing keys (liminwall pq sign-keygen).
+// Legacy "KUROGAKI ML-DSA-87 ..." and "ARTEX ML-DSA-87 ..." headers are also accepted
+// on decode so existing offline signing keys continue to work without re-keying.
 const (
-	pemTypeMLDSA87Public        = "KUROGAKI ML-DSA-87 PUBLIC KEY"
-	pemTypeMLDSA87Private       = "KUROGAKI ML-DSA-87 PRIVATE KEY"
-	legacyPEMTypeMLDSA87Public  = "ARTEX ML-DSA-87 PUBLIC KEY"
-	legacyPEMTypeMLDSA87Private = "ARTEX ML-DSA-87 PRIVATE KEY"
+	pemTypeMLDSA87Public                = "LIMINWALL ML-DSA-87 PUBLIC KEY"
+	pemTypeMLDSA87Private               = "LIMINWALL ML-DSA-87 PRIVATE KEY"
+	legacyKurogakiPEMTypeMLDSA87Public  = "KUROGAKI ML-DSA-87 PUBLIC KEY"
+	legacyKurogakiPEMTypeMLDSA87Private = "KUROGAKI ML-DSA-87 PRIVATE KEY"
+	legacyPEMTypeMLDSA87Public          = "ARTEX ML-DSA-87 PUBLIC KEY"
+	legacyPEMTypeMLDSA87Private         = "ARTEX ML-DSA-87 PRIVATE KEY"
 )
 
 func isMLDSA87PublicPEM(typ string) bool {
-	return typ == pemTypeMLDSA87Public || typ == legacyPEMTypeMLDSA87Public
+	return typ == pemTypeMLDSA87Public || typ == legacyKurogakiPEMTypeMLDSA87Public || typ == legacyPEMTypeMLDSA87Public
 }
 
 func isMLDSA87PrivatePEM(typ string) bool {
-	return typ == pemTypeMLDSA87Private || typ == legacyPEMTypeMLDSA87Private
+	return typ == pemTypeMLDSA87Private || typ == legacyKurogakiPEMTypeMLDSA87Private || typ == legacyPEMTypeMLDSA87Private
 }
 
 // releaseKeys は、配布物の署名を検証する公開鍵（base64 の Ed25519 公開鍵）である。
@@ -57,7 +59,7 @@ var releaseKeys = []string{
 }
 
 // releasePQKeys は、配布物の耐量子署名を検証する公開鍵（base64 の ML-DSA-87 公開鍵）である（RFC 0008）。
-// 管理者がオフライン環境で `kurogaki pq sign-keygen` を実行して生成した公開鍵（base64）をここに
+// 管理者がオフライン環境で `liminwall pq sign-keygen` を実行して生成した公開鍵（base64）をここに
 // ピン留めした時点から、SHA256SUMS.mldsa87.sig の検証が必須（Ed25519 との AND 条件）になる。
 // 秘密鍵は GitHub にもバイナリにも一切置かない。
 var releasePQKeys = []string{
@@ -220,7 +222,7 @@ func GenerateReleasePQKey() (pubPEM, privPEM []byte, pubBase64 string, err error
 }
 
 // SignReleaseSumsPQ signs sums with a PEM-encoded ML-DSA-87 private key under
-// the kurogaki release domain context, returning the standard base64 signature.
+// the liminwall release domain context, returning the standard base64 signature.
 func SignReleaseSumsPQ(privPEM, sums []byte) (string, error) {
 	blk, _ := pem.Decode(privPEM)
 	if blk == nil || !isMLDSA87PrivatePEM(blk.Type) || len(blk.Bytes) != mldsa87.PrivateKeySize {

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/game"
+	"github.com/Elysia20220909/liminwall/internal/defense/game"
 )
 
 func openGameTestDB(t *testing.T) *DB {

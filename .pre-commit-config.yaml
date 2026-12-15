@@ -28,7 +28,7 @@ repos:
         entry: detections/tests/run-all.sh
         language: script
         pass_filenames: false
-        files: '^(detections/|internal/ai/enrich/enrich\.go|internal/security/selfupdate/(github|stage)\.go|internal/containment/guard/guard\.go|internal/core/db/db\.go|internal/core/db/schema\.sql|cmd/kurogaki/main\.go|internal/containment/traffic/traffic\.go|docs/security/defense(-en)?\.md)'
+        files: '^(detections/|internal/ai/enrich/enrich\.go|internal/security/selfupdate/(github|stage)\.go|internal/containment/guard/guard\.go|internal/core/db/db\.go|internal/core/db/schema\.sql|cmd/liminwall/main\.go|internal/containment/traffic/traffic\.go|docs/security/defense(-en)?\.md)'
       - id: docs
         name: 文書のリンク・画像・アンカー（#見出し）の検査
         entry: python3 -I scripts/ci/check-doc-links.py

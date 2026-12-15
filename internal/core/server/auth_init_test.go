@@ -9,15 +9,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
 func TestAuthInitConcurrent(t *testing.T) {
-	dsn := os.Getenv("KUROGAKI_AUTH_TEST_PG_DSN")
+	dsn := os.Getenv("LIMINWALL_AUTH_TEST_PG_DSN")
 	if dsn == "" {
-		t.Skip("KUROGAKI_AUTH_TEST_PG_DSN is required for the isolated authentication test")
+		t.Skip("LIMINWALL_AUTH_TEST_PG_DSN is required for the isolated authentication test")
 	}
 	cfg, err := pgx.ParseConfig(dsn)
 	if err != nil {
@@ -25,7 +25,7 @@ func TestAuthInitConcurrent(t *testing.T) {
 	}
 	admin := stdlib.OpenDB(*cfg)
 	t.Cleanup(func() { admin.Close() })
-	schema := "kurogaki_auth_test_" + strings.ToLower(rand.Text())
+	schema := "liminwall_auth_test_" + strings.ToLower(rand.Text())
 	if _, err := admin.ExecContext(t.Context(), "CREATE SCHEMA "+schema); err != nil {
 		t.Fatalf("create test schema: %v", err)
 	}
@@ -89,7 +89,7 @@ CREATE TABLE settings (key text PRIMARY KEY, value text NOT NULL, updated_at tim
 				if err := json.Unmarshal(result.reply.Body.Bytes(), &body); err != nil {
 					t.Fatal(err)
 				}
-				login := request("POST", "/api/auth/login", `{"username":"Kurogaki","password":"`+result.password+`"}`)
+				login := request("POST", "/api/auth/login", `{"username":"Liminwall","password":"`+result.password+`"}`)
 				switch result.reply.Code {
 				case http.StatusOK:
 					successes++

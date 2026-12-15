@@ -143,7 +143,7 @@ func emailCfg(t *testing.T, f *fakeSMTP, extra map[string]any) map[string]any {
 	cfg := map[string]any{
 		"host": host,
 		"port": float64(port),
-		"from": "kurogaki@example.com",
+		"from": "liminwall@example.com",
 		"to":   []any{"a@example.com", "b@example.com"},
 	}
 	for k, v := range extra {
@@ -155,13 +155,13 @@ func emailCfg(t *testing.T, f *fakeSMTP, extra map[string]any) map[string]any {
 func TestEmailSendDeliversFullMessage(t *testing.T) {
 	f := newFakeSMTP(t)
 	f.advertiseAuth = true
-	cfg := emailCfg(t, f, map[string]any{"username": "kurogaki", "password": "pw"})
+	cfg := emailCfg(t, f, map[string]any{"username": "liminwall", "password": "pw"})
 
 	if _, err := (emailChannel{}).Send(context.Background(), cfg, singleMsg()); err != nil {
 		t.Fatalf("投递失败: %v", err)
 	}
 	// 信封阶段必须走到：发件人、两个收件人、DATA。
-	for _, want := range []string{"MAIL FROM:<kurogaki@example.com>", "RCPT TO:<a@example.com>", "RCPT TO:<b@example.com>", "DATA", "AUTH", "QUIT"} {
+	for _, want := range []string{"MAIL FROM:<liminwall@example.com>", "RCPT TO:<a@example.com>", "RCPT TO:<b@example.com>", "DATA", "AUTH", "QUIT"} {
 		if !f.sawCommand(want) {
 			t.Errorf("SMTP 会话里缺少 %q，实际命令：%v", want, f.commands)
 		}
@@ -242,7 +242,7 @@ func TestEmailSendRefusesPlaintextCredentials(t *testing.T) {
 		"port":     float64(port),
 		"from":     "a@example.com",
 		"to":       []any{"b@example.com"},
-		"username": "kurogaki",
+		"username": "liminwall",
 		"password": "pw",
 	}
 	_, err := (emailChannel{}).Send(context.Background(), cfg, singleMsg())
@@ -370,7 +370,7 @@ func TestEmailSendRespectsContextDeadlineAndCancel(t *testing.T) {
 		host, port := listenStall(t, func(_ net.Conn, done <-chan struct{}) { <-done })
 		cfg := map[string]any{
 			"host": host, "port": float64(port),
-			"from": "kurogaki@example.com", "to": []any{"a@example.com"},
+			"from": "liminwall@example.com", "to": []any{"a@example.com"},
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 		defer cancel()
@@ -402,7 +402,7 @@ func TestEmailSendRespectsContextDeadlineAndCancel(t *testing.T) {
 		})
 		cfg := map[string]any{
 			"host": host, "port": float64(port),
-			"from": "kurogaki@example.com", "to": []any{"a@example.com"},
+			"from": "liminwall@example.com", "to": []any{"a@example.com"},
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		time.AfterFunc(150*time.Millisecond, cancel)
@@ -424,7 +424,7 @@ func TestEmailSendRespectsContextDeadlineAndCancel(t *testing.T) {
 		host, port := listenStall(t, func(_ net.Conn, done <-chan struct{}) { <-done })
 		cfg := map[string]any{
 			"host": host, "port": float64(port), "tls": true,
-			"from": "kurogaki@example.com", "to": []any{"a@example.com"},
+			"from": "liminwall@example.com", "to": []any{"a@example.com"},
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 		defer cancel()

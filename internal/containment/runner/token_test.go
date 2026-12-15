@@ -26,7 +26,7 @@ func TestDefaultBrowserTokenIsolation(t *testing.T) {
 		t.Fatalf("DefaultBrowserToken() with only shared runner token set = %q, want empty", got)
 	}
 
-	// Reads from KUROGAKI_BROWSER_RUNNER_TOKEN_FILE when set.
+	// Reads from LIMINWALL_BROWSER_RUNNER_TOKEN_FILE when set.
 	t.Setenv(BrowserTokenFileVar, browserFile)
 	if got := DefaultBrowserToken(); got != "browser-runner-secret" {
 		t.Fatalf("DefaultBrowserToken() from file = %q, want browser-runner-secret", got)

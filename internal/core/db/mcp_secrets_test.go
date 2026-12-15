@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // RFC 0006, third stage: mcp_servers.env at rest. The fixtures are built at run

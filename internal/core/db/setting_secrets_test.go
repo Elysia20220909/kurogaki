@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // RFC 0006, second stage: secrets kept in the settings table (the web-search API

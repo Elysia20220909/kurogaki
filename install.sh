@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kurogaki インストールスクリプト: ① すべて Docker  ② ローカルコンパイルで実行
+# Liminwall インストールスクリプト: ① すべて Docker  ② ローカルコンパイルで実行
 set -euo pipefail
 cd "$(cd "$(dirname "$0")" && pwd)"
 # .env と config.json には DB のパスワードや API キーが入る。本人だけが読めるようにする。
@@ -27,19 +27,19 @@ ensure_docker(){
   esac
 }
 
-# 環境変数 KUROGAKI_IMAGE または .env の KUROGAKI_IMAGE=... から使用するイメージ名を取り出す。
-resolve_kurogaki_image(){
+# 環境変数 LIMINWALL_IMAGE または .env の LIMINWALL_IMAGE=... から使用するイメージ名を取り出す。
+resolve_liminwall_image(){
   local val=""
-  if [ -n "${KUROGAKI_IMAGE:-}" ]; then
-    val="$KUROGAKI_IMAGE"
+  if [ -n "${LIMINWALL_IMAGE:-}" ]; then
+    val="$LIMINWALL_IMAGE"
   elif [ -f .env ]; then
     local line
     while IFS= read -r line || [ -n "$line" ]; do
       line="${line%$'\r'}"
       line="${line#"${line%%[![:space:]]*}"}"
       case "$line" in
-        KUROGAKI_IMAGE=*)
-          val="${line#KUROGAKI_IMAGE=}"
+        LIMINWALL_IMAGE=*)
+          val="${line#LIMINWALL_IMAGE=}"
           ;;
       esac
     done < .env
@@ -55,14 +55,14 @@ resolve_kurogaki_image(){
   printf '%s' "$val"
 }
 
-require_pinned_kurogaki_image(){
+require_pinned_liminwall_image(){
   local image
-  image="$(resolve_kurogaki_image)"
+  image="$(resolve_liminwall_image)"
   if [ -z "$image" ]; then
-    die "上流の Docker イメージは既定では取得しません。日本語版は ./scripts/dev/local-start.sh で起動してください。上流のイメージを使う場合は、KUROGAKI_IMAGE に名前とダイジェスト（name@sha256:…）を指定してください"
+    die "上流の Docker イメージは既定では取得しません。日本語版は ./scripts/dev/local-start.sh で起動してください。上流のイメージを使う場合は、LIMINWALL_IMAGE に名前とダイジェスト（name@sha256:…）を指定してください"
   fi
   if [[ ! "$image" =~ ^[^[:space:]@]+@sha256:[0123456789abcdef]{64}$ ]]; then
-    die "KUROGAKI_IMAGE はダイジェスト付き（name@sha256:<64桁の16進数>）で指定してください（現在: ${image}）"
+    die "LIMINWALL_IMAGE はダイジェスト付き（name@sha256:<64桁の16進数>）で指定してください（現在: ${image}）"
   fi
 }
 
@@ -70,7 +70,7 @@ require_pinned_kurogaki_image(){
 install_docker(){
   # 上流のイメージは第三者が配るもので、DB の接続情報と LLM の API キーを受け取る。
   # 既定では取得しない。運用者が名前をダイジェスト付きで指定したときだけ使う（.env でもよい）。
-  require_pinned_kurogaki_image
+  require_pinned_liminwall_image
   ensure_docker
   if [ ! -f .env ]; then
     local pw key
@@ -87,7 +87,7 @@ install_docker(){
     die "指定したイメージを取得できないか、起動に失敗しました。日本語版は ./scripts/dev/local-start.sh で起動してください"
   fi
   ok "起動が完了しました → http://localhost:8787"
-  info "ログの確認: docker compose logs -f kurogaki"
+  info "ログの確認: docker compose logs -f liminwall"
 }
 
 # ── ② ローカルコンパイルで実行 ────────────────────────────
@@ -100,16 +100,16 @@ install_local(){
       ensure_docker
       local pw; pw="$(ask 'Postgres のパスワード（Enter でランダム）' "$(rand)")"
       # このホストからだけ接続できればよい。全インターフェースには公開しない。
-      docker run -d --name kurogaki-pg -p 127.0.0.1:5432:5432 \
-        -e POSTGRES_USER=kurogaki -e POSTGRES_PASSWORD="$pw" -e POSTGRES_DB=kurogaki \
-        -v kurogaki-pg:/var/lib/postgresql/data postgres:16-alpine
-      DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=kurogaki DB_PASS="$pw" DB_NAME=kurogaki DB_SSL=disable ;;
+      docker run -d --name liminwall-pg -p 127.0.0.1:5432:5432 \
+        -e POSTGRES_USER=liminwall -e POSTGRES_PASSWORD="$pw" -e POSTGRES_DB=liminwall \
+        -v liminwall-pg:/var/lib/postgresql/data postgres:16-alpine
+      DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=liminwall DB_PASS="$pw" DB_NAME=liminwall DB_SSL=disable ;;
     *)
       DB_HOST="$(ask 'データベースのアドレス' 127.0.0.1)"
       DB_PORT="$(ask 'ポート' 5432)"
-      DB_USER="$(ask 'アカウント' kurogaki)"
+      DB_USER="$(ask 'アカウント' liminwall)"
       DB_PASS="$(ask 'パスワード' '')"
-      DB_NAME="$(ask 'データベース名' kurogaki)"
+      DB_NAME="$(ask 'データベース名' liminwall)"
       DB_SSL="$(ask 'sslmode (disable/require)' disable)" ;;
   esac
 
@@ -139,19 +139,19 @@ JSON
     ( cd web && npm ci && npm run build:static )
     rm -rf internal/core/server/webui/dist && mkdir -p internal/core/server/webui && cp -r web/out internal/core/server/webui/dist
     info "フロントエンドを埋め込んだ単一バイナリをコンパイルします…"
-    CGO_ENABLED=0 go build -tags embedui -trimpath -o kurogaki ./cmd/kurogaki
+    CGO_ENABLED=0 go build -tags embedui -trimpath -o liminwall ./cmd/liminwall
   else
     warn "npm が見つかりません: フロントエンドを埋め込まないバックエンドだけをコンパイルします（フロントエンドは npm run dev で別途実行）"
-    CGO_ENABLED=0 go build -o kurogaki ./cmd/kurogaki
+    CGO_ENABLED=0 go build -o liminwall ./cmd/liminwall
   fi
-  ok "コンパイルが完了しました → ./kurogaki"
+  ok "コンパイルが完了しました → ./liminwall"
 
   info "起動します…（Ctrl-C で終了）"
-  ./kurogaki
+  ./liminwall
 }
 
 echo "=============================="
-echo "  Kurogaki インストール"
+echo "  Liminwall インストール"
 echo "  1) すべて Docker でインストール"
 echo "  2) ローカル実行 (go コンパイル)"
 echo "=============================="

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/defense/closedloop"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/closedloop"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 func shadowScope(q Query) investigation.Scope {
@@ -27,7 +27,7 @@ func shadowRules() (closedloop.Rule, closedloop.Rule) {
 func shadowLine(at time.Time, id, baseline, candidate string, changes map[string]any, last bool) string {
 	fields := map[string]any{"_time": at.Format("2006-01-02T15:04:05.000000-0700"),
 		"index": "security", "sourcetype": "app:audit", "source": "native-modsecurity", "host": "waf",
-		"id": id, "kurogaki_verification_id": testCorrelation, "target": "juice-shop:3000", "path": "/ftp/test.txt",
+		"id": id, "liminwall_verification_id": testCorrelation, "target": "juice-shop:3000", "path": "/ftp/test.txt",
 		"rule_id": "1001001", "action": "allowed", "event_kind": "audit", "status": 200,
 		baselineShadowField: baseline, candidateShadowField: candidate, "large_number": json.Number("9007199254740993"),
 		"_raw": `{"native_original":"unchanged bytes","status":200}`}
@@ -48,7 +48,7 @@ func TestClosedLoopRuleSearchBoundsAndEscapes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, mandatory := range []string{`search index="security" (sourcetype="app:audit")`, `match(trim(tostring('target'))`,
-		` = "/ftp"`, `mvcount('kurogaki_verification_id') = 1 AND 'kurogaki_verification_id' = "` + testCorrelation + `"`,
+		` = "/ftp"`, `mvcount('liminwall_verification_id') = 1 AND 'liminwall_verification_id' = "` + testCorrelation + `"`,
 		`case(isnull('rule_id') OR mvcount('rule_id') != 1`, `"_aegis_shadow_baseline"=case`, `"_aegis_shadow_candidate"=case`} {
 		if !strings.Contains(search, mandatory) {
 			t.Errorf("missing bound/typed evaluation: %s", mandatory)
@@ -67,7 +67,7 @@ func TestClosedLoopRuleValidationBeforeNetwork(t *testing.T) {
 	c, auth := sourceFixture(t, func(http.ResponseWriter, *http.Request) { t.Error("invalid rule reached network") })
 	q, mapping := sourceQuery(), investigation.DefaultMapping()
 	b, cand := shadowRules()
-	for _, forbidden := range []string{"id", "event_id", "EVENT_ID", "_time", "timestamp", "label", "ground_truth", "kurogaki_verification_id", "correlation_id",
+	for _, forbidden := range []string{"id", "event_id", "EVENT_ID", "_time", "timestamp", "label", "ground_truth", "liminwall_verification_id", "correlation_id",
 		"request_uid", "alert_created_at", "_raw", "source", "rule_sha256", "_aegis_shadow_baseline", "arbitrary_field", `path' | delete`} {
 		bad := cand
 		bad.Any = []closedloop.Branch{{All: []closedloop.Condition{{Field: forbidden, Op: "equals", Value: "value"}}}}
@@ -184,7 +184,7 @@ func TestClosedLoopRuleRejectsScopeAndStateConflicts(t *testing.T) {
 	b, cand := shadowRules()
 	for name, changes := range map[string]map[string]any{
 		"wrong target": {"target": "other:3000"}, "wrong path": {"path": "/ftp-evil/x"},
-		"wrong correlation": {"kurogaki_verification_id": "other-execution-uuid"}, "wrong time": {"_time": q.End.Format(time.RFC3339Nano)},
+		"wrong correlation": {"liminwall_verification_id": "other-execution-uuid"}, "wrong time": {"_time": q.End.Format(time.RFC3339Nano)},
 		"wrong index": {"index": "outside"}, "wrong sourcetype": {"sourcetype": "waf:alert"},
 		"unknown multi": {"rule_id": []any{"1001001", "942100"}}, "forged state": {candidateShadowField: "no_match"},
 	} {
@@ -279,8 +279,8 @@ func TestClosedLoopRuleFailedQueryStillHasSafeProvenance(t *testing.T) {
 func TestClosedLoopRuleFilePreservesUploadAndExcludesAlerts(t *testing.T) {
 	q := sourceQuery()
 	b, cand := shadowRules()
-	c := Config{CorrelationField: "kurogaki_verification_id"}
-	raw := fmt.Sprintf(`{"id":"native","timestamp":%q,"kurogaki_verification_id":%q,"target":"juice-shop:3000","path":"/ftp/test.txt","rule_id":"1001001"}`, q.Start.Add(time.Second).Format(time.RFC3339Nano), q.CorrelationID)
+	c := Config{CorrelationField: "liminwall_verification_id"}
+	raw := fmt.Sprintf(`{"id":"native","timestamp":%q,"liminwall_verification_id":%q,"target":"juice-shop:3000","path":"/ftp/test.txt","rule_id":"1001001"}`, q.Start.Add(time.Second).Format(time.RFC3339Nano), q.CorrelationID)
 	upload := &UploadProvenance{CoverageComplete: true, Files: []UploadedFileEvidence{{Name: "audit.jsonl", Kind: "audit", Content: raw, SHA256: closedloop.Hash([]byte(raw)), Bytes: len(raw)}}}
 	evidence := &Evidence{Complete: true, WindowStart: q.Start, WindowEnd: q.End, CollectedAt: time.Now().UTC(), Upload: upload,
 		Events: []Event{{ID: "native", Kind: "audit", CorrelationID: q.CorrelationID, OccurredAt: q.Start.Add(time.Second), Raw: json.RawMessage(raw)},
@@ -347,7 +347,7 @@ func TestPurpleSourceMissingFinalMarkerCannotBecomeMiss(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out := &Evidence{Complete: true, Events: []Event{}, Warnings: []string{}}
-			err := parseExport([]byte(tc.stream), "alert", Config{Index: "security", CorrelationField: "kurogaki_verification_id", ActionField: "action"}, q, out)
+			err := parseExport([]byte(tc.stream), "alert", Config{Index: "security", CorrelationField: "liminwall_verification_id", ActionField: "action"}, q, out)
 			if err != nil {
 				out.Complete = false
 			}

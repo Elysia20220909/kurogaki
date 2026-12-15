@@ -26,27 +26,27 @@ import (
 // Security boundary:
 //   - Only the launcher container holds /var/run/docker.sock, on the control
 //     network (never reachable from sandbox).
-//   - The server (kurogaki) never receives docker.sock or DOCKER_HOST. It can only
+//   - The server (liminwall) never receives docker.sock or DOCKER_HOST. It can only
 //     call 3 fixed operations over HTTP: start, stop, and list task runners.
 //   - Container creation uses a strict hardcoded allowlist template:
 //     Privileged=false, CapDrop=["ALL"], no-new-privileges:true, ReadonlyRootfs=true,
 //     NetworkMode=sandbox (internal:true), Memory/PidsLimit/tmpfs caps,
-//     zero KUROGAKI_* env vars, per-task random relay token mounted :ro, and
+//     zero LIMINWALL_* env vars, per-task random relay token mounted :ro, and
 //     ONLY that task's data/tasks/<id> folder mounted.
 
 const (
-	// AddrVar points kurogaki at the opt-in launcher HTTP API (e.g. http://launcher:8792
-	// or unix:///run/kurogaki-launcher/launcher.sock). Empty disables per-task containers.
-	AddrVar = "KUROGAKI_LAUNCHER_ADDR"
+	// AddrVar points liminwall at the opt-in launcher HTTP API (e.g. http://launcher:8792
+	// or unix:///run/liminwall-launcher/launcher.sock). Empty disables per-task containers.
+	AddrVar = "LIMINWALL_LAUNCHER_ADDR"
 
 	// AuthTokenVar / AuthTokenFileVar carry the shared bearer secret between
-	// kurogaki and launcher on the control network.
-	AuthTokenVar     = "KUROGAKI_LAUNCHER_TOKEN"
-	AuthTokenFileVar = "KUROGAKI_LAUNCHER_TOKEN_FILE"
+	// liminwall and launcher on the control network.
+	AuthTokenVar     = "LIMINWALL_LAUNCHER_TOKEN"
+	AuthTokenFileVar = "LIMINWALL_LAUNCHER_TOKEN_FILE"
 
-	LabelManaged = "kurogaki.managed"
-	LabelRole    = "kurogaki.role"
-	LabelTaskID  = "kurogaki.task_id"
+	LabelManaged = "liminwall.managed"
+	LabelRole    = "liminwall.role"
+	LabelTaskID  = "liminwall.task_id"
 	RoleValue    = "task-runner"
 
 	DefaultMaxContainers = 8
@@ -71,8 +71,8 @@ type Config struct {
 	RuntimeDir       string // inside-launcher path to per-task token files dir
 	HostSkillsDir    string // optional host path to skills/ (:ro)
 	HostICELockDir   string // optional host path to .local-runtime/ice-lock (:ro)
-	ProxyUpstream    string // e.g. kurogaki:8788
-	SocksUpstream    string // e.g. kurogaki:8789
+	ProxyUpstream    string // e.g. liminwall:8788
+	SocksUpstream    string // e.g. liminwall:8789
 	RunnerUID        int
 	RunnerGID        int
 	MaxContainers    int
@@ -114,10 +114,10 @@ func (c *Config) normalize() error {
 		return errors.New("launcher: auth token is required (refusing to fail open)")
 	}
 	if c.ProxyUpstream == "" {
-		c.ProxyUpstream = "kurogaki:8788"
+		c.ProxyUpstream = "liminwall:8788"
 	}
 	if c.SocksUpstream == "" {
-		c.SocksUpstream = "kurogaki:8789"
+		c.SocksUpstream = "liminwall:8789"
 	}
 	if c.RunnerUID <= 0 {
 		c.RunnerUID = 1000
@@ -361,23 +361,23 @@ func (s *Service) BuildContainerSpec(taskID int64) ContainerSpec {
 		hostJoin(s.cfg.HostDataDir, "tasks", idStr) + ":/app/data/tasks/" + idStr,
 		hostJoin(s.cfg.HostDataDir, "runner-ca") + ":/app/data/runner-ca:ro",
 		hostJoin(s.cfg.HostDataDir, "cmd-output", "tasks", idStr) + ":/app/data/cmd-output/tasks/" + idStr + ":ro",
-		hostJoin(s.cfg.HostRuntimeDir, "task-"+idStr+".token") + ":/run/kurogaki-runner/token:ro",
+		hostJoin(s.cfg.HostRuntimeDir, "task-"+idStr+".token") + ":/run/liminwall-runner/token:ro",
 	}
 	if s.cfg.HostSkillsDir != "" {
 		binds = append(binds, hostJoin(s.cfg.HostSkillsDir)+":/app/skills:ro")
 	}
 	if s.cfg.HostICELockDir != "" {
-		binds = append(binds, hostJoin(s.cfg.HostICELockDir)+":/run/kurogaki-ice:ro")
+		binds = append(binds, hostJoin(s.cfg.HostICELockDir)+":/run/liminwall-ice:ro")
 	}
 
 	entrypoint := []string{
-		"/app/kurogaki", "runner",
+		"/app/liminwall", "runner",
 		"-listen", fmt.Sprintf(":%d", s.cfg.RunnerPort),
 		"-proxy", s.cfg.ProxyUpstream,
 		"-socks", s.cfg.SocksUpstream,
-		"-lockdown-file", "/run/kurogaki-ice/ice-lockdown.json",
+		"-lockdown-file", "/run/liminwall-ice/ice-lockdown.json",
 		"-reject-self-peer",
-		"-token-file", "/run/kurogaki-runner/token",
+		"-token-file", "/run/liminwall-runner/token",
 	}
 
 	tmpfsOpt := "exec,mode=1777,size=" + s.cfg.TmpfsSize
@@ -403,7 +403,7 @@ func (s *Service) BuildContainerSpec(taskID int64) ContainerSpec {
 			PidsLimit:      s.cfg.PidsLimit,
 			Tmpfs: map[string]string{
 				"/tmp":           tmpfsOpt,
-				"/home/kurogaki": tmpfsOpt,
+				"/home/liminwall": tmpfsOpt,
 			},
 			Binds:   binds,
 			Runtime: s.cfg.Runtime,
@@ -491,8 +491,8 @@ func verifyAndPinTaskDirs(containerDataDir, taskID string, uid, gid int) (*pinne
 			if mkErr != nil && !errors.Is(mkErr, os.ErrExist) {
 				return mkErr
 			}
-			// In compose mode launcher runs as KUROGAKI_UID:KUROGAKI_GID so newly created
-			// directories already match kurogaki and the task runner. If invoked as root
+			// In compose mode launcher runs as LIMINWALL_UID:LIMINWALL_GID so newly created
+			// directories already match liminwall and the task runner. If invoked as root
 			// directly and we created the directory, fchown via an O_NOFOLLOW fd so a
 			// swapped symlink can never be retargeted.
 			if mkErr == nil && os.Geteuid() == 0 && uid > 0 {
@@ -636,7 +636,7 @@ func (s *Service) StartTask(ctx context.Context, rawTaskID string) (Endpoint, er
 	cleanupToken := func() { _ = os.Remove(tokenPath) }
 
 	spec := s.BuildContainerSpec(taskID)
-	containerName := "kurogaki-task-runner-" + idStr
+	containerName := "liminwall-task-runner-" + idStr
 
 	cid, err := s.backend.CreateContainer(ctx, containerName, spec)
 	if err != nil {

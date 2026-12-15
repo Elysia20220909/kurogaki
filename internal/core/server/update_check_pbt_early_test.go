@@ -12,11 +12,11 @@ import (
 	"testing"
 	"testing/quick"
 
-	"github.com/Elysia20220909/kurogaki/internal/security/selfupdate"
+	"github.com/Elysia20220909/liminwall/internal/security/selfupdate"
 )
 
 // PR #17 (pre-fix compatible via Server.updateCheck + selfupdate.FetchLatest):
-// Verifies that /api/update/check targets Elysia20220909/kurogaki, classifies
+// Verifies that /api/update/check targets Elysia20220909/liminwall, classifies
 // 404 as "no_release", transport errors as "network", and other failures as "other",
 // and only includes a proxy hint on network errors.
 
@@ -97,8 +97,8 @@ func TestUpdateCheckClassificationProperty(t *testing.T) {
 			t.Logf("invalid JSON response: %v", err)
 			return false
 		}
-		if out["repo"] != "Elysia20220909/kurogaki" {
-			t.Logf("repo = %v, want Elysia20220909/kurogaki", out["repo"])
+		if out["repo"] != "Elysia20220909/liminwall" {
+			t.Logf("repo = %v, want Elysia20220909/liminwall", out["repo"])
 			return false
 		}
 		if out["error_kind"] != wantKind {

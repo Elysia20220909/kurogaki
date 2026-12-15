@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 )
 
 func TestPurpleSecuritySourceEncryptionAndTamper(t *testing.T) {
@@ -32,7 +32,7 @@ func TestPurpleSecuritySourceEncryptionAndTamper(t *testing.T) {
 }
 func TestPurpleSecuritySourceAPISecretRedactionAndRevisions(t *testing.T) {
 	s, _, request := purpleAPIFixture(t)
-	cfg := securitysource.Config{BaseURL: "https://siem.example.test:8089", Index: "security", AuditSourcetype: "audit", AlertSourcetype: "alert", CorrelationField: "kurogaki_verification_id", ActionField: "action"}
+	cfg := securitysource.Config{BaseURL: "https://siem.example.test:8089", Index: "security", AuditSourcetype: "audit", AlertSourcetype: "alert", CorrelationField: "liminwall_verification_id", ActionField: "action"}
 	in := map[string]any{"name": "test-read-only", "config": cfg, "enabled": true, "expected_revision": 0, "username": "reader", "password": "source-secret-not-in-output"}
 	post := func(method, path string) *httptest.ResponseRecorder {
 		b, _ := json.Marshal(in)

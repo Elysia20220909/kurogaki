@@ -18,7 +18,7 @@ func FromEnv(get func(string) string) (Limits, error) {
 	n := make([]int, len(values))
 	for i, v := range values {
 		n[i] = v.def
-		name := "KUROGAKI_CONTAINMENT_" + v.name
+		name := "LIMINWALL_CONTAINMENT_" + v.name
 		if val := get(name); val != "" {
 			k, err := strconv.Atoi(val)
 			if err != nil || k < v.min || k > v.max {

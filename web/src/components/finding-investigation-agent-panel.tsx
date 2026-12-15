@@ -109,7 +109,7 @@ function ObservationGroup({
       {items.map((item) => (
         <div key={item.id} className="space-y-2 border-t pt-3 text-sm first-of-type:border-t-0 first-of-type:pt-0">
           <p className="whitespace-pre-wrap leading-relaxed">{item.summary}</p>
-          {item.known_kurogaki ? <Badge variant="secondary">{t("knownKurogaki")}</Badge> : null}
+          {item.known_liminwall ? <Badge variant="secondary">{t("knownLiminwall")}</Badge> : null}
           <Citations refs={item.evidence_refs} evidence={evidence} onSelect={onSelect} />
           {item.alternatives?.length ? (
             <div className="space-y-1 text-muted-foreground">
@@ -283,7 +283,7 @@ export function FindingInvestigationAgentPanel({
     try {
       downloadSecurityJSON(
         await apiClient.export(findingId, record.id, run.id),
-        `${standalone ? "aegisloop" : "kurogaki"}-agent-investigation-${run.id}.json`,
+        `${standalone ? "aegisloop" : "liminwall"}-agent-investigation-${run.id}.json`,
       );
     } catch (caught) {
       if (mounted.current) setError((caught as Error).message);
@@ -612,7 +612,7 @@ export function FindingInvestigationAgentPanel({
                 <p className="break-all text-muted-foreground text-xs">
                   {selectedEvidence.event.ref} · {new Date(selectedEvidence.event.timestamp).toLocaleString()}
                 </p>
-                {selectedEvidence.event.known_kurogaki ? <Badge variant="secondary">{t("knownKurogaki")}</Badge> : null}
+                {selectedEvidence.event.known_liminwall ? <Badge variant="secondary">{t("knownLiminwall")}</Badge> : null}
                 <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">
                   {(selectedEvidence.event.raw ?? "") || t("noRaw")}
                 </pre>

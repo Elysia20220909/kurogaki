@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/security/notify"
-	"github.com/Elysia20220909/kurogaki/internal/security/secretbox"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/security/notify"
+	"github.com/Elysia20220909/liminwall/internal/security/secretbox"
 )
 
 // RFC 0006, third stage: mcp_servers.env. The fixtures are built at run time and
@@ -27,7 +27,7 @@ import (
 // The server reports the value of fakeMCPTokenName it was started with as the
 // description of its one tool, so a test sees what reached the child process.
 const (
-	fakeMCPEnvFlag   = "KUROGAKI_TEST_FAKE_MCP"
+	fakeMCPEnvFlag   = "LIMINWALL_TEST_FAKE_MCP"
 	fakeMCPTokenName = "FAKE_MCP_TOKEN"
 )
 

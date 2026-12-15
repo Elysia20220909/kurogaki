@@ -3036,12 +3036,12 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     if (m === "POST") throw new Error("デモモードではちょっと質問に対応していません");
   }
 
-  // ── Kurogaki ICE (RFC 0009): デモ用の状態付きモック ──
+  // ── Liminwall ICE (RFC 0009): デモ用の状態付きモック ──
   if (seg[0] === "ice") {
     return handleMockICE(seg, m, b);
   }
 
-  // ── KUROGAKI // CONTAINMENT OPS (RFC 0011): デモ用の隔離シミュレーションモック ──
+  // ── LIMINWALL // CONTAINMENT OPS (RFC 0011): デモ用の隔離シミュレーションモック ──
   if (seg[0] === "game") {
     return handleMockGame(seg, m, b);
   }
@@ -3057,7 +3057,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     : {};
 }
 
-// ── Kurogaki ICE (RFC 0009) デモ用ステート ──────────────────────────────────────
+// ── Liminwall ICE (RFC 0009) デモ用ステート ──────────────────────────────────────
 const mockICEDecoys: ICEDecoySpec[] = [
   {
     path: "/.env",
@@ -3190,7 +3190,7 @@ function handleMockICE(seg: string[], method: string, body?: unknown): unknown {
     return {
       decoys: mockICEDecoys,
       stats: { ...mockICELiminal },
-      fresh_canary: `kurogaki_canary_secrets_${nonce}_demo0000000000000000000000000000`,
+      fresh_canary: `liminwall_canary_secrets_${nonce}_demo0000000000000000000000000000`,
     };
   }
   if (sub === "evidence" && method === "GET") {
@@ -3272,7 +3272,7 @@ function handleMockICE(seg: string[], method: string, body?: unknown): unknown {
   return {};
 }
 
-// ── KUROGAKI // CONTAINMENT OPS (RFC 0011) デモ用モック ──────────────────────────
+// ── LIMINWALL // CONTAINMENT OPS (RFC 0011) デモ用モック ──────────────────────────
 const mockGameProgress: GameProgress = {
   unlocked_stages: ["stage-1"],
   unlocked_modules: [],
@@ -3292,7 +3292,7 @@ let mockGameNextRunId = 1;
 function buildMockGameCatalog(): GameCatalogResponse {
   const unlocked = new Set(mockGameProgress.unlocked_stages);
   return {
-    title: "KUROGAKI // CONTAINMENT OPS",
+    title: "LIMINWALL // CONTAINMENT OPS",
     simulation_only: true,
     stages: [
       {

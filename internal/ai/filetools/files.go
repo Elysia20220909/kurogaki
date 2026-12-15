@@ -2,9 +2,9 @@
 //
 // github.com/Autumn-27/norma v0.4.4 の tool/files.go・tool/multiedit.go・tool/ls.go と、
 // tool/helpers.go・tool/tool.go の補助の関数を写したものです（Copyright 2026 Autumn-27、
-// Apache License 2.0。全文は、このフォルダーの LICENSE-APACHE-2.0）。kurogaki で変えたのは 2 点です。
+// Apache License 2.0。全文は、このフォルダーの LICENSE-APACHE-2.0）。liminwall で変えたのは 2 点です。
 //
-// norma の道具は、渡されたパスを名前で開きます。kurogaki では、ファイルの道具の範囲（guard の
+// norma の道具は、渡されたパスを名前で開きます。liminwall では、ファイルの道具の範囲（guard の
 // SetFileScope）を判定してから道具を呼ぶので、判定と開くまでのあいだに、パスの途中をリンクに
 // 差し替えられると、範囲の外（jwt.key やサーバーの設定）に届きます（RFC 0004 の「#175 の残る案の
 // 採否」の F。#201）。ここでは、範囲が設定されていれば、ファイルを範囲の根で開いた os.Root の

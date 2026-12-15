@@ -12,7 +12,7 @@ import (
 
 	"github.com/Autumn-27/norma/llm"
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 type certScriptCall struct {
@@ -96,7 +96,7 @@ func certFixture() InvestigatorOptions {
 	e2.Path = "/ftp/b.txt"
 	e2.Line = 2
 	e2.Raw = `{"path":"/ftp/b.txt"}`
-	e2.KnownKurogaki = true
+	e2.KnownLiminwall = true
 	return InvestigatorOptions{Finding: investigation.FindingContext{Name: "静的ファイルの露出", Evidence: "GET /ftp"}, Collection: investigation.Collection{SourceKind: "file", Scope: scope, Complete: true, Events: []investigation.Event{e1, e2}}, NonStreaming: true}
 }
 func certHappyScript() []certScriptCall {
@@ -108,7 +108,7 @@ func certHappyScript() []certScriptCall {
 		{"plan_investigation", `{"action":"investigate","reason":"最初のアクセスの後の別ファイル要求を確認","hypothesis":"同じ IP から後続アクセスがあり得る","objective":"追加ファイル要求が再現トラフィックかを確認","evidence_refs":["ref-one"]}`, nil},
 		{"search_evidence", `{"path_contains":"b.txt","source_ip":"192.0.2.4"}`, nil},
 		{"read_evidence", `{"refs":["ref-two"]}`, nil},
-		{"record_observation", `{"kind":"inferred","summary":"2 件の要求の送信元 IP は同じだが同一攻撃者かは確認されていない","evidence_refs":["ref-one","ref-two"],"alternatives":["共有 IP であり Kurogaki の再現要求も含む"],"next_steps":["認証ログが必要"]}`, nil},
+		{"record_observation", `{"kind":"inferred","summary":"2 件の要求の送信元 IP は同じだが同一攻撃者かは確認されていない","evidence_refs":["ref-one","ref-two"],"alternatives":["共有 IP であり Liminwall の再現要求も含む"],"next_steps":["認証ログが必要"]}`, nil},
 		{"plan_investigation", `{"action":"complete","reason":"許可したファイルログの調査を終え、後続の認証判断には別ログが必要","evidence_refs":["ref-one","ref-two"],"needed_logs":["認証監査ログ"],"next_steps":["別の認証経路の範囲で調査"]}`, nil},
 	}
 }
@@ -129,8 +129,8 @@ func TestInvestigatorActualHarnessPlansWorksReplans(t *testing.T) {
 			if report.Usage.ModelCalls != 9 || report.Usage.Queries != 2 || report.Usage.InputTokens != 90 || report.Usage.OutputTokens != 27 {
 				t.Fatalf("usage=%+v", report.Usage)
 			}
-			if !p.seenRaw || !report.Observations[1].KnownKurogaki || len(report.Observations[1].Alternatives) < 2 {
-				t.Fatalf("raw evidence or Kurogaki separation missing: %+v", report.Observations)
+			if !p.seenRaw || !report.Observations[1].KnownLiminwall || len(report.Observations[1].Alternatives) < 2 {
+				t.Fatalf("raw evidence or Liminwall separation missing: %+v", report.Observations)
 			}
 			seenObs := 0
 			for _, u := range updates {

@@ -11,17 +11,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/ownercheck"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/ownercheck"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // ownershipFixture serves the full handler (authentication included) over an isolated database,
 // with a verifier whose DNS answers the test controls and which never touches the network.
 func ownershipFixture(t *testing.T, txt map[string][]string) (*Server, func(method, path, body string) *httptest.ResponseRecorder) {
 	t.Helper()
-	dsn := os.Getenv("KUROGAKI_PG_DSN")
+	dsn := os.Getenv("LIMINWALL_PG_DSN")
 	if dsn == "" {
-		t.Skip("KUROGAKI_PG_DSN is required for isolated PostgreSQL integration tests")
+		t.Skip("LIMINWALL_PG_DSN is required for isolated PostgreSQL integration tests")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {

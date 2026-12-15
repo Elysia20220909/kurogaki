@@ -14,15 +14,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // smokeEnv 让被冒烟测试拉起的子进程直接跳过 Bootstrap。
 //
-// 严格来说不加也不会出事：子进程的 os.Executable() 是 kurogaki.new，推导出来的
+// 严格来说不加也不会出事：子进程的 os.Executable() 是 liminwall.new，推导出来的
 // 全部路径都带 .new 前缀，碰不到真正的升级文件。但依赖这种巧合太脆弱，
 // 显式短路一目了然，也省掉子进程一次无谓的磁盘探测。
-const smokeEnv = "KUROGAKI_SELFUPDATE_SMOKE"
+const smokeEnv = "LIMINWALL_SELFUPDATE_SMOKE"
 
 // Action 是 Bootstrap 给 main 的指令。
 type Action int
@@ -47,7 +47,7 @@ type State struct {
 //
 // 三种局面：
 //
-//	① 存在暂存件 kurogaki.new  → 校验 + 冒烟，通过则换装并要求重启；不通过则丢弃继续跑旧版
+//	① 存在暂存件 liminwall.new  → 校验 + 冒烟，通过则换装并要求重启；不通过则丢弃继续跑旧版
 //	② 只剩标记文件          → 说明刚换装完，累计一次尝试；连续失败够多次则回滚
 //	③ 什么都没有            → 正常启动
 func Bootstrap() (Action, State) {
@@ -205,7 +205,7 @@ func smokeTest(bin string) error {
 // Unix 和 Windows 都允许 rename 一个正在运行的可执行文件（Windows 禁止的是删除和
 // 覆盖，rename 不在其列），所以这里不需要分平台，也不需要先停掉自己。
 func swap(p Paths) error {
-	hold, err := os.MkdirTemp(p.Dir, ".kurogaki-update-")
+	hold, err := os.MkdirTemp(p.Dir, ".liminwall-update-")
 	if err != nil {
 		return err
 	}
@@ -292,7 +292,7 @@ func rollbackToBackup(p Paths) error {
 		return fmt.Errorf(locale.T("以前のバージョンを実行できないため、ロールバックを拒否します: %w"), err)
 	}
 	// Exchange the executables without overwriting any previous recovery files.
-	hold, err := os.MkdirTemp(p.Dir, ".kurogaki-rollback-")
+	hold, err := os.MkdirTemp(p.Dir, ".liminwall-rollback-")
 	if err != nil {
 		return err
 	}

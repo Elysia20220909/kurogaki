@@ -1,7 +1,7 @@
 package db
 
 import (
-	"github.com/Elysia20220909/kurogaki/internal/core/locale/localetest"
+	"github.com/Elysia20220909/liminwall/internal/core/locale/localetest"
 	"testing"
 )
 

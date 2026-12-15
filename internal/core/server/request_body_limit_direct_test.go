@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/traffic"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/traffic"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // 本文を JSON として直接読んでいた、認証済みの入口の上限（Issue #194）。上限の値は
@@ -186,11 +186,11 @@ func TestTestWebSearchFallsBackToSavedConfigOnEmptyBody(t *testing.T) {
 }
 
 // 規則: 本文より前にデータベースを読む入口も、既定の上限を超える本文を 413 で断る。
-// 試し描画は、これまでどおり空の本文を受け付ける。本物のデータベースが要る（KUROGAKI_PG_DSN）。
+// 試し描画は、これまでどおり空の本文を受け付ける。本物のデータベースが要る（LIMINWALL_PG_DSN）。
 func TestDatabaseFirstJSONEntrypointsRejectOversizedBody(t *testing.T) {
-	dsn := os.Getenv("KUROGAKI_PG_DSN")
+	dsn := os.Getenv("LIMINWALL_PG_DSN")
 	if dsn == "" {
-		t.Skip("KUROGAKI_PG_DSN is required for isolated PostgreSQL integration tests")
+		t.Skip("LIMINWALL_PG_DSN is required for isolated PostgreSQL integration tests")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {

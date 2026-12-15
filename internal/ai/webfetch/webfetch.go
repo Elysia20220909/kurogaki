@@ -1,7 +1,7 @@
 // Package webfetch は、エージェントの WebFetch の道具です。
 //
 // github.com/Autumn-27/norma v0.4.4 の tool/webfetch.go を写したものです（Copyright 2026 Autumn-27、
-// Apache License 2.0。全文は、このフォルダーの LICENSE-APACHE-2.0）。kurogaki で変えたのは 2 点です。
+// Apache License 2.0。全文は、このフォルダーの LICENSE-APACHE-2.0）。liminwall で変えたのは 2 点です。
 //
 // 1 つ目。norma は、プロキシを通した取得が特定のエラーで失敗すると、プロキシを
 // 通さずに取り直します。取り直しは記録プロキシの判定（許可ルール、所有の確認、サーバー自身の側の
@@ -150,7 +150,7 @@ func staticAssetExt(rawURL string) string {
 
 func webFetchRunner(cfg Config) func(context.Context, json.RawMessage, *actool.ToolContext) (actool.Result, error) {
 	// norma は、ここでプロキシを通さないクライアントも作り、取得に失敗すると取り直す。
-	// kurogaki では作らない。プロキシを設定したら、通信はすべてそこを通す。
+	// liminwall では作らない。プロキシを設定したら、通信はすべてそこを通す。
 	client := newFetchClient(cfg)
 	// プロキシを設定したのに使えないときは、直接つながずに断る（norma は、何も言わずに直接つなぐ）。
 	proxyErr := ""

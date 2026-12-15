@@ -96,7 +96,7 @@ func TestPBT182CommandEnvProperties(t *testing.T) {
 	}
 }
 
-// #182 properties (2) & (3): runHome returns dataDir/<folder>/<x>/.kurogaki-home iff dir is under
+// #182 properties (2) & (3): runHome returns dataDir/<folder>/<x>/.liminwall-home iff dir is under
 // tasks/<x> or sessions/<x>, returns "" outside, refuses missing run folders without creating them,
 // refuses links or files at run/HOME/tmp without touching link targets, and separates distinct runs.
 func TestPBT182RunHomeProperties(t *testing.T) {

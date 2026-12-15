@@ -40,7 +40,7 @@ API を断っても、以前のデータベースに残ったタスクは、起�
 
 ### ルール 3：`DefenseOnly` を決めるのはビルドタグだけ
 
-`cmd/kurogaki` の `offensiveBuild` 定数（`//go:build offensive` のファイルで真）から、起動時に一度だけ `server.DefenseOnly` を設定します。環境変数、設定ファイル、API からは変えられません。
+`cmd/liminwall` の `offensiveBuild` 定数（`//go:build offensive` のファイルで真）から、起動時に一度だけ `server.DefenseOnly` を設定します。環境変数、設定ファイル、API からは変えられません。
 
 `server` パッケージの既定値は偽です。既存のテストは `Handler()` を直接呼ぶので、全機能を対象にしたまま変わりません。
 
@@ -52,7 +52,7 @@ API を断っても、以前のデータベースに残ったタスクは、起�
 
 ```sh
 cd web && NEXT_PUBLIC_OFFENSIVE=1 npm run build:static
-go build -tags embedui,offensive ./cmd/kurogaki
+go build -tags embedui,offensive ./cmd/liminwall
 ```
 
 追記（2026-11-15）：全機能のビルドは、エージェントのコマンドを別のコンテナで実行するようになりました（[RFC 0004](0004-command-runner.md)）。上のコマンドだけで作ったバイナリは、コマンドを実行しません。起動の方法は、README の「全機能のビルド」にあります。
@@ -61,7 +61,7 @@ go build -tags embedui,offensive ./cmd/kurogaki
 
 - 許可リストに漏れがあると、防御の画面の一部が 404 になります。リストに経路を足して直します。攻撃の機能が誤って開く方向には倒れません。
 - 以前のデータベースの攻撃タスクは、消えません。動かないだけです。`-tags offensive` のビルドに戻せば、そのまま再開します。
-- この変更を取り消すには、`cmd/kurogaki/main.go` の 1 行（`server.DefenseOnly = !offensiveBuild`）を外します。
+- この変更を取り消すには、`cmd/liminwall/main.go` の 1 行（`server.DefenseOnly = !offensiveBuild`）を外します。
 
 ## 限界
 

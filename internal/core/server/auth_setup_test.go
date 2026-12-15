@@ -70,7 +70,7 @@ func TestInitWithoutSetupTokenConfiguredRefuses(t *testing.T) {
 func TestNewSetupToken(t *testing.T) {
 	env := func(v string) func(string) string {
 		return func(k string) string {
-			if k == "KUROGAKI_SETUP_TOKEN" {
+			if k == "LIMINWALL_SETUP_TOKEN" {
 				return v
 			}
 			return ""
@@ -82,7 +82,7 @@ func TestNewSetupToken(t *testing.T) {
 		t.Errorf("from env: %q %v %v", got, fromEnv, err)
 	}
 	if _, _, err := newSetupToken(env("short")); err == nil {
-		t.Error("a short KUROGAKI_SETUP_TOKEN was accepted")
+		t.Error("a short LIMINWALL_SETUP_TOKEN was accepted")
 	}
 	a, fromEnv, err := newSetupToken(env(""))
 	b, _, _ := newSetupToken(env(""))
@@ -112,7 +112,7 @@ func TestLoopbackListen(t *testing.T) {
 // its own Host, so the API answers only to Hosts that cannot be rebound or that were configured.
 func TestHostGuard(t *testing.T) {
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	guard := HostGuard(next, ParseAllowedHosts(" Kurogaki.example.com. , proxy.example.net:443 ,"))
+	guard := HostGuard(next, ParseAllowedHosts(" Liminwall.example.com. , proxy.example.net:443 ,"))
 	for _, c := range []struct {
 		host, path string
 		want       int
@@ -122,7 +122,7 @@ func TestHostGuard(t *testing.T) {
 		{"[::1]:8787", "/api/tasks", 200},
 		{"192.168.1.5:8787", "/api/tasks", 200}, // an address cannot be rebound
 		{"app.localhost:8787", "/api/tasks", 200},
-		{"kurogaki.example.com", "/api/tasks", 200}, // configured, matched without case or trailing dot
+		{"liminwall.example.com", "/api/tasks", 200}, // configured, matched without case or trailing dot
 		{"Proxy.Example.Net", "/api/auth/login", 200},
 		{"attacker.example:8787", "/api/auth/login", 403},
 		{"attacker.example:8787", "/api/auth/init", 403},

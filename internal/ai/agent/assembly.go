@@ -8,7 +8,7 @@ import (
 	"runtime/debug"
 
 	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Elysia20220909/kurogaki/internal/ai/untrusted"
+	"github.com/Elysia20220909/liminwall/internal/ai/untrusted"
 )
 
 // DeferredInfo carries the deferred-tools wiring an agent needs to build its

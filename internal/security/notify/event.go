@@ -1,6 +1,6 @@
 package notify
 
-import "github.com/Elysia20220909/kurogaki/internal/core/locale"
+import "github.com/Elysia20220909/liminwall/internal/core/locale"
 
 // Snapshot 是 notification_events.snapshot 这一 JSONB 列的契约。写方是 db 层的
 // 漏洞落库事务，读方是 server 层的投递引擎与过滤匹配。定义放在本包是因为它是

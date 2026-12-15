@@ -15,7 +15,7 @@ import (
 	actool "github.com/Autumn-27/norma/tool"
 )
 
-// ファイルの道具（Read・Write・Edit・MultiEdit・LS・Glob・Grep）は、範囲の根で開く kurogaki の写し
+// ファイルの道具（Read・Write・Edit・MultiEdit・LS・Glob・Grep）は、範囲の根で開く liminwall の写し
 // （filetools）を使う（#201、#230）。norma の道具は名前で開き直すので、判定のあとにリンクへ差し替え
 // られると、範囲の外に届く。norma の Grep は、根の中のリンクもたどる。ここでは、norma の版が道具の
 // 組み立てに紛れ込まないことを、ソースの構文木から見張る。

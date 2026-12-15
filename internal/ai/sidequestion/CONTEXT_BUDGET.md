@@ -14,12 +14,12 @@
 - [OpenCode のセッション圧縮](https://github.com/anomalyco/opencode/blob/b3f1a96c6dd7adeb28b36dd11add1998fc84d67b/packages/core/src/session/compaction.ts): リクエスト全体を見積もり、出力・バッファを予約し、最近の内容にローリング要約を足し、ツールなしの要約リクエストを送ります。この実装は既定で、最近の予算 8000、要約の出力上限 4096 トークンを使います。
 - [OpenCode のオーバーフロー復旧](https://github.com/anomalyco/opencode/blob/b3f1a96c6dd7adeb28b36dd11add1998fc84d67b/packages/core/src/session/runner/llm.ts): アシスタントの出力がまだ始まっていないときだけオーバーフロー復旧を試し、復旧したあとの呼び出しは同じオーバーフロー復旧の経路に再び入りません。
 
-Kurogaki は、独立した出力予算、最近の内容とローリング要約、制限された復旧、という方式を参考にしました。norma v0.3.6 の構造化メッセージとツールの対合わせはそのまま保ち、Grok のテキスト抜粋方式はそのまま持ってこず、OpenCode のメインセッション圧縮イベントを Kurogaki のメイン transcript に記録することもしません。
+Liminwall は、独立した出力予算、最近の内容とローリング要約、制限された復旧、という方式を参考にしました。norma v0.3.6 の構造化メッセージとツールの対合わせはそのまま保ち、Grok のテキスト抜粋方式はそのまま持ってこず、OpenCode のメインセッション圧縮イベントを Liminwall のメイン transcript に記録することもしません。
 
 ## リクエスト予算と実行
 
 - メッセージは norma の方式をそのまま使い、内容ブロック単位で UTF-8 バイトを見積もり、4/3 の余裕を足します。ここにシステムプロンプト、ツール schema、メッセージ包装のオーバーヘッドを追加で数えます。この見積もりは、モデルの正確なトークン数ではありません。
-- ちょっと質問の出力は既定で最大 8192 トークンであり、メイン設定にすでに決まっている出力上限も超えません。サービス環境変数 `KUROGAKI_BTW_MAX_OUTPUT_TOKENS` で 256–32768 の範囲の上限を設定でき、製品の既定モデルやメイン作業のパラメータは変えません。
+- ちょっと質問の出力は既定で最大 8192 トークンであり、メイン設定にすでに決まっている出力上限も超えません。サービス環境変数 `LIMINWALL_BTW_MAX_OUTPUT_TOKENS` で 256–32768 の範囲の上限を設定でき、製品の既定モデルやメイン作業のパラメータは変えません。
 - 入力予算は、コンテキスト窓から出力上限と安全余裕を引いた値で、窓の大きさが分からないときはプラットフォーム既定の 200K を使います。安全余裕は窓の 5% で、最小 128 トークン、最大 8192 トークンです。
 - 成功した問答は、増える順番に従って一度に最大 20 組まで読み込みます。原文は最大 20 組まで残し、そのトークン予算は入力予算の 1/4 以内で、16K を超えません。
 - 予算を超えた問答はローリング要約に反映します。要約には出所の記録とコンテキスト時点を一緒に入れます。過去のアシスタント回答は新しいツール証拠と同じではないので、衝突があれば最も新しいメインスナップショットを優先します。
@@ -52,9 +52,9 @@ POST はリクエストを先に受け付けて返し、準備と圧縮はバッ
 
 ```sh
 go test -race ./sidequestion ./db ./server -run 'TestSide|TestCheckpoint|TestSnapshot|TestBuildRequest|TestService|TestMainSide|TestTaskArchive' -count=1
-go build ./cmd/kurogaki
+go build ./cmd/liminwall
 npx tsc --noEmit
 npm run build -- --webpack
 ```
 
-フロントエンドのプロダクションビルドは独立したコピーを使い、現在のプレビューの `.next` を上書きしないようにしました。候補サービスは `/private/tmp/kurogaki-btw-budget-candidate` にあり、`/private/tmp/kurogaki-btw-preview/kurogaki` へコピーして実行しました。元のバイナリは同じディレクトリの `kurogaki.before-context-budget` にバックアップしました。
+フロントエンドのプロダクションビルドは独立したコピーを使い、現在のプレビューの `.next` を上書きしないようにしました。候補サービスは `/private/tmp/liminwall-btw-budget-candidate` にあり、`/private/tmp/liminwall-btw-preview/liminwall` へコピーして実行しました。元のバイナリは同じディレクトリの `liminwall.before-context-budget` にバックアップしました。

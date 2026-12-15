@@ -1,6 +1,6 @@
 // Package locale は、バックエンドがユーザーに返す文言を日本語で返す。
 //
-// このリポジトリは日本語版である。以前の韓国語ロケール（KUROGAKI_LOCALE=ko）は廃止し、
+// このリポジトリは日本語版である。以前の韓国語ロケール（LIMINWALL_LOCALE=ko）は廃止し、
 // 未設定・ko・未知の値はすべて日本語に落とす。ウェブ UI の NEXT_PUBLIC_LOCALE も
 // 同じ既定（ja）で、対応するのは ja だけである。
 // 決定はプロセス起動時に一度だけ読む。パッケージ広域の変数
@@ -25,9 +25,9 @@ const (
 	JA Lang = "ja"
 )
 
-// current は KUROGAKI_LOCALE を読んでロケールを固定する。パッケージ var の初期化時
+// current は LIMINWALL_LOCALE を読んでロケールを固定する。パッケージ var の初期化時
 // （プロセス起動時）に一度だけ評価されるよう、sync.Once ではなく素の var にする。
-var current = resolve(os.Getenv("KUROGAKI_LOCALE"))
+var current = resolve(os.Getenv("LIMINWALL_LOCALE"))
 
 func resolve(v string) Lang {
 	// 日本語版では選択の余地はない。ko を含む未知の値も日本語に落とす。

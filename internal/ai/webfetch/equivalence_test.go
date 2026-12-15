@@ -17,7 +17,7 @@ import (
 
 	actool "github.com/Autumn-27/norma/tool"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/egresstest"
+	"github.com/Elysia20220909/liminwall/internal/containment/egresstest"
 )
 
 func TestMain(m *testing.M) { os.Exit(egresstest.Run(m)) }

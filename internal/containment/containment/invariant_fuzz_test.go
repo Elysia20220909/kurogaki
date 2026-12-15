@@ -298,12 +298,12 @@ func FuzzFromEnvBounds(f *testing.F) {
 	f.Add("+7", " 3", "-0", "1441", "007", "99999999999999999999")
 	f.Fuzz(func(t *testing.T, w, dn, c, rw, r, du string) {
 		env := map[string]string{
-			"KUROGAKI_CONTAINMENT_WINDOW_MIN":        w,
-			"KUROGAKI_CONTAINMENT_DENIALS":           dn,
-			"KUROGAKI_CONTAINMENT_COOLDOWN_MIN":      c,
-			"KUROGAKI_CONTAINMENT_REPEAT_WINDOW_MIN": rw,
-			"KUROGAKI_CONTAINMENT_REPEATS":           r,
-			"KUROGAKI_CONTAINMENT_DURING":            du,
+			"LIMINWALL_CONTAINMENT_WINDOW_MIN":        w,
+			"LIMINWALL_CONTAINMENT_DENIALS":           dn,
+			"LIMINWALL_CONTAINMENT_COOLDOWN_MIN":      c,
+			"LIMINWALL_CONTAINMENT_REPEAT_WINDOW_MIN": rw,
+			"LIMINWALL_CONTAINMENT_REPEATS":           r,
+			"LIMINWALL_CONTAINMENT_DURING":            du,
 		}
 		l, err := FromEnv(func(k string) string { return env[k] })
 		if err != nil {

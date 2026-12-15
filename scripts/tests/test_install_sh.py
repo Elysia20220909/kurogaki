@@ -27,14 +27,14 @@ def find_bash():
 
 class InstallShTests(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix="kurogaki-install-sh-")
+        temp = tempfile.TemporaryDirectory(prefix="liminwall-install-sh-")
         self.addCleanup(temp.cleanup)
         self.fakebin = Path(temp.name)
         self.docker_log = self.fakebin / "docker-calls.log"
-        self.write_command("uname", 'printf \'%s\\n\' "$KUROGAKI_TEST_UNAME"\n')
+        self.write_command("uname", 'printf \'%s\\n\' "$LIMINWALL_TEST_UNAME"\n')
         # command -v docker は通り、docker compose version は失敗する。案内の分岐まで進む。
         # 終了コードを die の 1 と分けるため 3 で終え、呼ばれた引数を記録する。
-        self.write_command("docker", 'printf \'%s\\n\' "$*" >> "$KUROGAKI_TEST_DOCKER_LOG"\nexit 3\n')
+        self.write_command("docker", 'printf \'%s\\n\' "$*" >> "$LIMINWALL_TEST_DOCKER_LOG"\nexit 3\n')
 
     def write_command(self, name, body):
         target = self.fakebin / name
@@ -51,8 +51,8 @@ class InstallShTests(unittest.TestCase):
             env={
                 **os.environ,
                 "PATH": str(self.fakebin) + os.pathsep + os.environ.get("PATH", ""),
-                "KUROGAKI_TEST_UNAME": uname,
-                "KUROGAKI_TEST_DOCKER_LOG": str(self.docker_log),
+                "LIMINWALL_TEST_UNAME": uname,
+                "LIMINWALL_TEST_DOCKER_LOG": str(self.docker_log),
             },
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

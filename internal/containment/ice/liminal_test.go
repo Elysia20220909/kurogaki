@@ -49,7 +49,7 @@ func TestLiminalDecoyPathsAndEndlessCorridorDeterminism(t *testing.T) {
 			t.Errorf("expected %q to match decoy catalog", p)
 		}
 	}
-	// Legitimate Kurogaki routes must NEVER match decoys.
+	// Legitimate Liminwall routes must NEVER match decoys.
 	for _, legit := range []string{
 		"/api/health", "/api/auth/login", "/api/tasks", "/api/ice/status",
 		"/api/ice/lockdown", "/api/ice/recover", "/api/settings", "/",

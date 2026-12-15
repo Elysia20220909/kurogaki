@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Configure only the separately created Kurogaki local lab Splunk instance.
+"""Configure only the separately created Liminwall local lab Splunk instance.
 
 No secrets are printed. This does not start Splunk or accept its license. First
 certificate trust requires an explicit option and a loopback management address;
@@ -27,11 +27,11 @@ import urllib.parse
 from uuid import UUID
 
 
-APP = "kurogaki_lab"
-INDEX = "kurogaki_lab"
-SEARCH_USER = "kurogaki_lab_search"
-SEARCH_ROLE = "kurogaki_lab_search"
-SAVED_SEARCH = "kurogaki_lab_crs_match_detection"
+APP = "liminwall_lab"
+INDEX = "liminwall_lab"
+SEARCH_USER = "liminwall_lab_search"
+SEARCH_ROLE = "liminwall_lab_search"
+SAVED_SEARCH = "liminwall_lab_crs_match_detection"
 ROOT = Path(__file__).resolve().parent
 
 
@@ -103,7 +103,7 @@ def parsed_url(url):
 
 def valid_certificate(der):
     """Check dates even when a self-signed exact leaf pin replaces PKI trust."""
-    descriptor, filename = tempfile.mkstemp(prefix="kurogaki-lab-certificate-", suffix=".pem")
+    descriptor, filename = tempfile.mkstemp(prefix="liminwall-lab-certificate-", suffix=".pem")
     try:
         with os.fdopen(descriptor, "w", encoding="ascii") as handle:
             handle.write(ssl.DER_cert_to_PEM_cert(der))
@@ -256,7 +256,7 @@ def saved_search_values(enabled_since=0):
     config.optionxform = str
     config.read(ROOT / "splunk/templates/savedsearches.conf", encoding="utf-8")
     values = dict(config[SAVED_SEARCH])
-    values["search"] = values["search"].replace("KUROGAKI_ENABLED_SINCE", f"{float(enabled_since):.6f}")
+    values["search"] = values["search"].replace("LIMINWALL_ENABLED_SINCE", f"{float(enabled_since):.6f}")
     return values
 
 
@@ -265,7 +265,7 @@ def configure_reader_role(client):
     values = {
         "capabilities": ["search", "rest_access_server_endpoints"],
         "imported_roles": "", "srchIndexesAllowed": INDEX,
-        "srchIndexesDefault": INDEX, "srchFilter": 'index="kurogaki_lab"',
+        "srchIndexesDefault": INDEX, "srchFilter": 'index="liminwall_lab"',
         "srchJobsQuota": "3", "cumulativeSrchJobsQuota": "3",
         "rtSrchJobsQuota": "0", "srchDiskQuota": "64",
     }
@@ -335,7 +335,7 @@ def remove_legacy_personal_copy(client, app_resource):
 
 def configure(client, state, *, connector_url):
     # Only named lab resources are changed; no production index or role is used.
-    # The default index stanza is owned by the mounted kurogaki_lab app. An
+    # The default index stanza is owned by the mounted liminwall_lab app. An
     # unqualified /services POST sees it on GET but cannot update its stanza.
     upsert(client, "/servicesNS/nobody/" + APP + "/data/indexes", INDEX, {
         "maxTotalDataSizeMB": "256", "maxDataSize": "16",
@@ -344,7 +344,7 @@ def configure(client, state, *, connector_url):
     configure_reader_role(client)
     upsert(client, "/services/authentication/users", SEARCH_USER, {
         "password": private_read(state / "splunk-search-password", minimum=24),
-        "roles": SEARCH_ROLE, "realname": "Kurogaki lab index search only",
+        "roles": SEARCH_ROLE, "realname": "Liminwall lab index search only",
         "force-change-pass": "0",
     })
     client.request("POST", "/services/data/inputs/http/http", {
@@ -356,19 +356,19 @@ def configure(client, state, *, connector_url):
     except ValueError:
         raise LabError("HEC 演習トークンは UUID 形式でなければなりません。既存の値は自動では置き換えません") from None
     hec_values = {
-        "index": INDEX, "indexes": INDEX, "sourcetype": "kurogaki:lab:audit",
+        "index": INDEX, "indexes": INDEX, "sourcetype": "liminwall:lab:audit",
         "disabled": "0", "useACK": "0",
     }
     # Splunk permits a caller-specified token on creation, but token values are
     # immutable through the ordinary update endpoint. Never rotate silently.
     hec_collection = "/services/data/inputs/http"
-    hec_resource = hec_collection + "/kurogaki_lab_audit"
+    hec_resource = hec_collection + "/liminwall_lab_audit"
     try:
         previous_hec = content(client.request("GET", hec_resource))
     except HTTPError as error:
         if error.status != 404:
             raise
-        client.request("POST", hec_collection, {"name": "kurogaki_lab_audit", "token": token, **hec_values})
+        client.request("POST", hec_collection, {"name": "liminwall_lab_audit", "token": token, **hec_values})
     else:
         if not hmac.compare_digest(str(previous_hec.get("token", "")).lower(), token.lower()):
             raise LabError("保存された HEC トークンと演習用 Splunk の設定が異なります。自動では置き換えません")
@@ -402,8 +402,8 @@ def configure(client, state, *, connector_url):
         "password_file": "splunk-search-password",
         "config": {
             "base_url": connector_url, "index": INDEX,
-            "audit_sourcetype": "kurogaki:lab:audit", "alert_sourcetype": "kurogaki:lab:alert",
-            "correlation_field": "kurogaki_verification_id", "action_field": "action",
+            "audit_sourcetype": "liminwall:lab:audit", "alert_sourcetype": "liminwall:lab:alert",
+            "correlation_field": "liminwall_verification_id", "action_field": "action",
             "tls_fingerprint": pin,
         },
     }
@@ -492,7 +492,7 @@ def main():
         readiness(args.hec_url, state / "splunk-hec.sha256", trust_new, deadline)
         reader = Client(args.url, pin, SEARCH_USER, private_read(state / "splunk-search-password", minimum=24))
         reader.request("GET", "/services/server/info")
-        reader.export('search index="kurogaki_lab" | head 1', "-5m", "now")
+        reader.export('search index="liminwall_lab" | head 1', "-5m", "now")
         print("Splunk 演習インデックス、検索アカウント、HEC、実際のアラートルールの設定が完了しました（認証情報はローカルファイルに保管）")
     elif args.command == "detection":
         set_detection(client, state, args.mode)

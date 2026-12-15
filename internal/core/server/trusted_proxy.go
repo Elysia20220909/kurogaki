@@ -7,17 +7,17 @@ import (
 	"net/netip"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // TrustedProxiesVar names the environment variable that lists the trusted reverse proxies.
-const TrustedProxiesVar = "KUROGAKI_TRUSTED_PROXIES"
+const TrustedProxiesVar = "LIMINWALL_TRUSTED_PROXIES"
 
 // TrustedProxies lists the reverse proxies whose X-Forwarded-For header the login limiter
 // believes. Empty, the default, means no forwarding header is read. Set once at startup.
 var TrustedProxies []netip.Prefix
 
-// ParseTrustedProxies reads KUROGAKI_TRUSTED_PROXIES: comma-separated IP addresses and CIDR
+// ParseTrustedProxies reads LIMINWALL_TRUSTED_PROXIES: comma-separated IP addresses and CIDR
 // ranges. An item that cannot be read is an error, not skipped: the operator would believe
 // the proxy is trusted while every client behind it still shares one login limit. A range
 // that covers every address (0.0.0.0/0, ::/0) is an error too: every client could then

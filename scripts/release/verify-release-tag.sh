@@ -33,8 +33,8 @@ if [ -f "$pgp_signers" ] && grep -q -- '-----BEGIN PGP PUBLIC KEY BLOCK-----' "$
 fi
 
 if [ "$has_ssh_signers" -eq 0 ] && [ "$has_pgp_signers" -eq 0 ]; then
-  if [ "${KUROGAKI_REQUIRE_SIGNED_TAG:-0}" = 1 ]; then
-    printf 'KUROGAKI_REQUIRE_SIGNED_TAG=1 but no allowed signers are registered in %s or %s.\n' "$signers" "$pgp_signers" >&2
+  if [ "${LIMINWALL_REQUIRE_SIGNED_TAG:-0}" = 1 ]; then
+    printf 'LIMINWALL_REQUIRE_SIGNED_TAG=1 but no allowed signers are registered in %s or %s.\n' "$signers" "$pgp_signers" >&2
     exit 1
   fi
   printf 'note: no release tag signers configured in %s or %s yet; skipping cryptographic tag check (register a maintainer key to enforce signed tags).\n' "$signers" "$pgp_signers" >&2
@@ -64,7 +64,7 @@ if [ "$has_pgp_signers" -eq 1 ]; then
     printf 'OpenPGP signers are configured in %s, but gpg is unavailable on PATH.\n' "$pgp_signers" >&2
     exit 1
   fi
-  tmp_gpg=$(mktemp -d "${TMPDIR:-/tmp}/kurogaki-gpg-verify.XXXXXX")
+  tmp_gpg=$(mktemp -d "${TMPDIR:-/tmp}/liminwall-gpg-verify.XXXXXX")
   chmod 700 "$tmp_gpg"
   GNUPGHOME="$tmp_gpg" gpg --batch --quiet --import "$pgp_signers" >/dev/null 2>&1
   if MSYS2_ENV_CONV_EXCL=GNUPGHOME GNUPGHOME="$tmp_gpg" git -c gpg.format=openpgp -c gpg.program=gpg verify-tag --raw "$tag" 2>"$tmp_gpg/raw.out" \

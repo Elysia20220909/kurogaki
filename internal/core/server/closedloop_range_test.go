@@ -26,8 +26,8 @@ func rangeProxyFixture(t *testing.T, upstream http.Handler) (*Server, func(strin
 	if err := os.WriteFile(file, []byte(testRangeBridgeToken+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KUROGAKI_RANGE_BRIDGE_URL", bridge.URL)
-	t.Setenv("KUROGAKI_RANGE_BRIDGE_TOKEN_FILE", file)
+	t.Setenv("LIMINWALL_RANGE_BRIDGE_URL", bridge.URL)
+	t.Setenv("LIMINWALL_RANGE_BRIDGE_TOKEN_FILE", file)
 	s := &Server{jwtKey: []byte("range-proxy-test-auth-key")}
 	token, err := signJWT(s.jwtKey)
 	if err != nil {
@@ -47,8 +47,8 @@ func rangeProxyFixture(t *testing.T, upstream http.Handler) (*Server, func(strin
 	return s, request
 }
 func TestClosedLoopRangeAuthenticationAndDisabled(t *testing.T) {
-	t.Setenv("KUROGAKI_RANGE_BRIDGE_URL", "")
-	t.Setenv("KUROGAKI_RANGE_BRIDGE_TOKEN_FILE", "")
+	t.Setenv("LIMINWALL_RANGE_BRIDGE_URL", "")
+	t.Setenv("LIMINWALL_RANGE_BRIDGE_TOKEN_FILE", "")
 	s := &Server{jwtKey: []byte("disabled-range-test-key")}
 	handler := s.Handler()
 	base := "/api/closed-loop/range"
@@ -170,14 +170,14 @@ func TestClosedLoopRangeBoundedResponseAndInvalidConfig(t *testing.T) {
 		t.Fatal("oversize response accepted", w.Code)
 	}
 	for _, bad := range []string{"ftp://bridge.invalid", "http://user:private@bridge.invalid", "http://bridge.invalid?token=secret", "http://bridge.invalid/other"} {
-		t.Setenv("KUROGAKI_RANGE_BRIDGE_URL", bad)
+		t.Setenv("LIMINWALL_RANGE_BRIDGE_URL", bad)
 		w := request("GET", "/api/closed-loop/range/status", "")
 		if w.Code != 200 || !strings.Contains(w.Body.String(), `"ready":false`) || strings.Contains(w.Body.String(), "private") {
 			t.Fatal("bad host config", w.Code, w.Body.String())
 		}
 	}
-	t.Setenv("KUROGAKI_RANGE_BRIDGE_URL", "http://bridge.invalid")
-	t.Setenv("KUROGAKI_RANGE_BRIDGE_TOKEN_FILE", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("LIMINWALL_RANGE_BRIDGE_URL", "http://bridge.invalid")
+	t.Setenv("LIMINWALL_RANGE_BRIDGE_TOKEN_FILE", filepath.Join(t.TempDir(), "missing"))
 	if w := request("POST", "/api/closed-loop/range/cycles", `{}`); w.Code != 409 {
 		t.Fatal("missing credential file accepted", w.Code)
 	}

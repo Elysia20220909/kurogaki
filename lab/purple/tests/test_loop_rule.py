@@ -18,13 +18,13 @@ class LoopRuleTests(unittest.TestCase):
     def test_search_and_alert_scope_are_fixed(self):
         settings = values(rule(), saved_name('test'), 1234)
         search = settings['search']
-        self.assertTrue(search.startswith('index="kurogaki_lab" sourcetype="kurogaki:lab:audit"'))
+        self.assertTrue(search.startswith('index="liminwall_lab" sourcetype="liminwall:lab:audit"'))
         self.assertIn('| fields _raw _time | spath', search)
         self.assertIn('target="purple-lab-target:8080"', search)
         self.assertIn('_time>=1234.000000', search)
         self.assertIn('"detection_engine","splunk_saved_search"', search)
-        self.assertEqual(settings['action.logevent.param.sourcetype'], 'kurogaki:lab:alert')
-        self.assertEqual(settings['action.logevent.param.index'], 'kurogaki_lab')
+        self.assertEqual(settings['action.logevent.param.sourcetype'], 'liminwall:lab:alert')
+        self.assertEqual(settings['action.logevent.param.index'], 'liminwall_lab')
         self.assertEqual(settings['cron_schedule'], '* * * * *')
 
     def test_saved_search_scheduler_adds_one_search_command(self):
@@ -33,7 +33,7 @@ class LoopRuleTests(unittest.TestCase):
         # creates `search search index=...`, filtering for the keyword search.
         saved = values(rule(), saved_name('test'), 1234)['search']
         actual_job = 'search ' + saved
-        self.assertTrue(actual_job.startswith('search index="kurogaki_lab"'))
+        self.assertTrue(actual_job.startswith('search index="liminwall_lab"'))
         self.assertFalse(actual_job.startswith('search search '))
 
     def test_injection_and_wildcards_are_literal_data(self):
@@ -46,7 +46,7 @@ class LoopRuleTests(unittest.TestCase):
         self.assertTrue(text.endswith(')))'))
 
     def test_identifiers_and_labels_cannot_be_detector_features(self):
-        for field in ('label', 'id', '_time', 'event_id', 'kurogaki_verification_id'):
+        for field in ('label', 'id', '_time', 'event_id', 'liminwall_verification_id'):
             r = rule(); r['any'][0]['all'][0]['field'] = field
             with self.subTest(field=field), self.assertRaises(LabError): validate(r)
         for value in ('AEGIS_VERIFY_demo', '36e1c3df-0f65-47cd-a8dc-966b66a05b67'):
@@ -62,7 +62,7 @@ class LoopRuleTests(unittest.TestCase):
     def test_rule_name_cannot_escape_managed_namespace(self):
         for name in ('../other', 'UPPER', '', 'x'*41, 'x|delete'):
             with self.assertRaises(LabError): saved_name(name)
-        self.assertEqual(saved_name('candidate-v1'), 'kurogaki_loop_candidate-v1')
+        self.assertEqual(saved_name('candidate-v1'), 'liminwall_loop_candidate-v1')
 
     def test_duplicate_json_keys_are_not_silently_overwritten(self):
         with self.assertRaises(LabError):

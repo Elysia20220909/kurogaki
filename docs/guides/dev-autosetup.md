@@ -22,12 +22,12 @@ PGBIN=/usr/lib/postgresql/16/bin bash scripts/dev/dev-autosetup.sh
   既存の所有者・権限を再帰的に変更しません。危険な権限、シンボリックリンク、秘密ファイルのハードリンクは拒否します。
 - PostgreSQL はループバックのみで待ち受け、TCPと専用Unixソケットの両方でSCRAM認証を要求します。
   パスワードなしで接続できないことも起動時に確認します。
-- DB管理用とアプリ用に別のランダムパスワードを生成します。アプリはDB所有者の `kurogaki` ロールを使い、
+- DB管理用とアプリ用に別のランダムパスワードを生成します。アプリはDB所有者の `liminwall` ロールを使い、
   PostgreSQLのスーパーユーザー権限・ロール作成権限・DB作成権限は与えません。
 - 管理者の初回設定には、バックエンドが求める初期設定のトークンを使います。スクリプトが専用のトークンを
-  `setup-token`（600）に作り、`KUROGAKI_SETUP_TOKEN` でバックエンドへ渡し、`/api/auth/init` の本文の `setup_token` で送ります。
+  `setup-token`（600）に作り、`LIMINWALL_SETUP_TOKEN` でバックエンドへ渡し、`/api/auth/init` の本文の `setup_token` で送ります。
   同じホストの別OSユーザーによる初期化の横取りを防ぐためです。トークンは標準出力にもバックエンドのログにも出しません。
-- `KUROGAKI_ADMIN_PASSWORD` が未指定なら初回だけ生成します。`admin-credentials.json` に保存してから初期化するため、
+- `LIMINWALL_ADMIN_PASSWORD` が未指定なら初回だけ生成します。`admin-credentials.json` に保存してから初期化するため、
   HTTP通信が中断しても同じ資格情報で再試行できます。パスワード・JWT・HTTP応答本文を標準出力へ表示しません。
   指定するパスワードは8文字以上、72バイト以内です。シェルの履歴に平文を残さない方法で渡してください。
 - 再実行時は保存済み資格情報を使います。既に設定済みで資格情報がない場合は初期化せず、ログイン未検証と明示します。
@@ -69,7 +69,7 @@ PGBIN=/usr/lib/postgresql/16/bin bash scripts/dev/dev-autosetup.sh
 
 ```sh
 python3 -m unittest discover -s scripts/tests -p test_dev_autosetup.py -v
-go test ./server -run 'Test(SetupTokenGatesInit|InitWithoutSetupTokenConfiguredRefuses)$' -count=1  # KUROGAKI_AUTH_TEST_PG_DSN が必要
+go test ./server -run 'Test(SetupTokenGatesInit|InitWithoutSetupTokenConfiguredRefuses)$' -count=1  # LIMINWALL_AUTH_TEST_PG_DSN が必要
 bash -n scripts/dev/dev-autosetup.sh
 sh -n scripts/dev/local-start.sh scripts/dev/local-test.sh start.sh
 ```
@@ -98,11 +98,11 @@ Docker互換テストは元の `local-start.sh` を2回実行し、資格情報�
 ## 2026-11-14 main に合わせた作り直しの検証記録
 
 - ベース: main の `1642a6b71ff8789e2e0657175f97f52c21634f0e`。上の修正（PR #11）のスクリプト・テスト・文書を取り込み、
-  Go 側の任意トークン（`KUROGAKI_BOOTSTRAP_TOKEN`）は捨てて、main の初期設定トークン（`KUROGAKI_SETUP_TOKEN`・本文の
+  Go 側の任意トークン（`LIMINWALL_BOOTSTRAP_TOKEN`）は捨てて、main の初期設定トークン（`LIMINWALL_SETUP_TOKEN`・本文の
   `setup_token`）に合わせました。指定パスワードの8文字未満を、初期化の前に断ります。
 - 実施: Python回帰テスト29件（LF で書き出した作業ツリー、WSL、Python 3.14）。
 - 実施: 実物での通し確認（WSL、PostgreSQL 18、ビルドしたバックエンド、ループバックのみ）。初回の実行と再実行が成功し、
-  TCP・ソケットともパスワードなしの接続が拒否されること、HBA が SCRAM のみであること、`kurogaki` ロールに
+  TCP・ソケットともパスワードなしの接続が拒否されること、HBA が SCRAM のみであること、`liminwall` ロールに
   スーパーユーザー・DB作成・ロール作成の権限がないこと、保存ファイルが600・保存先が700であること、
   標準出力とバックエンドのログにパスワード・トークンが出ないこと、再実行で資格情報が変わらないことを確認しました。
 - 未実施（UNTESTED）: `npm ci` と静的UIビルド（ネットワークが必要なため、仮の `index.html` を埋め込んで代用）、

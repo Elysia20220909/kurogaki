@@ -7,7 +7,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // finding_traffic.go の利用者に見える HTTP エラー応答の文言を日本語のまま保つ回帰防御

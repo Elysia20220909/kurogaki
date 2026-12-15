@@ -15,7 +15,7 @@ import (
 	"testing/quick"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/security/selfupdate"
+	"github.com/Elysia20220909/liminwall/internal/security/selfupdate"
 )
 
 // PR #18 (a4e980c): updateApply accepts ONLY when target matches the confirmed

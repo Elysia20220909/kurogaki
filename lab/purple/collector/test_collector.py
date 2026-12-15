@@ -16,9 +16,9 @@ VERIFICATION = "36e1c3df-0f65-47cd-a8dc-966b66a05b67"
 
 
 def audit(mode="ENABLED", status=403, intercepted=True, rule="1001001", headers=None):
-    headers = headers or f"X-Kurogaki-Verification-ID: {VERIFICATION}"
+    headers = headers or f"X-Liminwall-Verification-ID: {VERIFICATION}"
     message = (f'Message: Warning. Pattern match [file "/etc/modsecurity.d/lab.conf"] '
-               f'[line "8"] [id "{rule}"] [msg "Kurogaki lab FTP disclosure policy"]\n') if rule else ""
+               f'[line "8"] [id "{rule}"] [msg "Liminwall lab FTP disclosure policy"]\n') if rule else ""
     return ("--abc123-A--\n"
             "[10/Oct/2026:01:02:03 +0000] request-unique-id 172.18.0.1 50000 172.18.0.2 8080\n"
             "--abc123-B--\nGET /ftp/acquisitions.md?unused=1 HTTP/1.1\n"
@@ -72,7 +72,7 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(event["action"], "blocked")
         self.assertEqual(event["action_reason"], "modsecurity_intercepted_transaction")
         self.assertEqual(event["rule_ids"], ["1001001"])
-        self.assertEqual(event["kurogaki_verification_id"], VERIFICATION)
+        self.assertEqual(event["liminwall_verification_id"], VERIFICATION)
         self.assertEqual(event["timestamp"], "2026-10-10T01:02:03Z")
         self.assertEqual(event["path"], "/ftp/acquisitions.md")
         self.assertNotIn("response_complete", event)
@@ -112,12 +112,12 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(normalize_native(audit(mode="DETECTION_ONLY"))["action"], "unknown")
 
     def test_uuid_duplicate_or_invalid_is_not_correlated(self):
-        for headers in ("X-Kurogaki-Verification-ID: invalid",
-                        f"X-Kurogaki-Verification-ID: {VERIFICATION}\nX-Kurogaki-Verification-ID: {VERIFICATION}"):
+        for headers in ("X-Liminwall-Verification-ID: invalid",
+                        f"X-Liminwall-Verification-ID: {VERIFICATION}\nX-Liminwall-Verification-ID: {VERIFICATION}"):
             with self.subTest(headers=headers):
                 event = normalize_native(audit(headers=headers))
                 self.assertEqual(event["correlation_status"], "invalid")
-                self.assertNotIn("kurogaki_verification_id", event)
+                self.assertNotIn("liminwall_verification_id", event)
 
     def test_rule_meta_is_not_taken_from_escaped_user_text(self):
         value = audit(rule=None).replace(b'--abc123-H--\n', b'--abc123-H--\nMessage: matched value "[file \\"fake\\"] [line \\"8\\"] [id \\"1001001\\"]"\n')
@@ -141,7 +141,7 @@ class NativeTests(unittest.TestCase):
             list(native_frames(audit().split(b"--abc123-Z--")[0] + audit()))
 
     def test_header_and_raw_credentials_are_not_exported(self):
-        event = normalize_native(audit(headers=f"X-Kurogaki-Verification-ID: {VERIFICATION}\nAuthorization: test-synthetic-secret\nCookie: synthetic-cookie"))
+        event = normalize_native(audit(headers=f"X-Liminwall-Verification-ID: {VERIFICATION}\nAuthorization: test-synthetic-secret\nCookie: synthetic-cookie"))
         encoded = json.dumps(event)
         self.assertNotIn("test-synthetic-secret", encoded)
         self.assertNotIn("synthetic-cookie", encoded)
@@ -256,7 +256,7 @@ class PinTests(unittest.TestCase):
         self.assertEqual(len(self.received), 1)
         self.assertEqual(self.received[0][0], "Splunk synthetic-hec-unit-test-token")
         payload = json.loads(self.received[0][1])
-        self.assertEqual(payload["sourcetype"], "kurogaki:lab:audit")
+        self.assertEqual(payload["sourcetype"], "liminwall:lab:audit")
         self.assertEqual(payload["event"]["event_kind"], "audit")
         self.assertEqual(payload["source"], "modsecurity-native-audit")
         self.assertEqual(payload["source"], payload["event"]["source"])

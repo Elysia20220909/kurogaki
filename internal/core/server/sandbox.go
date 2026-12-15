@@ -5,8 +5,8 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // SandboxNet is the network the command runner is on (RFC 0004), or nil without a runner.

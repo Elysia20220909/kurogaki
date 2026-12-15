@@ -14,7 +14,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // pbtp18SettingsStore is an atomic in-memory PostgreSQL settings table stub
@@ -206,7 +206,7 @@ func TestPBTP18AuthInitConcurrentSingleWinner(t *testing.T) {
 
 		// Verify the stored hash matches the winner's password via /api/auth/login.
 		loginReq := func(pw string, ipIdx int) int {
-			body, _ := json.Marshal(map[string]string{"username": "Kurogaki", "password": pw})
+			body, _ := json.Marshal(map[string]string{"username": "Liminwall", "password": pw})
 			req := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(string(body)))
 			req.RemoteAddr = fmt.Sprintf("198.51.100.%d:12345", ipIdx+1)
 			w := httptest.NewRecorder()

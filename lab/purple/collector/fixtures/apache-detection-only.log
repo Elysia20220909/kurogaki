@@ -5,7 +5,7 @@ GET /ftp/acquisitions.md HTTP/1.1
 Accept-Encoding: identity
 Host: 127.0.0.1:18790
 User-Agent: Python-urllib/3.12
-X-Kurogaki-Verification-Id: 36e1c3df-0f65-47cd-a8dc-966b66a05b67
+X-Liminwall-Verification-Id: 36e1c3df-0f65-47cd-a8dc-966b66a05b67
 Connection: close
 
 --2065e364-F--
@@ -26,10 +26,10 @@ Vary: Accept-Encoding
 Connection: close
 
 --2065e364-H--
-Message: Warning. Pattern match "(?i)^/ftp(?:/|$)" at REQUEST_FILENAME. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf"] [line "8"] [id "1001001"] [msg "Kurogaki lab FTP disclosure policy"] [severity "WARNING"] [tag "kurogaki-lab/ftp-disclosure"]
+Message: Warning. Pattern match "(?i)^/ftp(?:/|$)" at REQUEST_FILENAME. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf"] [line "8"] [id "1001001"] [msg "Liminwall lab FTP disclosure policy"] [severity "WARNING"] [tag "liminwall-lab/ftp-disclosure"]
 Message: Warning. Pattern match "(?:^([\\d.]+|\\[[\\da-f:]+\\]|[\\da-f:]+)(:[\\d]+)?$)" at REQUEST_HEADERS:Host. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-920-PROTOCOL-ENFORCEMENT.conf"] [line "773"] [id "920350"] [msg "Host header is a numeric IP address"] [data "127.0.0.1:18790"] [severity "WARNING"] [ver "OWASP_CRS/4.30.0"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-protocol"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/PROTOCOL-ENFORCEMENT"] [tag "capec/1000/210/272"]
 Message: Warning. Unconditional match in SecAction. [file "/etc/modsecurity.d/owasp-crs/rules/RESPONSE-980-CORRELATION.conf"] [line "99"] [id "980170"] [msg "Anomaly Scores: (Inbound Scores: blocking=3, detection=3, per_pl=3-0-0-0, threshold=5) - (Outbound Scores: blocking=0, detection=0, per_pl=0-0-0-0, threshold=4) - (SQLI=0, XSS=0, RFI=0, LFI=0, RCE=0, PHPI=0, HTTP=0, SESS=0, COMBINED_SCORE=3)"] [ver "OWASP_CRS/4.30.0"] [tag "reporting"] [tag "OWASP_CRS"]
-Apache-Error: [file "apache2_util.c"] [line 286] [level 3] ModSecurity: Warning. Pattern match "(?i)^/ftp(?:/|$)" at REQUEST_FILENAME. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf"] [line "8"] [id "1001001"] [msg "Kurogaki lab FTP disclosure policy"] [severity "WARNING"] [tag "kurogaki-lab/ftp-disclosure"] [hostname "127.0.0.1"] [uri "/ftp/acquisitions.md"] [unique_id "synthetic-native-id"]
+Apache-Error: [file "apache2_util.c"] [line 286] [level 3] ModSecurity: Warning. Pattern match "(?i)^/ftp(?:/|$)" at REQUEST_FILENAME. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf"] [line "8"] [id "1001001"] [msg "Liminwall lab FTP disclosure policy"] [severity "WARNING"] [tag "liminwall-lab/ftp-disclosure"] [hostname "127.0.0.1"] [uri "/ftp/acquisitions.md"] [unique_id "synthetic-native-id"]
 Apache-Error: [file "apache2_util.c"] [line 286] [level 3] ModSecurity: Warning. Pattern match "(?:^([\\\\\\\\d.]+|\\\\\\\\[[\\\\\\\\da-f:]+\\\\\\\\]|[\\\\\\\\da-f:]+)(:[\\\\\\\\d]+)?$)" at REQUEST_HEADERS:Host. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-920-PROTOCOL-ENFORCEMENT.conf"] [line "773"] [id "920350"] [msg "Host header is a numeric IP address"] [data "127.0.0.1:18790"] [severity "WARNING"] [ver "OWASP_CRS/4.30.0"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-protocol"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/PROTOCOL-ENFORCEMENT"] [tag "capec/1000/210/272"] [hostname "127.0.0.1"] [uri "/ftp/acquisitions.md"] [unique_id "synthetic-native-id"]
 Apache-Error: [file "apache2_util.c"] [line 286] [level 3] ModSecurity: Warning. Unconditional match in SecAction. [file "/etc/modsecurity.d/owasp-crs/rules/RESPONSE-980-CORRELATION.conf"] [line "99"] [id "980170"] [msg "Anomaly Scores: (Inbound Scores: blocking=3, detection=3, per_pl=3-0-0-0, threshold=5) - (Outbound Scores: blocking=0, detection=0, per_pl=0-0-0-0, threshold=4) - (SQLI=0, XSS=0, RFI=0, LFI=0, RCE=0, PHPI=0, HTTP=0, SESS=0, COMBINED_SCORE=3)"] [ver "OWASP_CRS/4.30.0"] [tag "reporting"] [tag "OWASP_CRS"] [hostname "127.0.0.1"] [uri "/ftp/acquisitions.md"] [unique_id "synthetic-native-id"]
 Apache-Handler: proxy-server

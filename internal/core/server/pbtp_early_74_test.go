@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // Helper subprocess entrypoint used by TestPBTP74MCPChildEnvBlanksServerSecrets
@@ -514,10 +514,10 @@ func TestPBTP74CommandToolObeysBashDenyRules(t *testing.T) {
 
 func pbtp74IsSecretEnvKey(key string, keep map[string]bool) bool {
 	k := strings.ToUpper(key)
-	if k == "KUROGAKI_RUNNER_ADDR" {
+	if k == "LIMINWALL_RUNNER_ADDR" {
 		return false
 	}
-	if strings.HasPrefix(k, "KUROGAKI_") {
+	if strings.HasPrefix(k, "LIMINWALL_") {
 		return true
 	}
 	if keep[k] {
@@ -551,8 +551,8 @@ func TestPBTP74MCPChildEnvBlanksServerSecrets(t *testing.T) {
 
 	for trial := range 8 {
 		tag := fmt.Sprintf("T%d_%X", trial, rng.Uint32())
-		kurogakiVar := "KUROGAKI_PBTP74_" + tag
-		kurogakiVal := "sec-kurogaki-" + tag
+		liminwallVar := "LIMINWALL_PBTP74_" + tag
+		liminwallVal := "sec-liminwall-" + tag
 		sufVar := fmt.Sprintf("PBTP74_%s%s", tag, suffixes[trial%len(suffixes)])
 		sufVal := "sec-suf-" + tag
 		exactNames := []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "PGPASSWORD", "DATABASE_URL"}
@@ -563,17 +563,17 @@ func TestPBTP74MCPChildEnvBlanksServerSecrets(t *testing.T) {
 		ordinaryVar := "PBTP74_ORD_" + tag
 		ordinaryVal := "ord-val-" + tag
 
-		// MCP-configured variables (including secret-shaped and KUROGAKI_-prefixed names).
+		// MCP-configured variables (including secret-shaped and LIMINWALL_-prefixed names).
 		mcpSecretVar := fmt.Sprintf("PBTP74_MCP_%s_TOKEN", tag)
 		mcpSecretVal := "mcp-cfg-secret-" + tag
-		mcpKurogakiOverrideVal := "mcp-override-kurogaki-" + tag
+		mcpLiminwallOverrideVal := "mcp-override-liminwall-" + tag
 
-		t.Setenv(kurogakiVar, kurogakiVal)
+		t.Setenv(liminwallVar, liminwallVal)
 		t.Setenv(sufVar, sufVal)
 		t.Setenv(exactVar, exactVal)
 		t.Setenv(keptSecretVar, keptSecretVal)
 		t.Setenv(ordinaryVar, ordinaryVal)
-		t.Setenv("KUROGAKI_AGENT_ENV_KEEP", keptSecretVar+","+kurogakiVar)
+		t.Setenv("LIMINWALL_AGENT_ENV_KEEP", keptSecretVar+","+liminwallVar)
 
 		dumpFile := filepath.Join(dumpDir, fmt.Sprintf("env-%d.txt", trial))
 		configured := map[string]string{
@@ -581,8 +581,8 @@ func TestPBTP74MCPChildEnvBlanksServerSecrets(t *testing.T) {
 			mcpSecretVar:           mcpSecretVal,
 		}
 		if trial%2 == 1 {
-			// Also test MCP config overriding a server KUROGAKI_* secret name.
-			configured[kurogakiVar] = mcpKurogakiOverrideVal
+			// Also test MCP config overriding a server LIMINWALL_* secret name.
+			configured[liminwallVar] = mcpLiminwallOverrideVal
 		}
 
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -617,7 +617,7 @@ func TestPBTP74MCPChildEnvBlanksServerSecrets(t *testing.T) {
 			}
 		}
 
-		keepSet := map[string]bool{strings.ToUpper(keptSecretVar): true, strings.ToUpper(kurogakiVar): true}
+		keepSet := map[string]bool{strings.ToUpper(keptSecretVar): true, strings.ToUpper(liminwallVar): true}
 		checkSecretBlank := func(name, forbiddenVal string) {
 			if _, overridden := configured[name]; overridden {
 				return
@@ -633,7 +633,7 @@ func TestPBTP74MCPChildEnvBlanksServerSecrets(t *testing.T) {
 			}
 		}
 
-		checkSecretBlank(kurogakiVar, kurogakiVal) // KUROGAKI_* must be blanked even when listed in KEEP!
+		checkSecretBlank(liminwallVar, liminwallVal) // LIMINWALL_* must be blanked even when listed in KEEP!
 		checkSecretBlank(sufVar, sufVal)
 		checkSecretBlank(exactVar, exactVal)
 

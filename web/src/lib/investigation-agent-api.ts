@@ -37,7 +37,7 @@ export interface InvestigationAgentObservation {
   evidence_refs: string[] | null;
   alternatives: string[] | null;
   next_steps: string[] | null;
-  known_kurogaki: boolean;
+  known_liminwall: boolean;
 }
 
 export interface InvestigationAgentDecision {

@@ -16,7 +16,7 @@ PR_TEMPLATE = ".github/PULL_REQUEST_TEMPLATE.md"
 
 class CheckDocLinksTests(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix="kurogaki-doc-links-")
+        temp = tempfile.TemporaryDirectory(prefix="liminwall-doc-links-")
         self.addCleanup(temp.cleanup)
         self.repo = Path(temp.name)
         subprocess.run(["git", "init", "-q", str(self.repo)], check=True)

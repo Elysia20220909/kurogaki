@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/containment/ice"
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/containment/ice"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
-// Kurogaki ICE (RFC 0009) HTTP enforcement gate and management endpoints.
+// Liminwall ICE (RFC 0009) HTTP enforcement gate and management endpoints.
 // All endpoints sit behind requireAuth and are unreachable from agent tools or MCP.
 
 var errICELockdownActive = locale.T("ABSOLUTE ICE 発動中：システムは緊急封鎖されています。管理者が復旧を承認するまで操作できません")
@@ -41,7 +41,7 @@ func isICELockdownExemptPath(p string) bool {
 func (s *Server) iceGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.ice != nil && s.ice.IsLockedDown() && !isICELockdownExemptPath(r.URL.Path) {
-			w.Header().Set("X-Kurogaki-ICE-Level", "ABSOLUTE_ICE")
+			w.Header().Set("X-Liminwall-ICE-Level", "ABSOLUTE_ICE")
 			writeErr(w, http.StatusServiceUnavailable, errICELockdownActive)
 			return
 		}
@@ -155,7 +155,7 @@ func hasForwardingHeaders(r *http.Request) bool {
 }
 
 // observeProxyHeaders detects reverse-proxy forwarding headers arriving while
-// KUROGAKI_TRUSTED_PROXIES is empty and records the proxy peer IP so operators
+// LIMINWALL_TRUSTED_PROXIES is empty and records the proxy peer IP so operators
 // receive an immediate runtime warning in logs and the ICE console.
 func (s *Server) observeProxyHeaders(r *http.Request) {
 	if len(TrustedProxies) > 0 || !hasForwardingHeaders(r) {

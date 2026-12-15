@@ -376,7 +376,7 @@ class GhDevFastTests(unittest.TestCase):
         client = mod.GitHubClient("secret_tok", host="127.0.0.1", port=srv.api_port, use_https=False)
         self.addCleanup(client.close)
 
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt = _init_temp_git_repo(Path(tmp))
             srv.refs["refs/heads/main"] = _local_head(wt)
             (wt / "a.go").write_bytes(b"package a\r\n// v1\r\n")
@@ -435,7 +435,7 @@ class GhDevFastTests(unittest.TestCase):
         client = mod.GitHubClient("secret_tok", host="127.0.0.1", port=srv.api_port, use_https=False)
         self.addCleanup(client.close)
 
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt = _init_temp_git_repo(Path(tmp))
             srv.refs["refs/heads/main"] = _local_head(wt)
             (wt / "a.go").write_text("<<<<<<< HEAD\nfoo\n=======\nbar\n>>>>>>> other\n", encoding="utf-8")
@@ -455,7 +455,7 @@ class GhDevFastTests(unittest.TestCase):
         client = mod.GitHubClient("secret_tok", host="127.0.0.1", port=srv.api_port, use_https=False)
         self.addCleanup(client.close)
 
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt = _init_temp_git_repo(Path(tmp))
             # モックの main（1111…）は、作業ツリーの HEAD より先へ進んでいる。
             self.assertNotEqual(srv.refs["refs/heads/main"], _local_head(wt))
@@ -481,7 +481,7 @@ class GhDevFastTests(unittest.TestCase):
         client = mod.GitHubClient("secret_tok", host="127.0.0.1", port=srv.api_port, use_https=False)
         self.addCleanup(client.close)
 
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt = _init_temp_git_repo(Path(tmp))
             srv.refs["refs/heads/main"] = _local_head(wt)
             # ほかの人が、同じブランチへ別のコミットを積んでいる。
@@ -531,7 +531,7 @@ class GhDevFastTests(unittest.TestCase):
         srv = _MockGitHubServer()
         self.addCleanup(srv.close)
         client = self._client(srv)
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt, old, _new = self._stale_repo(tmp, srv)
             subprocess.run(["git", "checkout", "-q", "--detach", old], cwd=wt, check=True)
             (wt / "a.go").write_text("package a\n// one\n", encoding="utf-8")
@@ -549,7 +549,7 @@ class GhDevFastTests(unittest.TestCase):
         srv = _MockGitHubServer()
         self.addCleanup(srv.close)
         client = self._client(srv)
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt, old, _new = self._stale_repo(tmp, srv)
             subprocess.run(["git", "checkout", "-q", "--detach", old], cwd=wt, check=True)
             remote_head = "4444444444444444444444444444444444444444"
@@ -568,7 +568,7 @@ class GhDevFastTests(unittest.TestCase):
         srv = _MockGitHubServer()
         self.addCleanup(srv.close)
         client = self._client(srv)
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             w1 = Path(tmp) / "w1"
             w1.mkdir()
             _init_temp_git_repo(w1)
@@ -596,7 +596,7 @@ class GhDevFastTests(unittest.TestCase):
         srv = _MockGitHubServer()
         self.addCleanup(srv.close)
         client = self._client(srv)
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt, old, _new = self._stale_repo(tmp, srv)
             (wt / "a.go").write_text("package a\n// one\n", encoding="utf-8")
             mod.cmd_push_pr(client, "o", "r", worktree=wt, branch="feat/s4", message="one")
@@ -611,7 +611,7 @@ class GhDevFastTests(unittest.TestCase):
             self.assertEqual(len(_calls(srv, "createCommitOnBranch")), before)
 
     def test_push_pr_records_of_similar_branch_names_do_not_collide(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt = _init_temp_git_repo(Path(tmp))
             self.assertNotEqual(mod._manifest_path(wt, "feat/x"), mod._manifest_path(wt, "feat_x"))
 
@@ -619,7 +619,7 @@ class GhDevFastTests(unittest.TestCase):
         srv = _MockGitHubServer()
         self.addCleanup(srv.close)
         client = self._client(srv)
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt = _init_temp_git_repo(Path(tmp))
             (wt / "a.go").write_text("package a\n// stale edit\n", encoding="utf-8")
             task = {"worktree": str(wt), "branch": "feat/batch", "message": "m"}
@@ -646,7 +646,7 @@ class GhDevFastTests(unittest.TestCase):
         def to_mock(token: str) -> "mod.GitHubClient":
             return real_client(token, host="127.0.0.1", port=srv.api_port, use_https=False)
 
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt = _init_temp_git_repo(Path(tmp))
             (wt / "a.go").write_text("package a\n// stale edit\n", encoding="utf-8")
             argv = ["--repo", "o/r", "push-pr", "--worktree", str(wt), "--branch", "feat/cli", "--message", "m"]
@@ -663,18 +663,18 @@ class GhDevFastTests(unittest.TestCase):
         srv = _MockGitHubServer()
         self.addCleanup(srv.close)
         client = self._client(srv)
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt = _init_temp_git_repo(Path(tmp))
             srv.refs["refs/heads/main"] = _local_head(wt)
             # Windows の既定に近い設定。作業ツリーは CRLF、インデックスは LF になる。
             subprocess.run(["git", "config", "core.autocrlf", "true"], cwd=wt, check=True)
             (wt / "go.mod").write_bytes(b"module x\r\n\r\ngo 1.26\r\n")
-            (wt / "kurogaki.rules").write_bytes(b"alert tcp any any -> any any (sid:1;)\r\n")
+            (wt / "liminwall.rules").write_bytes(b"alert tcp any any -> any any (sid:1;)\r\n")
 
             mod.cmd_push_pr(client, "o", "r", worktree=wt, branch="feat/eol", message="eol")
             sent = _calls(srv, "createCommitOnBranch")[0]["payload"]["variables"]["input"]["fileChanges"]["additions"]
             got = {x["path"]: base64.b64decode(x["contents"]) for x in sent}
-            for rel in ("go.mod", "kurogaki.rules"):
+            for rel in ("go.mod", "liminwall.rules"):
                 staged = subprocess.run(
                     ["git", "cat-file", "blob", f":{rel}"], cwd=wt, check=True, capture_output=True
                 ).stdout
@@ -685,7 +685,7 @@ class GhDevFastTests(unittest.TestCase):
         srv = _MockGitHubServer()
         self.addCleanup(srv.close)
         client = self._client(srv)
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt = _init_temp_git_repo(Path(tmp))
             sub = wt / "sub"
             sub.mkdir()
@@ -704,7 +704,7 @@ class GhDevFastTests(unittest.TestCase):
         srv = _MockGitHubServer()
         self.addCleanup(srv.close)
         client = self._client(srv)
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             wt = _init_temp_git_repo(Path(tmp))
             srv.refs["refs/heads/main"] = _local_head(wt)
             (wt / "a.go").write_text("package a\n// x\n", encoding="utf-8")
@@ -717,7 +717,7 @@ class GhDevFastTests(unittest.TestCase):
         srv = _MockGitHubServer()
         self.addCleanup(srv.close)
         client = self._client(srv)
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             w1 = Path(tmp) / "w1"
             w1.mkdir()
             _init_temp_git_repo(w1)
@@ -734,7 +734,7 @@ class GhDevFastTests(unittest.TestCase):
 
     def test_save_manifest_reports_a_failed_write(self) -> None:
         """記録を書けないと、次の push が断られる。理由が分かるように、黙って失敗しない。"""
-        with tempfile.TemporaryDirectory(prefix="kurogaki-gh-fast-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="liminwall-gh-fast-") as tmp:
             blocker = Path(tmp) / "not-a-folder"
             blocker.write_text("x", encoding="utf-8")
             err = io.StringIO()

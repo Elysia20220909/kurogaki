@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // Scheduler drives P3 triggers: on each tick it fires due interval triggers and

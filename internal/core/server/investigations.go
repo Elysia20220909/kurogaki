@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 )
 
 type investigationRequest struct {
@@ -246,7 +246,7 @@ func (s *Server) runFindingInvestigation(w http.ResponseWriter, r *http.Request)
 func boundInvestigationMarkers(c *investigation.Collection, runs []db.InvestigationVerification) {
 	for i := range c.Events {
 		event := &c.Events[i]
-		if !event.KnownKurogaki {
+		if !event.KnownLiminwall {
 			continue
 		}
 		matched := false
@@ -257,13 +257,13 @@ func boundInvestigationMarkers(c *investigation.Collection, runs []db.Investigat
 			}
 		}
 		if !matched {
-			event.KnownKurogaki = false
-			c.Stats.KnownKurogaki--
+			event.KnownLiminwall = false
+			c.Stats.KnownLiminwall--
 			c.Stats.UnrecognizedMarkers++
 		}
 	}
-	if c.Stats.KnownKurogaki > 0 {
-		c.Warnings = append(c.Warnings, locale.T("Kurogaki の区別は、同じ脆弱性に登録された実行 ID と時間区間が一致することに基づきます。目印は認証手段ではないため、元のリクエスト・点検スケジュールと照らし合わせてください。"))
+	if c.Stats.KnownLiminwall > 0 {
+		c.Warnings = append(c.Warnings, locale.T("Liminwall の区別は、同じ脆弱性に登録された実行 ID と時間区間が一致することに基づきます。目印は認証手段ではないため、元のリクエスト・点検スケジュールと照らし合わせてください。"))
 	}
 }
 func investigationPreview(out *db.FindingInvestigation) *db.FindingInvestigation {

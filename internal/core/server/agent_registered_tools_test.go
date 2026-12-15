@@ -12,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/intercept"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/containment/intercept"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // registeredToolsFixture is a Server over the isolated database, with the approval gate wired
 // the way the running server wires it.
 func registeredToolsFixture(t *testing.T) *Server {
 	t.Helper()
-	dsn := os.Getenv("KUROGAKI_PG_DSN")
+	dsn := os.Getenv("LIMINWALL_PG_DSN")
 	if dsn == "" {
-		t.Skip("KUROGAKI_PG_DSN is required for isolated PostgreSQL integration tests")
+		t.Skip("LIMINWALL_PG_DSN is required for isolated PostgreSQL integration tests")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {
@@ -223,7 +223,7 @@ func TestMCPProcessDoesNotReceiveServerSecrets(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("runs a shell command")
 	}
-	t.Setenv("KUROGAKI_PG_DSN", "mcp-env-marker-dsn")
+	t.Setenv("LIMINWALL_PG_DSN", "mcp-env-marker-dsn")
 	t.Setenv("MCP_ENV_TEST_API_KEY", "mcp-env-marker-key")
 	dump := filepath.Join(t.TempDir(), "env")
 

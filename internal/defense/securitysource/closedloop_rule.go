@@ -17,9 +17,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/closedloop"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/closedloop"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 const ClosedLoopRuleEngine = "splunk-shadow-exact-contains-v1"
@@ -87,7 +87,7 @@ func closedLoopReservedField(f string, m investigation.Mapping) bool {
 		return true
 	}
 	for _, reserved := range []string{m.EventID, m.VerificationID, m.Timestamp, "id", "event_id",
-		"label", "ground_truth", "kurogaki_verification_id", "correlation_id", "request_uid",
+		"label", "ground_truth", "liminwall_verification_id", "correlation_id", "request_uid",
 		"audit_event_id", "alert_id", "_raw", "_time", "timestamp", "event_epoch",
 		"occurred_at", "baseline_alert_at", "candidate_alert_at", "alert_created_at",
 		"source", "host", "index", "sourcetype", "_cd", "_bkt", "splunk_server",

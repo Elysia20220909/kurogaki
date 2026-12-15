@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/quick"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/runner"
+	"github.com/Elysia20220909/liminwall/internal/containment/runner"
 )
 
 // PR #69: secretEnvKey classification and WithoutSecrets order/scrubbing property.
@@ -38,7 +38,7 @@ func TestShellEnvSecretClassificationAndWithoutSecretsProperty(t *testing.T) {
 	prop := func(seed int64) bool {
 		rng := rand.New(rand.NewSource(seed))
 
-		// Build a random keep list (may include KUROGAKI_* names to prove they stay secret).
+		// Build a random keep list (may include LIMINWALL_* names to prove they stay secret).
 		var keepEntries []string
 		keepMap := map[string]bool{}
 		keepCount := rng.Intn(4)
@@ -46,7 +46,7 @@ func TestShellEnvSecretClassificationAndWithoutSecretsProperty(t *testing.T) {
 			var name string
 			switch rng.Intn(3) {
 			case 0:
-				name = fmt.Sprintf("KUROGAKI_CUSTOM_%d", rng.Intn(10))
+				name = fmt.Sprintf("LIMINWALL_CUSTOM_%d", rng.Intn(10))
 			case 1:
 				name = fixedNames[rng.Intn(len(fixedNames))]
 			default:
@@ -63,7 +63,7 @@ func TestShellEnvSecretClassificationAndWithoutSecretsProperty(t *testing.T) {
 			if u == runner.AddrVar {
 				return false
 			}
-			if strings.HasPrefix(u, "KUROGAKI_") {
+			if strings.HasPrefix(u, "LIMINWALL_") {
 				return true
 			}
 			if keepMap[u] {
@@ -80,7 +80,7 @@ func TestShellEnvSecretClassificationAndWithoutSecretsProperty(t *testing.T) {
 			return false
 		}
 
-		// Construct a mixed environment slice of secret, kept, ordinary, KUROGAKI_*, runner.AddrVar, and malformed entries.
+		// Construct a mixed environment slice of secret, kept, ordinary, LIMINWALL_*, runner.AddrVar, and malformed entries.
 		n := 4 + rng.Intn(16)
 		env := make([]string, 0, n)
 		wantOut := make([]string, 0, n)
@@ -90,8 +90,8 @@ func TestShellEnvSecretClassificationAndWithoutSecretsProperty(t *testing.T) {
 			var key string
 			hasEq := true
 			switch rng.Intn(7) {
-			case 0: // KUROGAKI_* (must always be secret even if in keepMap)
-				key = randomCase(rng, fmt.Sprintf("KUROGAKI_CUSTOM_%d", rng.Intn(10)))
+			case 0: // LIMINWALL_* (must always be secret even if in keepMap)
+				key = randomCase(rng, fmt.Sprintf("LIMINWALL_CUSTOM_%d", rng.Intn(10)))
 				entry = key + "=val"
 			case 1: // runner.AddrVar (explicitly non-secret for relay)
 				key = randomCase(rng, runner.AddrVar)

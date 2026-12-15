@@ -54,7 +54,7 @@ def initialize(accept=False):
         save_json(STATE / 'terms-acceptance.json', {
             'accepted_at': datetime.now(timezone.utc).isoformat(),
             'terms': 'https://www.splunk.com/en_us/legal/splunk-general-terms.html',
-            'scope': 'local kurogaki-purple-lab Splunk instance',
+            'scope': 'local liminwall-purple-lab Splunk instance',
         })
     modefile = STATE / 'waf-mode'
     if not modefile.exists():
@@ -75,7 +75,7 @@ def initialize(accept=False):
 
 
 def compose(*args, capture=False):
-    cmd = ['docker', 'compose', '--project-name', 'kurogaki-purple-lab', '--env-file',
+    cmd = ['docker', 'compose', '--project-name', 'liminwall-purple-lab', '--env-file',
            str(STATE / 'compose.env'), '-f', str(COMPOSE), *args]
     return subprocess.run(cmd, cwd=ROOT, check=True, text=True,
                           capture_output=capture)
@@ -96,12 +96,12 @@ def start(accept=False):
     # this volume directory must be writable for Splunk's REST-created ACLs;
     # the shipped default.meta and app configuration remain read-only.
     compose('exec', '-T', '--user', '0', 'splunk', 'chown',
-            'splunk:splunk', '/opt/splunk/etc/apps/kurogaki_lab/metadata')
+            'splunk:splunk', '/opt/splunk/etc/apps/liminwall_lab/metadata')
     print('Splunk の初期化を待っています。Apple Silicon では初回の実行に時間がかかることがあります。', flush=True)
     bootstrap('configure', '--trust-local-new-instance')
     compose('up', '-d', 'collector')
     print('演習対象 http://localhost:18790 / Splunk http://localhost:18000')
-    print('次: ./scripts/lab/purple-lab.sh connect を実行し、新しい WAF 対象で Kurogaki 診断')
+    print('次: ./scripts/lab/purple-lab.sh connect を実行し、新しい WAF 対象で Liminwall 診断')
 
 
 def status():
@@ -146,12 +146,12 @@ def wait_for_waf():
     raise RuntimeError('モード変更後、WAF の準備ができていません。演習の状態を確認してください。')
 
 
-def kurogaki_request(path, data=None):
+def liminwall_request(path, data=None):
     key = (ROOT / '.local-runtime/jwt.key').read_bytes().strip()
     enc = lambda b: base64.urlsafe_b64encode(b).decode().rstrip('=')
     now = int(time.time())
     message = enc(b'{"alg":"HS256","typ":"JWT"}') + '.' + enc(json.dumps(
-        {'sub': 'Kurogaki', 'iat': now, 'exp': now + 120}).encode())
+        {'sub': 'Liminwall', 'iat': now, 'exp': now + 120}).encode())
     token = message + '.' + enc(hmac.new(key, message.encode(), hashlib.sha256).digest())
     req = urllib.request.Request('http://127.0.0.1:8787' + path,
         data=json.dumps(data).encode() if data is not None else None,
@@ -165,41 +165,41 @@ def connect():
     from bootstrap_splunk import Client
     pin = (STATE / 'splunk-management.sha256').read_text().strip()
     password = (STATE / 'splunk-search-password').read_text().strip()
-    client = Client('https://127.0.0.1:18089', pin, 'kurogaki_lab_search', password)
+    client = Client('https://127.0.0.1:18089', pin, 'liminwall_lab_search', password)
     client.request('GET', '/services/server/info')
     inspect = subprocess.run(['docker', 'inspect', '--format',
-       '{{json .NetworkSettings.Networks}}', 'kurogaki-local-kurogaki-1'],
+       '{{json .NetworkSettings.Networks}}', 'liminwall-local-liminwall-1'],
        check=True, capture_output=True, text=True)
-    if 'kurogaki-purple-lab-front' not in json.loads(inspect.stdout):
-        subprocess.run(['docker', 'network', 'connect', 'kurogaki-purple-lab-front',
-                        'kurogaki-local-kurogaki-1'], check=True)
-    sources = kurogaki_request('/api/purple/sources').get('sources', [])
+    if 'liminwall-purple-lab-front' not in json.loads(inspect.stdout):
+        subprocess.run(['docker', 'network', 'connect', 'liminwall-purple-lab-front',
+                        'liminwall-local-liminwall-1'], check=True)
+    sources = liminwall_request('/api/purple/sources').get('sources', [])
     matching = [s for s in sources if s.get('name') == 'ローカル Purple 演習用 Splunk']
     expected = {'base_url': 'https://purple-lab-splunk:8089',
-                'index': 'kurogaki_lab', 'audit_sourcetype': 'kurogaki:lab:audit',
-                'alert_sourcetype': 'kurogaki:lab:alert',
-                'correlation_field': 'kurogaki_verification_id', 'action_field': 'action',
+                'index': 'liminwall_lab', 'audit_sourcetype': 'liminwall:lab:audit',
+                'alert_sourcetype': 'liminwall:lab:alert',
+                'correlation_field': 'liminwall_verification_id', 'action_field': 'action',
                 'tls_fingerprint': pin}
     if not matching:
-        source = kurogaki_request('/api/purple/sources', {
+        source = liminwall_request('/api/purple/sources', {
             'name': 'ローカル Purple 演習用 Splunk', 'enabled': True,
             'config': expected,
-            'username': 'kurogaki_lab_search', 'password': password})
+            'username': 'liminwall_lab_search', 'password': password})
         source_id = source['id']
     else:
         if len(matching) != 1 or matching[0].get('config') != expected or not matching[0].get('enabled') or not matching[0].get('credential_set'):
             raise RuntimeError('同名の既存演習接続が現在の設定と異なります。接続管理で確認してください。')
         source_id = matching[0]['id']
-    if kurogaki_request(f'/api/purple/sources/{source_id}/test', {}).get('ok') is not True:
-        raise RuntimeError('Kurogaki で演習用 Splunk の接続確認に失敗しました。')
-    asset = kurogaki_request('/api/assets', {'assets': [{'type': 'service',
+    if liminwall_request(f'/api/purple/sources/{source_id}/test', {}).get('ok') is not True:
+        raise RuntimeError('Liminwall で演習用 Splunk の接続確認に失敗しました。')
+    asset = liminwall_request('/api/assets', {'assets': [{'type': 'service',
         'url': TARGET, 'page_title': 'Purple lab: Juice Shop via WAF'}]})
     rows = asset.get('results', [])
     if asset.get('errors') or len(rows) != 1 or rows[0].get('type') != 'service' or not str(rows[0].get('id', '')).isdigit() or int(rows[0]['id']) <= 0:
-        raise RuntimeError('演習 WAF 資産の登録に失敗しました。Kurogaki の資産一覧を確認してください。')
-    save_json(STATE / 'kurogaki-connection.json', {'source_id': source_id, 'target': TARGET,
+        raise RuntimeError('演習 WAF 資産の登録に失敗しました。Liminwall の資産一覧を確認してください。')
+    save_json(STATE / 'liminwall-connection.json', {'source_id': source_id, 'target': TARGET,
                'asset_result': asset})
-    print('Kurogaki に新しい演習用 Splunk 接続と WAF 資産を登録しました。source_id=', source_id)
+    print('Liminwall に新しい演習用 Splunk 接続と WAF 資産を登録しました。source_id=', source_id)
     print('新しい作業の点検対象:', TARGET, '（既存の脆弱性の対象は変更しません。）')
 
 
@@ -214,7 +214,7 @@ def export_logs(verification_id, start, end):
     if (last - first).total_seconds() > 86400 or last.timestamp() > time.time():
         raise RuntimeError('防御検証のエクスポートは、過去 24 時間以内の区間に分けてください。')
     client = Client('https://127.0.0.1:18089',
-        (STATE / 'splunk-management.sha256').read_text().strip(), 'kurogaki_lab_search',
+        (STATE / 'splunk-management.sha256').read_text().strip(), 'liminwall_lab_search',
         (STATE / 'splunk-search-password').read_text().strip())
     folder = EVIDENCE / ('export-' + identifier + '-' + str(int(time.time())))
     folder.mkdir(parents=True)
@@ -222,7 +222,7 @@ def export_logs(verification_id, start, end):
                 'exported_at': datetime.now(timezone.utc).isoformat(),
                 'completeness_confirmed': False, 'files': {}}
     for kind in ('audit', 'alert'):
-        search = f'search index=kurogaki_lab sourcetype="kurogaki:lab:{kind}" | fields _raw _time | spath | where kurogaki_verification_id="{identifier}" | head 10001'
+        search = f'search index=liminwall_lab sourcetype="liminwall:lab:{kind}" | fields _raw _time | spath | where liminwall_verification_id="{identifier}" | head 10001'
         rows, warnings = client.export(search, first.timestamp(), last.timestamp())
         if warnings or len(rows) > 10000:
             raise RuntimeError('Splunk のエクスポートに警告、またはイベント上限の超過があります。')

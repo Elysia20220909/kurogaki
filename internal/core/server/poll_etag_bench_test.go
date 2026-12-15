@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // Fixed polling scenario for the benchmarks: an owner task with 200 findings of
 // about 3.5 KB of evidence each, 100 intents, 100 edges and 500 token records,
 // inheriting from a source task with 50 findings and 30 finished intents.
-// Reproduce with a PostgreSQL in KUROGAKI_PG_DSN:
+// Reproduce with a PostgreSQL in LIMINWALL_PG_DSN:
 //
 //	go test -run '^$' -bench PollETag -benchtime 200x ./server/
 func seedPollScenario(tb testing.TB, f *pollFixture) {

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
 )
 
 // singleMsg 构造一条带引号与换行的单发消息。刻意用含 `"` 与 `\n` 的标题/摘要：
@@ -27,14 +27,14 @@ func singleMsg() Message {
 			Severity:  "high",
 			Summary:   "参数 id\n未过滤 导致注入",
 			Assets:    []string{"a.example.com", "b.example.com"},
-			DetailURL: "https://kurogaki.local/function/findings/detail?id=42",
+			DetailURL: "https://liminwall.local/function/findings/detail?id=42",
 		}},
 	}
 }
 
 // batchMsg 构造一批汇总消息。
 func batchMsg(n int) Message {
-	m := Message{Batch: true, WindowMinutes: 30, HomeURL: "https://kurogaki.local/function/findings"}
+	m := Message{Batch: true, WindowMinutes: 30, HomeURL: "https://liminwall.local/function/findings"}
 	for i := 0; i < n; i++ {
 		m.Items = append(m.Items, Item{
 			FindingID: int64(i + 1),
@@ -75,7 +75,7 @@ func TestDingTalkSendsActionCardWhenLinkPresent(t *testing.T) {
 			t.Fatalf("有回链时应发 actionCard，得到 %v", body["msgtype"])
 		}
 		card, _ := body["actionCard"].(map[string]any)
-		if card["singleURL"] != "https://kurogaki.local/function/findings/detail?id=42" {
+		if card["singleURL"] != "https://liminwall.local/function/findings/detail?id=42" {
 			t.Errorf("回链丢失: %v", card["singleURL"])
 		}
 	})
@@ -178,7 +178,7 @@ func TestFeishuCardStructureAndSign(t *testing.T) {
 			actions, _ := em["actions"].([]any)
 			for _, a := range actions {
 				am, _ := a.(map[string]any)
-				if am["url"] == "https://kurogaki.local/function/findings/detail?id=42" {
+				if am["url"] == "https://liminwall.local/function/findings/detail?id=42" {
 					foundButton = true
 				}
 			}
@@ -319,11 +319,11 @@ func TestWebhookValidateCatchesBadConfigEarly(t *testing.T) {
 }
 
 func TestEmailMessageIsWellFormed(t *testing.T) {
-	msg, err := buildEmailMessage("kurogaki@example.com", []string{"a@example.com", "b@example.com"}, singleMsg())
+	msg, err := buildEmailMessage("liminwall@example.com", []string{"a@example.com", "b@example.com"}, singleMsg())
 	if err != nil {
 		t.Fatalf("组装邮件失败: %v", err)
 	}
-	if !strings.HasPrefix(msg, "From: kurogaki@example.com\r\n") {
+	if !strings.HasPrefix(msg, "From: liminwall@example.com\r\n") {
 		t.Fatalf("From 头有误:\n%s", msg)
 	}
 	if !strings.Contains(msg, "To: a@example.com, b@example.com\r\n") {
@@ -369,7 +369,7 @@ func TestEmailEscapesStructuralInjection(t *testing.T) {
 			Severity:  "high",
 			Name:      `<script>alert(1)</script>`,
 			Summary:   "a & b > c",
-			DetailURL: `https://kurogaki.local/x?a="onmouseover=alert(1)`,
+			DetailURL: `https://liminwall.local/x?a="onmouseover=alert(1)`,
 		}},
 	}
 	html := htmlBody(m, 0)

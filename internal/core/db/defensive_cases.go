@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/locale"
-	"github.com/Elysia20220909/kurogaki/internal/defense/investigation"
+	"github.com/Elysia20220909/liminwall/internal/core/locale"
+	"github.com/Elysia20220909/liminwall/internal/defense/investigation"
 )
 
 var ErrDefensiveCaseNotFound = errors.New(locale.T("防御調査ケースが見つかりません"))
@@ -46,7 +46,7 @@ type DefensiveCaseSummary struct {
 	Scope              investigation.Scope `json:"scope"`
 	Summary            string              `json:"summary"`
 	ObservedCount      int                 `json:"observed_count"`
-	KnownKurogakiCount int                 `json:"known_kurogaki_count"`
+	KnownLiminwallCount int                 `json:"known_liminwall_count"`
 	Complete           bool                `json:"complete"`
 	CreatedAt          time.Time           `json:"created_at"`
 }
@@ -172,14 +172,14 @@ func (d *DB) ListDefensiveCases(ctx context.Context) (*DefensiveCaseOverview, er
 	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM defensive_cases`).Scan(&out.Total); err != nil {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id,COALESCE(finding_id,0),payload->>'title',payload->>'question',payload->>'source_kind',payload->'scope',payload#>>'{analysis,summary}',(payload#>>'{analysis,observed_count}')::int,(payload#>>'{analysis,known_kurogaki_count}')::int,(payload#>>'{collection,complete}')::boolean,created_at FROM defensive_cases ORDER BY id DESC LIMIT 100`)
+	rows, err := tx.QueryContext(ctx, `SELECT id,COALESCE(finding_id,0),payload->>'title',payload->>'question',payload->>'source_kind',payload->'scope',payload#>>'{analysis,summary}',(payload#>>'{analysis,observed_count}')::int,(payload#>>'{analysis,known_liminwall_count}')::int,(payload#>>'{collection,complete}')::boolean,created_at FROM defensive_cases ORDER BY id DESC LIMIT 100`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var item DefensiveCaseSummary
 		var scope []byte
-		if err = rows.Scan(&item.ID, &item.FindingID, &item.Title, &item.Question, &item.SourceKind, &scope, &item.Summary, &item.ObservedCount, &item.KnownKurogakiCount, &item.Complete, &item.CreatedAt); err != nil {
+		if err = rows.Scan(&item.ID, &item.FindingID, &item.Title, &item.Question, &item.SourceKind, &scope, &item.Summary, &item.ObservedCount, &item.KnownLiminwallCount, &item.Complete, &item.CreatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}

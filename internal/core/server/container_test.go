@@ -20,7 +20,7 @@ func repoFile(t *testing.T, name string) string {
 }
 
 // エージェントのコマンドはコンテナの中で動く。root のままだと /app の実行ファイルや
-// kurogaki.new を書き換えられ、次の起動でそのまま実行される（selfupdate.Bootstrap）。
+// liminwall.new を書き換えられ、次の起動でそのまま実行される（selfupdate.Bootstrap）。
 func TestLocalContainerDoesNotRunAsRoot(t *testing.T) {
 	dockerfile := repoFile(t, filepath.Join("deploy", "docker", "Dockerfile.local"))
 	runtime := dockerfile[strings.LastIndex(dockerfile, "\nFROM "):]
@@ -34,7 +34,7 @@ func TestLocalContainerDoesNotRunAsRoot(t *testing.T) {
 
 	compose := repoFile(t, filepath.Join("deploy", "compose", "local.yml"))
 	for _, needle := range []string{
-		`user: "${KUROGAKI_UID:-1000}:${KUROGAKI_GID:-1000}"`,
+		`user: "${LIMINWALL_UID:-1000}:${LIMINWALL_GID:-1000}"`,
 		"cap_drop: [ALL]",
 		// ping は cap_net_raw 付きのファイルで、上限の集合に無いと実行そのものが拒否される。
 		"cap_add: [NET_RAW]",
@@ -46,8 +46,8 @@ func TestLocalContainerDoesNotRunAsRoot(t *testing.T) {
 	}
 
 	// 起動スクリプトは、ホストの利用者の UID を渡す（data/ と jwt.key を読み書きできるように）。
-	if start := repoFile(t, filepath.Join("scripts", "dev", "local-start.sh")); !strings.Contains(start, "KUROGAKI_UID") {
-		t.Error("scripts/local-start.sh が KUROGAKI_UID を渡していません")
+	if start := repoFile(t, filepath.Join("scripts", "dev", "local-start.sh")); !strings.Contains(start, "LIMINWALL_UID") {
+		t.Error("scripts/local-start.sh が LIMINWALL_UID を渡していません")
 	}
 }
 
@@ -71,12 +71,12 @@ func TestInstallScriptsHaveSafeDefaults(t *testing.T) {
 	}
 
 	// 第三者のイメージは、運用者が名前（とダイジェスト）を指定したときだけ取得する。
-	if compose := repoFile(t, "docker-compose.yml"); strings.Contains(compose, "ghcr.io/elysia20220909/kurogaki") || !strings.Contains(compose, "image: ${KUROGAKI_IMAGE:?") {
+	if compose := repoFile(t, "docker-compose.yml"); strings.Contains(compose, "ghcr.io/elysia20220909/liminwall") || !strings.Contains(compose, "image: ${LIMINWALL_IMAGE:?") {
 		t.Error("docker-compose.yml が、指定なしで上流のイメージを取得します")
 	}
 	for _, name := range []string{"install.sh", "update.sh"} {
-		if script := repoFile(t, name); !strings.Contains(script, `"${KUROGAKI_IMAGE:-}"`) || strings.Contains(script, "docker compose pull || true") {
-			t.Errorf("%s が、KUROGAKI_IMAGE の指定を確かめずにイメージを取得します", name)
+		if script := repoFile(t, name); !strings.Contains(script, `"${LIMINWALL_IMAGE:-}"`) || strings.Contains(script, "docker compose pull || true") {
+			t.Errorf("%s が、LIMINWALL_IMAGE の指定を確かめずにイメージを取得します", name)
 		}
 	}
 }
@@ -234,8 +234,8 @@ func TestTaskContainersRequireTokenOnBrowserRunner(t *testing.T) {
 	const overlay = "deploy/compose/launcher-browser-runner.yml"
 
 	start := repoFile(t, filepath.Join("scripts", "dev", "local-start.sh"))
-	taskBlock := extractShellIfBlock(t, start, `if [ "${KUROGAKI_TASK_CONTAINERS:-}" = 1 ]; then`)
-	browserBlock := extractShellIfBlock(t, taskBlock, `if [ "${KUROGAKI_BROWSER_RUNNER:-}" = 1 ]; then`)
+	taskBlock := extractShellIfBlock(t, start, `if [ "${LIMINWALL_TASK_CONTAINERS:-}" = 1 ]; then`)
+	browserBlock := extractShellIfBlock(t, taskBlock, `if [ "${LIMINWALL_BROWSER_RUNNER:-}" = 1 ]; then`)
 
 	launcherPos := strings.Index(taskBlock, "-f deploy/compose/launcher.yml")
 	if launcherPos < 0 {
@@ -243,7 +243,7 @@ func TestTaskContainersRequireTokenOnBrowserRunner(t *testing.T) {
 	}
 	overlayPos := strings.Index(taskBlock, "-f "+overlay)
 	if overlayPos < 0 || !strings.Contains(browserBlock, "-f "+overlay) {
-		t.Fatalf("scripts/dev/local-start.sh does not add %s inside KUROGAKI_BROWSER_RUNNER=1 within KUROGAKI_TASK_CONTAINERS=1", overlay)
+		t.Fatalf("scripts/dev/local-start.sh does not add %s inside LIMINWALL_BROWSER_RUNNER=1 within LIMINWALL_TASK_CONTAINERS=1", overlay)
 	}
 	if overlayPos < launcherPos {
 		t.Errorf("%s must come after deploy/compose/launcher.yml so its browser-runner entrypoint wins", overlay)
@@ -251,7 +251,7 @@ func TestTaskContainersRequireTokenOnBrowserRunner(t *testing.T) {
 	for _, needle := range []string{
 		".local-runtime/browser-runner-auth/token",
 		"chmod 600 .local-runtime/browser-runner-auth/token",
-		`chown -R "$KUROGAKI_UID:$KUROGAKI_GID" .local-runtime/browser-runner-auth`,
+		`chown -R "$LIMINWALL_UID:$LIMINWALL_GID" .local-runtime/browser-runner-auth`,
 	} {
 		if !strings.Contains(browserBlock, needle) {
 			t.Errorf("scripts/dev/local-start.sh browser-runner block is missing %q", needle)
@@ -265,26 +265,26 @@ func TestTaskContainersRequireTokenOnBrowserRunner(t *testing.T) {
 	overlayCompose := repoFile(t, overlay)
 	overlayBrowserSvc := extractComposeServiceBlock(t, overlay, overlayCompose, "browser-runner")
 	overlayEntrypoint := parseComposeEntrypoint(t, overlay, overlayBrowserSvc)
-	wantEntrypoint := append(append([]string(nil), baseEntrypoint...), "-token-file", "/run/kurogaki-browser-runner/token")
+	wantEntrypoint := append(append([]string(nil), baseEntrypoint...), "-token-file", "/run/liminwall-browser-runner/token")
 	if !reflect.DeepEqual(overlayEntrypoint, wantEntrypoint) {
 		t.Errorf("%s browser-runner entrypoint = %q, want exact base + token-file %q", overlay, overlayEntrypoint, wantEntrypoint)
 	}
-	if !strings.Contains(overlayBrowserSvc, "../../.local-runtime/browser-runner-auth:/run/kurogaki-browser-runner:ro") {
-		t.Errorf("%s browser-runner must mount ./.local-runtime/browser-runner-auth:/run/kurogaki-browser-runner:ro", overlay)
+	if !strings.Contains(overlayBrowserSvc, "../../.local-runtime/browser-runner-auth:/run/liminwall-browser-runner:ro") {
+		t.Errorf("%s browser-runner must mount ./.local-runtime/browser-runner-auth:/run/liminwall-browser-runner:ro", overlay)
 	}
-	for _, forbidden := range []string{"/.local-runtime/runner-auth", "/.local-runtime/launcher-auth", "/run/kurogaki-runner", "/run/kurogaki-launcher"} {
+	for _, forbidden := range []string{"/.local-runtime/runner-auth", "/.local-runtime/launcher-auth", "/run/liminwall-runner", "/run/liminwall-launcher"} {
 		if strings.Contains(overlayBrowserSvc, forbidden) {
 			t.Errorf("%s browser-runner must NOT reference %q (must keep token isolated from shared runner)", overlay, forbidden)
 		}
 	}
 
-	overlayKurogakiSvc := extractComposeServiceBlock(t, overlay, overlayCompose, "kurogaki")
+	overlayLiminwallSvc := extractComposeServiceBlock(t, overlay, overlayCompose, "liminwall")
 	for _, needle := range []string{
-		"KUROGAKI_BROWSER_RUNNER_TOKEN_FILE: /run/kurogaki-browser-runner/token",
-		"../../.local-runtime/browser-runner-auth:/run/kurogaki-browser-runner:ro",
+		"LIMINWALL_BROWSER_RUNNER_TOKEN_FILE: /run/liminwall-browser-runner/token",
+		"../../.local-runtime/browser-runner-auth:/run/liminwall-browser-runner:ro",
 	} {
-		if !strings.Contains(overlayKurogakiSvc, needle) {
-			t.Errorf("%s kurogaki service is missing %q", overlay, needle)
+		if !strings.Contains(overlayLiminwallSvc, needle) {
+			t.Errorf("%s liminwall service is missing %q", overlay, needle)
 		}
 	}
 }

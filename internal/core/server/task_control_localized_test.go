@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
 )
 
 // task_control.go のタスク・意図の制御 API エラー応答を日本語のまま維持する回帰防御テストである。

@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/Autumn-27/norma/llm"
-	"github.com/Elysia20220909/kurogaki/internal/core/db"
-	"github.com/Elysia20220909/kurogaki/internal/defense/securitysource"
+	"github.com/Elysia20220909/liminwall/internal/core/db"
+	"github.com/Elysia20220909/liminwall/internal/defense/securitysource"
 )
 
 func fileExecutionAPIInput(t *testing.T, s *Server, fid int64) db.DefenseExecutionInput {
@@ -94,8 +94,8 @@ func TestPurpleUploadAPIEvidenceDiagnosisHistoryAndExport(t *testing.T) {
 	// PostgreSQL stores microseconds; use the persisted execution boundaries.
 	start, finish = *e.Retest.StartedAt, *e.Retest.FinishedAt
 	eventTime := start.Add(5 * time.Second).Format(time.RFC3339Nano)
-	auditRaw := fmt.Sprintf(`{"id":"audit-1","timestamp":%q,"kurogaki_verification_id":%q,"action":"allowed","large_number":9007199254740993}`, eventTime, e.CorrelationID)
-	alertRaw := fmt.Sprintf(`[{"id":"alert-1","timestamp":%q,"kurogaki_verification_id":%q,"rule_id":"test-detector"}]`, eventTime, e.CorrelationID)
+	auditRaw := fmt.Sprintf(`{"id":"audit-1","timestamp":%q,"liminwall_verification_id":%q,"action":"allowed","large_number":9007199254740993}`, eventTime, e.CorrelationID)
+	alertRaw := fmt.Sprintf(`[{"id":"alert-1","timestamp":%q,"liminwall_verification_id":%q,"rule_id":"test-detector"}]`, eventTime, e.CorrelationID)
 	input := securitysource.FileUpload{AuditFile: securitysource.UploadFile{Name: "audit.jsonl", Content: auditRaw}, AlertFile: &securitysource.UploadFile{Name: "alerts.json", Content: alertRaw}, CoverageStart: start.Add(-30 * time.Second), CoverageEnd: finish.Add(time.Minute), CoverageComplete: true}
 	post := func(input securitysource.FileUpload) db.DefenseAssessment {
 		t.Helper()

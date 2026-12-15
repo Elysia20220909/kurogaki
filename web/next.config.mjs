@@ -16,9 +16,9 @@ const nextConfig = {
   turbopack: { root: fileURLToPath(new URL(".", import.meta.url)) },
   reactCompiler: true,
   // 開発時に /_next/* や HMR へのアクセスを許可するオリジン。
-  // 既定はローカルホストとプライベート LAN 帯のみに制限し、KUROGAKI_ALLOWED_DEV_ORIGINS（カンマ区切り）で上書きできる。
-  allowedDevOrigins: process.env.KUROGAKI_ALLOWED_DEV_ORIGINS
-    ? process.env.KUROGAKI_ALLOWED_DEV_ORIGINS.split(",")
+  // 既定はローカルホストとプライベート LAN 帯のみに制限し、LIMINWALL_ALLOWED_DEV_ORIGINS（カンマ区切り）で上書きできる。
+  allowedDevOrigins: process.env.LIMINWALL_ALLOWED_DEV_ORIGINS
+    ? process.env.LIMINWALL_ALLOWED_DEV_ORIGINS.split(",")
         .map((s) => s.trim())
         .filter(Boolean)
     : ["localhost", "127.0.0.1", "192.168.*.*", "10.*.*.*", ...private172DevOrigins],
@@ -26,8 +26,8 @@ const nextConfig = {
     removeConsole: process.env.NODE_ENV === "production",
   },
   // CI の web ジョブは、型検査を `next typegen` のあとの tsc で 1 回だけ行い（ビルドが作る経路の型も含む）、
-  // ビルドの中の型検査を KUROGAKI_SKIP_BUILD_TYPECHECK=1 で飛ばす。手元と Docker のビルドでは、これまでどおり検査する。
-  typescript: { ignoreBuildErrors: process.env.KUROGAKI_SKIP_BUILD_TYPECHECK === "1" },
+  // ビルドの中の型検査を LIMINWALL_SKIP_BUILD_TYPECHECK=1 で飛ばす。手元と Docker のビルドでは、これまでどおり検査する。
+  typescript: { ignoreBuildErrors: process.env.LIMINWALL_SKIP_BUILD_TYPECHECK === "1" },
   ...(isExport
     ? {
         // 纯静态导出：无 Node 运行时；图片不经优化；每个路由产出 <route>/index.html。

@@ -29,7 +29,7 @@ MAX_BATCH = 100
 PART = re.compile(rb"^--([A-Za-z0-9]+)-([A-Z])--\r?\n", re.MULTILINE)
 START = re.compile(rb"^--([A-Za-z0-9]+)-A--\r?\n", re.MULTILINE)
 RULE_META = re.compile(r'(?<!\\)\[file "(?:\\.|[^"\\])*"\]\s+\[line "\d+"\]\s+\[id "(\d+)"\]')
-SCOPE = "kurogaki-purple-lab-modsecurity"
+SCOPE = "liminwall-purple-lab-modsecurity"
 
 
 def utc_now():
@@ -112,14 +112,14 @@ def normalize_native(raw, default_target="purple-lab-target:8080"):
             raise EvidenceError("native request headers are malformed")
         headers.setdefault(name.lower(), []).append(value.strip())
 
-    verification_values = headers.get("x-kurogaki-verification-id", [])
+    verification_values = headers.get("x-liminwall-verification-id", [])
     correlation = {"correlation_status": "missing" if not verification_values else "invalid"}
     if len(verification_values) == 1:
         try:
             candidate = verification_values[0]
             canonical = str(UUID(candidate))
             if candidate.lower() == canonical:
-                correlation = {"correlation_status": "valid", "kurogaki_verification_id": canonical}
+                correlation = {"correlation_status": "valid", "liminwall_verification_id": canonical}
         except (ValueError, AttributeError):
             pass
 
@@ -179,7 +179,7 @@ def normalize_native(raw, default_target="purple-lab-target:8080"):
                     rule_ids.append(rule_id)
     digest = hashlib.sha256(raw).hexdigest()
     return {
-        "id": str(uuid5(NAMESPACE_URL, "kurogaki-purple-lab-native:" + digest)),
+        "id": str(uuid5(NAMESPACE_URL, "liminwall-purple-lab-native:" + digest)),
         "timestamp": timestamp.isoformat().replace("+00:00", "Z"), "timestamp_basis": timestamp_basis,
         "audit_header_timestamp": header_timestamp.isoformat().replace("+00:00", "Z"),
         "request_uid": header.group(2), "source_ip": header.group(3),
@@ -228,7 +228,7 @@ class PinnedHEC:
     notAfter. No credential is sent on the anonymous discovery connection.
     """
 
-    def __init__(self, url, token_file, pin_file, index="kurogaki_lab"):
+    def __init__(self, url, token_file, pin_file, index="liminwall_lab"):
         parsed = urlsplit(url)
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
             raise ValueError("HEC URL must be an HTTPS endpoint without URL credentials")
@@ -291,8 +291,8 @@ class PinnedHEC:
                 "time": datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00")).timestamp(),
                 # Keep indexed metadata and raw event source identical so
                 # explicit JSON extraction cannot create conflicting values.
-                "host": "kurogaki-purple-lab", "source": event["source"],
-                "sourcetype": "kurogaki:lab:audit", "index": self.index, "event": event,
+                "host": "liminwall-purple-lab", "source": event["source"],
+                "sourcetype": "liminwall:lab:audit", "index": self.index, "event": event,
             }, ensure_ascii=False, separators=(",", ":")) for event in events).encode()
             connection.request("POST", self.path, body=body, headers={
                 "Authorization": "Splunk " + token, "Content-Type": "application/json",
@@ -420,7 +420,7 @@ def main():
         os.environ.get("SPLUNK_HEC_URL", "https://purple-lab-splunk:8088/services/collector/event"),
         os.environ.get("SPLUNK_HEC_TOKEN_FILE", "/run/lab-secrets/hec-token"),
         os.environ.get("SPLUNK_HEC_PIN_FILE", "/run/lab-secrets/splunk-hec.sha256"),
-        os.environ.get("SPLUNK_INDEX", "kurogaki_lab"),
+        os.environ.get("SPLUNK_INDEX", "liminwall_lab"),
     )
     collector = Collector(directory, os.environ.get("MODSEC_AUDIT_PATH", "/logs/modsec_audit.log"),
                           os.environ.get("TARGET", "purple-lab-target:8080"), hec)

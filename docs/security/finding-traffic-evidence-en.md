@@ -91,10 +91,10 @@ Archive v3 collects snapshots and bodies according to the vulnerability-binding 
 
 ## Verification and boundaries
 
-Each test package has its own freshly created PostgreSQL test database, specified via `KUROGAKI_PG_DSN`, so that leftover task/model fixtures do not trigger background execution. Run the full test suite of the relevant packages and confirm that no test was skipped because of missing configuration:
+Each test package has its own freshly created PostgreSQL test database, specified via `LIMINWALL_PG_DSN`, so that leftover task/model fixtures do not trigger background execution. Run the full test suite of the relevant packages and confirm that no test was skipped because of missing configuration:
 
 ```sh
-# Set KUROGAKI_PG_DSN to the relevant isolated test database before running each package. If the explicit setting fails, it must raise an error.
+# Set LIMINWALL_PG_DSN to the relevant isolated test database before running each package. If the explicit setting fails, it must raise an error.
 go test ./<package> -count=1
 go test -race -p 1 ./evidence ./db ./agent ./server -run 'TestEvidence|TestFindingTraffic|TestFindingEvidence|TestReportFindingAtomicContract|TestTaskArchive'
 ```

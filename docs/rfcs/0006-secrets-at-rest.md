@@ -1,6 +1,6 @@
 # RFC 0006：保存している秘密を暗号化する
 
-- 状態：実装完了（2026-12-10）。第 1 段階（鍵の分離・LLM API キー・ログ接続認証情報・鍵の置き場所）、第 2 段階（検索 API キー・通知チャネル設定）、第 3 段階（MCP サーバー環境変数/ヘッダー・出口プロキシ・`llm_profiles.proxy`・カスタム HTTP ツール `tools.exec` の `headers`/`proxy`）、およびログイン JWT 署名鍵の HKDF-SHA3-512 分離（旧鍵互換付き）とマスターキーローテーション CLI（`kurogaki secrets rotate-key`）まですべて実装しました
+- 状態：実装完了（2026-12-10）。第 1 段階（鍵の分離・LLM API キー・ログ接続認証情報・鍵の置き場所）、第 2 段階（検索 API キー・通知チャネル設定）、第 3 段階（MCP サーバー環境変数/ヘッダー・出口プロキシ・`llm_profiles.proxy`・カスタム HTTP ツール `tools.exec` の `headers`/`proxy`）、およびログイン JWT 署名鍵の HKDF-SHA3-512 分離（旧鍵互換付き）とマスターキーローテーション CLI（`liminwall secrets rotate-key`）まですべて実装しました
 - 作成：2026-12-03
 - 追跡：旧開発追跡 #184（第 1 段階の実装）
 - 追跡（第 2 段階）：旧開発追跡 #193（検索の API キー、通知チャネルの設定）、旧開発追跡 #192（3〜5）
@@ -28,7 +28,7 @@
 - **読めないとき、短いときも、黙って作り直していました。** ファイルがないときと同じ扱いで、新しい鍵で上書きしていました。
 - **`docker-compose.yml` の構成では、鍵が残りませんでした。** 鍵は `/app/jwt.key` にあり、マウントしているのは `/app/data` と `/app/skills` だけです。コンテナを作り直す（`update.sh` の Docker 更新、`docker compose up` でのイメージの入れ替え）たびに、鍵が新しくなります。これまでは、ログインが切れ、ログ接続の認証情報が読めなくなるだけでした。API キーを暗号化すると、保存した API キーがすべて開けなくなります。`docker-compose.local.yml`（標準の入口）は、`.local-runtime/jwt.key` を読み取り専用でマウントしているので、残ります。
 - この鍵は、ログインのトークン（HS256）の署名と、パスワードの指紋に、そのまま使っています。
-- ログ接続の認証情報の鍵は、`SHA-256("kurogaki-security-sources/v1\0" || jwt.key)` でした（`server/security_sources.go`）。用途ごとの鍵を導く共通の仕組みは、ありませんでした。
+- ログ接続の認証情報の鍵は、`SHA-256("liminwall-security-sources/v1\0" || jwt.key)` でした（`server/security_sources.go`）。用途ごとの鍵を導く共通の仕組みは、ありませんでした。
 
 ### 保存している秘密の棚卸し
 
@@ -79,8 +79,8 @@
 ```
 jwt.key（マスターキー、32 バイト以上）
  ├─ そのまま：ログインのトークンの署名（HS256）、パスワードの指紋（変更なし）
- ├─ HKDF-SHA256(info = "kurogaki/secretbox/v1/llm-profile-api-key")        → LLM の API キーの鍵
- └─ HKDF-SHA256(info = "kurogaki/secretbox/v1/security-source-credentials") → ログ接続の認証情報の鍵
+ ├─ HKDF-SHA256(info = "liminwall/secretbox/v1/llm-profile-api-key")        → LLM の API キーの鍵
+ └─ HKDF-SHA256(info = "liminwall/secretbox/v1/security-source-credentials") → ログ接続の認証情報の鍵
 ```
 
 - 導出は、Go の標準ライブラリの `crypto/hkdf` です（`hkdf.Key`、SHA-256、salt なし、出力 32 バイト）。依存は増やしません。
@@ -114,7 +114,7 @@ jwt.key（マスターキー、32 バイト以上）
 
 ### 以前の平文の移行
 
-起動のとき、`cmd/kurogaki/main.go` が `Server.EncryptStoredSecrets` を 1 回呼びます。
+起動のとき、`cmd/liminwall/main.go` が `Server.EncryptStoredSecrets` を 1 回呼びます。
 
 - 平文の行を 1 行ずつ、暗号化し、開けることを確かめてから、`UPDATE ... WHERE id=$2 AND api_key=<読んだ平文>` で書き換えます。
 - 1 行の書き換えは 1 つの文です。途中で止まっても、行は「以前の平文」か「開けることを確かめた暗号文」のどちらかです。キーは失われません。
@@ -133,36 +133,36 @@ jwt.key（マスターキー、32 バイト以上）
 ### 鍵の置き場所と、作るとき
 
 - **`jwt.key` を作るのは、ファイルがないときだけです。** ファイルがあるのに読めない、空である、32 文字より短いときは、上書きせずに起動を止めます。作るときは、あいだに置かれたファイルを上書きしません（`O_EXCL`）。
-- **環境変数 `KUROGAKI_KEY_DIR` で、置き場所を変えられます**（`cmd/kurogaki/keydir.go`）。指定がなければ、これまでどおり実行ファイルの隣です。
+- **環境変数 `LIMINWALL_KEY_DIR` で、置き場所を変えられます**（`cmd/liminwall/keydir.go`）。指定がなければ、これまでどおり実行ファイルの隣です。
   - 絶対パスだけを受け付けます。`data` フォルダーの中は断ります（上の理由です）。
   - そのフォルダーに `jwt.key` がなく、実行ファイルの隣にあるときは、写して引き継ぎます。元のファイルは残します。一時ファイルに書いてから名前を変えるので、途中で止まっても半端な鍵は残りません。
   - 決められないときは、データベースを開く前に止まります。
-- **`docker-compose.yml` は、鍵専用の名前付きボリューム `kurogaki-keys` を `/app/keys` にマウントし、`KUROGAKI_KEY_DIR=/app/keys` を渡します。** データベースのボリューム `pgdata` と同じ寿命になります（`docker compose down -v` は、両方を消します）。ホストのフォルダーにしなかったのは、鍵を `data/` の隣に平文で置くことになるためです。
-- **起動のログ。** 今回の起動で `jwt.key` を新しく作ったのに、以前の鍵で暗号化された API キーがあるときは、警告を 1 行出します（件数と、`KUROGAKI_KEY_DIR` の案内）。鍵の置き場所が残っていない構成に、気づけるようにするためです。
+- **`docker-compose.yml` は、鍵専用の名前付きボリューム `liminwall-keys` を `/app/keys` にマウントし、`LIMINWALL_KEY_DIR=/app/keys` を渡します。** データベースのボリューム `pgdata` と同じ寿命になります（`docker compose down -v` は、両方を消します）。ホストのフォルダーにしなかったのは、鍵を `data/` の隣に平文で置くことになるためです。
+- **起動のログ。** 今回の起動で `jwt.key` を新しく作ったのに、以前の鍵で暗号化された API キーがあるときは、警告を 1 行出します（件数と、`LIMINWALL_KEY_DIR` の案内）。鍵の置き場所が残っていない構成に、気づけるようにするためです。
 
 ### コンテナで動かすとき（`docker-compose.yml`）
 
 この構成で、すでに動かしている場合は、**鍵を引き継いでからコンテナを作り直します。**
 
-- `./update.sh` の Docker 更新は、作り直す前に、コンテナの `/app/jwt.key` を `kurogaki-keys` へ写します（`carry_jwt_key`）。
+- `./update.sh` の Docker 更新は、作り直す前に、コンテナの `/app/jwt.key` を `liminwall-keys` へ写します（`carry_jwt_key`）。
   - 止まっているコンテナ（クラッシュループ中を含む）からも、`docker cp` で取り出します。止まっていても、コンテナの書き込み層に鍵は残っていて、作り直すと消えるためです。
-  - コンテナがすでに `kurogaki-keys` を `/app/keys` にマウントしているときは、引き継ぎを行わず、そのことを知らせます（このフォークのイメージなら、鍵はボリュームにあります。上流のイメージについては下を見てください）。コンテナがないときも、何もしません。
+  - コンテナがすでに `liminwall-keys` を `/app/keys` にマウントしているときは、引き継ぎを行わず、そのことを知らせます（このフォークのイメージなら、鍵はボリュームにあります。上流のイメージについては下を見てください）。コンテナがないときも、何もしません。
   - コンテナはあるのに鍵を取り出せない（ファイルがない、空、`docker cp` の失敗）ときは、作り直す前に止まります。そのコンテナが API キーを暗号化していれば、作り直すと開けなくなるためです。
   - 鍵はホストのディスクに置かず、メモリとパイプで渡します。受け側は一時ファイルに受け、送った長さと一致したときだけ `jwt.key` へ名前を変えます。途中で切れた鍵は `jwt.key` にしません。長さが 0 のときは受け取らず、空の `jwt.key` も置きません。
-  - `kurogaki-keys` にすでに鍵があるときは上書きせず、同じ鍵なら引き継ぎ済みとして進み、違う鍵なら止まります。
+  - `liminwall-keys` にすでに鍵があるときは上書きせず、同じ鍵なら引き継ぎ済みとして進み、違う鍵なら止まります。
 - 手で更新するときは、`docker compose up -d` の前に、同じことを bash で行います。
 
   ```
   set -o pipefail
-  cid=$(docker compose ps -aq kurogaki)
+  cid=$(docker compose ps -aq liminwall)
   n=$(docker cp "$cid:/app/jwt.key" - | tar -xOf - jwt.key | wc -c)
-  docker cp "$cid:/app/jwt.key" - | tar -xOf - jwt.key | docker compose run --rm --no-deps -T --entrypoint sh kurogaki -c 'umask 077; if [ -e /app/keys/jwt.key ]; then cmp -s - /app/keys/jwt.key; else [ "$1" -gt 0 ] && cat > /app/keys/jwt.key.tmp && [ $(wc -c < /app/keys/jwt.key.tmp) -eq "$1" ] && mv /app/keys/jwt.key.tmp /app/keys/jwt.key || { rm -f /app/keys/jwt.key.tmp; exit 1; }; fi' sh "$n"
+  docker cp "$cid:/app/jwt.key" - | tar -xOf - jwt.key | docker compose run --rm --no-deps -T --entrypoint sh liminwall -c 'umask 077; if [ -e /app/keys/jwt.key ]; then cmp -s - /app/keys/jwt.key; else [ "$1" -gt 0 ] && cat > /app/keys/jwt.key.tmp && [ $(wc -c < /app/keys/jwt.key.tmp) -eq "$1" ] && mv /app/keys/jwt.key.tmp /app/keys/jwt.key || { rm -f /app/keys/jwt.key.tmp; exit 1; }; fi' sh "$n"
   ```
 
-  2 行目の `cid` が空なら、コンテナはなく、引き継ぐ鍵もありません。3 行目が失敗するか、`n` が 0 のときは、先へ進みません（`n` が 0 のまま最後の行を実行しても、受け側は空の `jwt.key` を置かずに失敗します）。最後の行が失敗した（終了コードが 0 でない）ときは、作り直さずに原因を調べます。`kurogaki-keys` に違う鍵があるときは、どちらの鍵で API キーを暗号化したかを確かめてから、手で置き換えます。
+  2 行目の `cid` が空なら、コンテナはなく、引き継ぐ鍵もありません。3 行目が失敗するか、`n` が 0 のときは、先へ進みません（`n` が 0 のまま最後の行を実行しても、受け側は空の `jwt.key` を置かずに失敗します）。最後の行が失敗した（終了コードが 0 でない）ときは、作り直さずに原因を調べます。`liminwall-keys` に違う鍵があるときは、どちらの鍵で API キーを暗号化したかを確かめてから、手で置き換えます。
 
-- 鍵を取り出せずに止まったとき、コンテナが一度も起動できていないなど、鍵がないことを確かめられたときだけ、`docker compose rm -s kurogaki` でコンテナを消してから、もう一度 `./update.sh` を実行します。消したコンテナの鍵は戻せません。
-- **上流のイメージでは、鍵は残りません。** `docker-compose.yml` は外部配布イメージ（`KUROGAKI_IMAGE`）を前提にした参考用の構成ですが、`KUROGAKI_KEY_DIR` は本リポジトリ独自の環境変数であり、旧上流 ARTEX のバイナリはこれを読みません。上流のイメージは、鍵をこれまでどおりコンテナの中（`/app/jwt.key`）に作り、作り直すたびに新しくなります。`kurogaki-keys` に鍵が残るのは、このフォークのコードからビルドしたイメージだけです。この構成で一度作り直したあとの上流のイメージのコンテナは、`kurogaki-keys` をマウントしているので、次からの `./update.sh` は引き継ぎを行わず、そのことを知らせてから作り直します（`/app/jwt.key` は作り直すたびに失われます）。マウントのない古いコンテナからの初回の更新では、引き継ぎを行いますが、上流のバイナリはボリュームの鍵を読みません。
+- 鍵を取り出せずに止まったとき、コンテナが一度も起動できていないなど、鍵がないことを確かめられたときだけ、`docker compose rm -s liminwall` でコンテナを消してから、もう一度 `./update.sh` を実行します。消したコンテナの鍵は戻せません。
+- **上流のイメージでは、鍵は残りません。** `docker-compose.yml` は外部配布イメージ（`LIMINWALL_IMAGE`）を前提にした参考用の構成ですが、`LIMINWALL_KEY_DIR` は本リポジトリ独自の環境変数であり、旧上流 ARTEX のバイナリはこれを読みません。上流のイメージは、鍵をこれまでどおりコンテナの中（`/app/jwt.key`）に作り、作り直すたびに新しくなります。`liminwall-keys` に鍵が残るのは、このフォークのコードからビルドしたイメージだけです。この構成で一度作り直したあとの上流のイメージのコンテナは、`liminwall-keys` をマウントしているので、次からの `./update.sh` は引き継ぎを行わず、そのことを知らせてから作り直します（`/app/jwt.key` は作り直すたびに失われます）。マウントのない古いコンテナからの初回の更新では、引き継ぎを行いますが、上流のバイナリはボリュームの鍵を読みません。
 
 - 引き継がずに作り直すと、新しい鍵が作られます。保存した API キーは「Key を再入力」になり、起動のログに上の警告が出ます。作り直す前のコンテナが残っていなければ、鍵は戻せません。API キーを入力し直します。
 - 画面のワンクリック更新は、コンテナを作り直さないので、鍵はそのままです。ただし、その鍵はコンテナの中にしかありません。次に作り直す前に、上の手順で引き継ぎます。
@@ -173,8 +173,8 @@ jwt.key（マスターキー、32 バイト以上）
 
 ```
 jwt.key
- ├─ HKDF-SHA256(info = "kurogaki/secretbox/v1/setting-secret")              → settings に置く秘密の鍵
- └─ HKDF-SHA256(info = "kurogaki/secretbox/v1/notification-channel-config") → 通知チャネルの設定の鍵
+ ├─ HKDF-SHA256(info = "liminwall/secretbox/v1/setting-secret")              → settings に置く秘密の鍵
+ └─ HKDF-SHA256(info = "liminwall/secretbox/v1/notification-channel-config") → 通知チャネルの設定の鍵
 ```
 
 **検索の API キー（`settings` の `brave_search_api_key`・`tavily_search_api_key`）**
@@ -208,7 +208,7 @@ jwt.key
 
 ```
 jwt.key
- └─ HKDF-SHA256(info = "kurogaki/secretbox/v1/mcp-server-env") → mcp_servers.env の鍵
+ └─ HKDF-SHA256(info = "liminwall/secretbox/v1/mcp-server-env") → mcp_servers.env の鍵
 ```
 
 - **列まるごと暗号化します。** 通知チャネルと同じ封筒 `{"_sealed": "enc:v1:..."}` にし、文脈は `mcp_servers.env/<行の ID>` です（`db/mcp_secrets.go`）。**名前も暗号化します。** `OPENAI_API_KEY` のような名前は、値がどのサービスの鍵かを教えるためです。API と画面では名前を見せます（どの変数・ヘッダーが設定済みかを見分けるため）。
@@ -244,8 +244,8 @@ jwt.key
 | 移行の途中で止まった、データベースの障害で失敗した | 平文の行は読めるままです。ログに失敗を残し、サーバーは動き続けます | 次の起動で、続きから動きます |
 | 移行が 30 秒で終わらなかった | 同じです。そこまでの行は暗号化され、残りは平文のまま読めます | 次の起動で、続きから動きます |
 | `jwt.key` があるのに読めない（権限、マウントの誤りなど）、空、または 32 文字より短い | サーバーは起動しません（`[auth] JWT key`）。ファイルは上書きせず、そのまま残します。以前は、黙って新しい鍵で上書きしていました | 権限やマウントを直すか、元の `jwt.key` を戻します。戻せないときは、ファイルを消してから起動します（新しい鍵が作られ、秘密は入力し直しです） |
-| コンテナを作り直して、鍵が新しくなった（鍵の置き場所が残っていない） | サーバーは起動します。保存した API キーは「Key を再入力」になります。起動のログに、今回鍵を作ったことと、開けない件数が出ます | 作り直す前の鍵があれば戻します。なければ入力し直します。`KUROGAKI_KEY_DIR` と永続するボリュームを設定します（「コンテナで動かすとき」） |
-| `KUROGAKI_KEY_DIR` が相対パス、`data` の中、または作れない | サーバーは起動しません。データベースは開きません | 環境変数を直します |
+| コンテナを作り直して、鍵が新しくなった（鍵の置き場所が残っていない） | サーバーは起動します。保存した API キーは「Key を再入力」になります。起動のログに、今回鍵を作ったことと、開けない件数が出ます | 作り直す前の鍵があれば戻します。なければ入力し直します。`LIMINWALL_KEY_DIR` と永続するボリュームを設定します（「コンテナで動かすとき」） |
+| `LIMINWALL_KEY_DIR` が相対パス、`data` の中、または作れない | サーバーは起動しません。データベースは開きません | 環境変数を直します |
 | キーを入れ直さずに、復号できない設定の宛先（プロバイダー、Base URL）を変えようとした | 400 で断ります。暗号文は行に残っているので、鍵が戻ったときに、保存済みのキーが新しい宛先へ送られるのを防ぎます | API キーを一緒に入力し直します |
 | `enc:v1:` で始まる API キーを保存しようとした | 400 で断ります | プロバイダーが発行したキーを入力します |
 | `jwt.key` を失った、または替えた（検索の API キー） | 設定画面の Brave・Tavily のキーの欄に「保存済みの API Key を復号できません。入力し直してください」と出ます。キーは未設定として扱われ、そのバックエンドの検索はオンになりません。起動のログに、鍵名が出ます | 元の `jwt.key` を戻すか、キーを入力し直します |
@@ -329,9 +329,9 @@ jwt.key
 | `jwt.key` は、ファイルがないときだけ作る。短い・空のファイルは上書きせず、起動を止める | `server`：`TestLoadOrCreateJWTKeyCreatesOnlyWhenTheFileIsMissing` |
 | `jwt.key` を読めないときは、置き換えずに起動を止める | `server`：`TestLoadOrCreateJWTKeyStopsWhenTheFileCannotBeRead` |
 | 起動時の全行の移行が平文を残さない。ログに、キーも暗号文も出ない | `server`：`TestStartupMigrationLogCarriesNoKeyOrCiphertext`（PostgreSQL） |
-| `KUROGAKI_KEY_DIR` がなければ、これまでの場所を使う | `cmd/kurogaki`：`TestKeyDirDefaultsToTheExecutableDir` |
-| `KUROGAKI_KEY_DIR` へ、今の鍵を引き継ぐ。元のファイルは残す。すでにある鍵は上書きしない。鍵がなければ作らない | `cmd/kurogaki`：`TestKeyDirFromEnvAdoptsTheExistingKey`、`TestKeyDirFromEnvKeepsTheKeyAlreadyThere`、`TestKeyDirFromEnvWithoutAnyKeyJustCreatesTheFolder` |
-| `KUROGAKI_KEY_DIR` に、`data` の中と相対パスは指定できない | `cmd/kurogaki`：`TestKeyDirRefusesAFolderInsideTheDataDir`、`TestKeyDirRefusesARelativePath` |
+| `LIMINWALL_KEY_DIR` がなければ、これまでの場所を使う | `cmd/liminwall`：`TestKeyDirDefaultsToTheExecutableDir` |
+| `LIMINWALL_KEY_DIR` へ、今の鍵を引き継ぐ。元のファイルは残す。すでにある鍵は上書きしない。鍵がなければ作らない | `cmd/liminwall`：`TestKeyDirFromEnvAdoptsTheExistingKey`、`TestKeyDirFromEnvKeepsTheKeyAlreadyThere`、`TestKeyDirFromEnvWithoutAnyKeyJustCreatesTheFolder` |
+| `LIMINWALL_KEY_DIR` に、`data` の中と相対パスは指定できない | `cmd/liminwall`：`TestKeyDirRefusesAFolderInsideTheDataDir`、`TestKeyDirRefusesARelativePath` |
 | サーバーが保存したキーは、行に平文で残らない。鍵が替わると一覧に `key_unreadable` が出て、設定は使われない。応答にもログにも、平文も暗号文も出ない | `server`：`TestServerSealsProfileKeysAndAsksAgainAfterKeyChange`（PostgreSQL） |
 | （第 2 段階）検索の API キーは暗号化して保存し、読み戻せる。空は空のまま | `db`：`TestSettingSecretIsSealedAndReadsBack` |
 | 検索の API キーは鍵名に結び付く。別の用途の鍵では開けない | `db`：`TestSettingSecretBoundToItsKey`、`TestSettingSecretNotOpenedByOtherPurposes` |
@@ -385,8 +385,8 @@ jwt.key
 3. **（第 3 段階で実装）MCP サーバーの環境変数・ヘッダー（`mcp_servers.env`）。** `internal/core/db/mcp_secrets.go`・`internal/core/server/mcp_secrets.go` で実装済み。
 4. **（第 3 段階で実装）カスタム HTTP ツールのヘッダー・プロキシ（`tools.exec`）。** `internal/core/db/tool_secrets.go`・`internal/core/server/tool_secrets.go` で実装済み（用途 `custom-tool-secret`、文脈 `tools.exec/<key>`、宛先変更時 400、復号不能時 fail-closed）。
 5. **（第 3 段階で実装）プロキシの URL に含まれるパスワード（`settings`、`llm_profiles.proxy`）。** `web_search_proxy`・`global_proxy` および `llm_profiles.proxy`（用途 `llm-profile-proxy`、文脈 `llm_profiles.proxy/<id>`）を暗号化・伏せ字化・宛先変更時 400・復号不能時 fail-closed で実装済み。
-6. **（実装済み）ログインのトークンの署名鍵の分離。** `internal/core/server/auth.go` でマスターキーから HKDF-SHA3-512（`"kurogaki/session-jwt/v2"`）でセッション署名鍵を分離し、旧マスターキー直署名トークンとの段階的互換検証を保持しました。
-7. **（実装済み）鍵の交換（ローテーション）。** `DB.RotateMasterKey`（`internal/core/db/rotate_secrets.go`）とオフライン CLI `kurogaki secrets rotate-key`（`cmd/kurogaki/secrets.go`）により、全 7 種の保存秘密を単一トランザクションで再暗号化し、旧 `jwt.key` のバックアップ保存後に置換します。
+6. **（実装済み）ログインのトークンの署名鍵の分離。** `internal/core/server/auth.go` でマスターキーから HKDF-SHA3-512（`"liminwall/session-jwt/v2"`）でセッション署名鍵を分離し、旧マスターキー直署名トークンとの段階的互換検証を保持しました。
+7. **（実装済み）鍵の交換（ローテーション）。** `DB.RotateMasterKey`（`internal/core/db/rotate_secrets.go`）とオフライン CLI `liminwall secrets rotate-key`（`cmd/liminwall/secrets.go`）により、全 7 種の保存秘密を単一トランザクションで再暗号化し、旧 `jwt.key` のバックアップ保存後に置換します。
 
 ### 3〜5 の設計（第 3 段階）
 
@@ -417,7 +417,7 @@ jwt.key
 - **browser MCP の `--proxy-server` に、ユーザー名とパスワードを渡しません。** これまでは、記録を止めているとグローバルプロキシの URL をそのまま渡し、`mcp_servers.args` に平文で残り、MCP の一覧の応答に出ていました。Chromium と Playwright は、この引数の資格情報を使わないと見ています（推測。確かめていません）。
 - 起動時の移行は、検索の API キーと同じ `EncryptLegacySecretSettings` を、プロキシの鍵名で呼びます。ログは別にしました（鍵名を「検索の API キー」と書かないため）。
 
-**完了（2026-12-10）。** `llm_profiles.proxy`（用途 `llm-profile-proxy`）、HTTP 型カスタムツール `tools.exec` の `headers`・`proxy`（用途 `custom-tool-secret`）、MCP サーバーの環境変数・ヘッダー（用途 `mcp-server-env`）、JWT 署名鍵の HKDF 分離、およびマスターキーローテーション（`kurogaki secrets rotate-key`）まで全項目を実装しました。
+**完了（2026-12-10）。** `llm_profiles.proxy`（用途 `llm-profile-proxy`）、HTTP 型カスタムツール `tools.exec` の `headers`・`proxy`（用途 `custom-tool-secret`）、MCP サーバーの環境変数・ヘッダー（用途 `mcp-server-env`）、JWT 署名鍵の HKDF 分離、およびマスターキーローテーション（`liminwall secrets rotate-key`）まで全項目を実装しました。
 
 この段階に残る、設計上の限界です。
 
@@ -435,7 +435,7 @@ jwt.key
 
 ## 確かめていないこと
 
-- **`cmd/kurogaki/main.go` が、起動時に移行（`EncryptStoredSecrets`）と鍵の置き場所（`keyDir`）を呼ぶこと。** テストがありません（`UNTESTED`）。呼び出しを消しても、落ちるテストはありません。呼ばれる関数そのものは、テストしています。
+- **`cmd/liminwall/main.go` が、起動時に移行（`EncryptStoredSecrets`）と鍵の置き場所（`keyDir`）を呼ぶこと。** テストがありません（`UNTESTED`）。呼び出しを消しても、落ちるテストはありません。呼ばれる関数そのものは、テストしています。
 - **`docker-compose.yml` と `update.sh` の変更。** Docker では動かしていません（`UNTESTED`）。`update.sh` は、構文の検査（`bash -n`）と、`carry_jwt_key` の試験（`scripts/tests/test_update_sh.py`）です。試験は本物の docker を呼ばず、偽の docker でコンテナと鍵のボリュームを表し、受け側のシェルだけを手元の `sh` で動かします。鍵のボリュームのマウント、本物の `docker cp`・`docker inspect`・`docker compose run` の振る舞い（止まっているコンテナからの取り出しを含む）、上流のイメージの中の `sh`・`cmp`・`wc` の有無、「コンテナで動かすとき」の手のコマンドは、実際のコンテナでは確かめていません。
 - **`jwt.key` を読めない場合のうち、ディスクの上の権限による失敗。** テストは、鍵のパスにフォルダーがある場合と、読み取りを差し替えて「ファイルはあり、書けるが、読めない」状態を作った場合（`loadOrCreateJWTKeyWith`）で確かめています。権限を落とした本物のファイルは、Windows と root では再現できないので、テストしていません。
 - **実際のデータベースでのアップグレード。** 実データでは試していません。件数が多いときの移行の時間は、測っていません。LLM の設定は通常は数件から数十件で、1 行につき 1 回の `UPDATE` なので、30 秒の上限に対して十分に短いと見ています（推測）。
@@ -461,13 +461,13 @@ jwt.key
 2. **暗号は AES-256-GCM、形式は版つきの文字列。** 標準ライブラリだけで済み、これまでのログ接続の暗号化と同じ暗号です。
 3. **暗号化はアプリケーションで行う。** 見送った案：
    - **PostgreSQL の pgcrypto。** 鍵を SQL の引数としてデータベースへ送ることになります。データベースのログや統計に鍵や平文が残り得ます。守りたい相手（データベースを読める人）に、鍵を渡す形になります。拡張の導入も要ります。
-   - **外部の KMS によるエンベロープ暗号化。** Kurogaki は、手元の 1 台で動かす構成が主です。外部のサービスへの依存と通信が増え、止まると LLM を呼べなくなります。`secretbox` は鍵の取り出し口が 1 つなので、あとから KMS の鍵に差し替えられます。
+   - **外部の KMS によるエンベロープ暗号化。** Liminwall は、手元の 1 台で動かす構成が主です。外部のサービスへの依存と通信が増え、止まると LLM を呼べなくなります。`secretbox` は鍵の取り出し口が 1 つなので、あとから KMS の鍵に差し替えられます。
    - **ディスクやデータベース全体の暗号化（TDE など）に任せる。** バックアップや SQL での読み出しは守れません。併用はできます。
 4. **移行は起動時に行い、1 行ずつ条件つきで書き換える。** 見送った案は、「次に保存したとき」の移行（平文が残り続ける）と、全行を 1 つのトランザクションで書き換える方式（途中で人が保存したキーを上書きし得る。利点がない）です。
 5. **復号できないキーは、空として扱い、入力し直しを促す。** サーバーを止める案は、採りません。鍵を失っただけで、ほかの機能まで使えなくなるためです。
 6. **ログ接続の認証情報は、新しく保存する分から新しい形式にし、以前の値は読むだけにする。**
 7. **ログインのトークンの署名鍵は、この段階では変えない。**
-8. **コンテナの鍵は、鍵専用の名前付きボリュームに置き、`KUROGAKI_KEY_DIR` で指す。** 見送った案：
+8. **コンテナの鍵は、鍵専用の名前付きボリュームに置き、`LIMINWALL_KEY_DIR` で指す。** 見送った案：
    - **`data/` に戻す。** 画面のファイル管理と、コマンドを実行する場所から読める場所に、鍵を置くことになります。鍵を `data/` の外へ出した理由を壊します。
    - **ホストのフォルダーをマウントする。** 鍵が、ホストの `data/` の隣に平文で残ります。権限も、ホストの OS に左右されます。
    - **鍵のファイルを 1 つだけマウントする（`docker-compose.local.yml` のやり方）。** マウント元のファイルがないと、Docker がフォルダーを作ります。先にファイルを作るスクリプトが要り、`docker compose up` だけでは動かせません。

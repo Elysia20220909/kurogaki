@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/Elysia20220909/kurogaki/internal/containment/torpolicy"
+	"github.com/Elysia20220909/liminwall/internal/containment/torpolicy"
 )
 
 // 资产拦截规则的匹配/执行层。asset_intercept.go 只负责规则存储，这里负责把

@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Elysia20220909/kurogaki/internal/ai/agent"
-	"github.com/Elysia20220909/kurogaki/internal/containment/launcher"
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/containment/launcher"
 )
 
 // taskLauncherClient abstracts launcher.Client for deterministic unit testing.
@@ -50,7 +50,7 @@ func (tl *taskLauncherState) taskLock(taskID string) *sync.Mutex {
 }
 
 // initTaskLauncher configures the opt-in per-task runner container client when
-// KUROGAKI_LAUNCHER_ADDR is set (#245). If KUROGAKI_LAUNCHER_ADDR is set but client
+// LIMINWALL_LAUNCHER_ADDR is set (#245). If LIMINWALL_LAUNCHER_ADDR is set but client
 // setup fails (e.g. unreadable token file), it installs a failing client so
 // task execution fails closed (exit 126) instead of falling back to shared runner.
 func (s *Server) initTaskLauncher() {

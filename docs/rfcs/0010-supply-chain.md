@@ -7,9 +7,9 @@
 
 ## 概要
 
-Kurogaki のリリース配布物およびビルド経路における供給網リスク（CI ビルド汚染・依存スクリプト実行・署名未検証タグ・成果物改ざん）を抑えるため、以下を標準化・機械検査化します。
+Liminwall のリリース配布物およびビルド経路における供給網リスク（CI ビルド汚染・依存スクリプト実行・署名未検証タグ・成果物改ざん）を抑えるため、以下を標準化・機械検査化します。
 
-1. **手動適用のみの更新方針の明記（案 E）：** Kurogaki は新版の**自動インストールは行いません**。画面表示時に `/api/update/check` が GitHub Releases を照会（30 分キャッシュ）しますが、ダウンロードと適用は管理者が明示的に `POST /api/update/apply` を実行したときだけ行われます。
+1. **手動適用のみの更新方針の明記（案 E）：** Liminwall は新版の**自動インストールは行いません**。画面表示時に `/api/update/check` が GitHub Releases を照会（30 分キャッシュ）しますが、ダウンロードと適用は管理者が明示的に `POST /api/update/apply` を実行したときだけ行われます。
 2. **リリースビルド経路の堅牢化（案 E）：**
    - `build.sh` と `update.sh` の `npm ci` に `--ignore-scripts` を付与し、依存パッケージの postinstall スクリプト実行を遮断します。
    - `.github/workflows/release.yml`（`contents: write` 権限）では `setup-go`（`cache: false`）および `setup-node` のキャッシュを完全に無効化し、PR 側のキャッシュ汚染がリリースジョブへ混入する経路を閉じます。

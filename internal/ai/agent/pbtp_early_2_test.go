@@ -49,12 +49,12 @@ func pbtpRandToken(rng *rand.Rand, alphabet []rune, minLen, maxLen int) string {
 	return b.String()
 }
 
-// PR #2 (6d2a680): Under KUROGAKI_LOCALE=ja (default), template-derived text from
+// PR #2 (6d2a680): Under LIMINWALL_LOCALE=ja (default), template-derived text from
 // terminalText and AbortCause must never leak simplified-Chinese-only characters
 // across arbitrary reasons, causes, tool names, partial outputs, durations, and turns.
 func TestPBTP2TerminalAndAbortTextNoSimplifiedLeakUnderJA(t *testing.T) {
-	if loc := strings.ToLower(strings.TrimSpace(os.Getenv("KUROGAKI_LOCALE"))); loc != "" && loc != "ja" {
-		t.Skipf("ja-only property (KUROGAKI_LOCALE=%q)", loc)
+	if loc := strings.ToLower(strings.TrimSpace(os.Getenv("LIMINWALL_LOCALE"))); loc != "" && loc != "ja" {
+		t.Skipf("ja-only property (LIMINWALL_LOCALE=%q)", loc)
 	}
 
 	knownReasons := []harness.TerminalReason{

@@ -14,14 +14,14 @@ const currentYear = new Date().getFullYear();
 // ja の題名はエムダッシュではなくコロンで「製品名: 説明」の形にする。
 const META_BY_LOCALE = {
   ja: {
-    title: "Kurogaki: 防御中心セキュリティ運用",
+    title: "Liminwall: 防御中心セキュリティ運用",
     description: "防御中心の侵害調査・検知ルール検証（AegisLoop）・5段階能動封じ込め（ICE）プラットフォーム",
   },
 } as const;
 
 export const APP_CONFIG = {
-  name: "Kurogaki",
+  name: "Liminwall",
   version: packageJson.version,
-  copyright: `© ${currentYear}, Kurogaki Contributors.`,
+  copyright: `© ${currentYear}, Liminwall Contributors.`,
   meta: META_BY_LOCALE[resolveLocale()],
 };
