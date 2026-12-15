@@ -331,7 +331,7 @@ func TestExtractBinaryFindsNestedEntry(t *testing.T) {
 	for name, body := range map[string]string{
 		"liminwall-0.3.8-linux-amd64/README.md":           "readme",
 		"liminwall-0.3.8-linux-amd64/skills/a.md":         "skill",
-		"liminwall-0.3.8-linux-amd64/liminwall":            "#!/bin/sh\nexit 0\n",
+		"liminwall-0.3.8-linux-amd64/liminwall":           "#!/bin/sh\nexit 0\n",
 		"liminwall-0.3.8-linux-amd64/config.example.json": "{}",
 	} {
 		w, err := zw.Create(name)
@@ -383,9 +383,9 @@ func TestExtractBinaryMissingEntry(t *testing.T) {
 
 func TestCheckURLRejectsNonGitHub(t *testing.T) {
 	bad := []string{
-		"http://github.com/x",           // 非 HTTPS
+		"http://github.com/x",            // 非 HTTPS
 		"https://evil.com/liminwall.zip", // 域名不在白名单
-		"https://github.com.evil.com/x", // 后缀伪装
+		"https://github.com.evil.com/x",  // 后缀伪装
 		"https://raw.githubusercontent.com.evil.com/x",
 	}
 	for _, raw := range bad {

@@ -58,13 +58,13 @@ type InvestigatorIntent struct {
 }
 
 type InvestigatorObservation struct {
-	ID            string   `json:"id"`
-	IntentID      string   `json:"intent_id"`
-	Kind          string   `json:"kind"` // observed, inferred, or insufficient_data
-	Summary       string   `json:"summary"`
-	EvidenceRefs  []string `json:"evidence_refs"`
-	Alternatives  []string `json:"alternatives"`
-	NextSteps     []string `json:"next_steps"`
+	ID             string   `json:"id"`
+	IntentID       string   `json:"intent_id"`
+	Kind           string   `json:"kind"` // observed, inferred, or insufficient_data
+	Summary        string   `json:"summary"`
+	EvidenceRefs   []string `json:"evidence_refs"`
+	Alternatives   []string `json:"alternatives"`
+	NextSteps      []string `json:"next_steps"`
 	KnownLiminwall bool     `json:"known_liminwall"`
 }
 

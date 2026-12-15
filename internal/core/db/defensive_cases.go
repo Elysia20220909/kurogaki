@@ -38,17 +38,17 @@ type DefensiveCase struct {
 }
 
 type DefensiveCaseSummary struct {
-	ID                 int64               `json:"id,string"`
-	FindingID          int64               `json:"finding_id,string,omitempty"`
-	Title              string              `json:"title"`
-	Question           string              `json:"question"`
-	SourceKind         string              `json:"source_kind"`
-	Scope              investigation.Scope `json:"scope"`
-	Summary            string              `json:"summary"`
-	ObservedCount      int                 `json:"observed_count"`
+	ID                  int64               `json:"id,string"`
+	FindingID           int64               `json:"finding_id,string,omitempty"`
+	Title               string              `json:"title"`
+	Question            string              `json:"question"`
+	SourceKind          string              `json:"source_kind"`
+	Scope               investigation.Scope `json:"scope"`
+	Summary             string              `json:"summary"`
+	ObservedCount       int                 `json:"observed_count"`
 	KnownLiminwallCount int                 `json:"known_liminwall_count"`
-	Complete           bool                `json:"complete"`
-	CreatedAt          time.Time           `json:"created_at"`
+	Complete            bool                `json:"complete"`
+	CreatedAt           time.Time           `json:"created_at"`
 }
 
 type DefensiveCaseOverview struct {

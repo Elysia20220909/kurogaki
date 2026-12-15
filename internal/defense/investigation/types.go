@@ -102,7 +102,7 @@ type Event struct {
 	Status           string    `json:"status,omitempty"`
 	Bytes            *int64    `json:"bytes,omitempty"`
 	VerificationID   string    `json:"verification_id,omitempty"`
-	KnownLiminwall    bool      `json:"known_liminwall"`
+	KnownLiminwall   bool      `json:"known_liminwall"`
 	EventKind        string    `json:"event_kind,omitempty"`
 	ResponseComplete *bool     `json:"response_complete,omitempty"`
 	FileName         string    `json:"file_name"`
@@ -119,7 +119,7 @@ type Stats struct {
 	UnrelatedPath       int `json:"unrelated_path"`
 	InvalidEvents       int `json:"invalid_events"`
 	MissingTarget       int `json:"missing_target"`
-	KnownLiminwall       int `json:"known_liminwall"`
+	KnownLiminwall      int `json:"known_liminwall"`
 	UnrecognizedMarkers int `json:"unrecognized_markers"`
 	Truncated           int `json:"truncated"`
 }
@@ -145,10 +145,10 @@ type HypothesisResult struct {
 	NextSteps    []string `json:"next_steps"`
 }
 type TimelineEntry struct {
-	Timestamp     time.Time `json:"timestamp"`
-	EvidenceRef   string    `json:"evidence_ref"`
-	EventID       string    `json:"event_id"`
-	Summary       string    `json:"summary"`
+	Timestamp      time.Time `json:"timestamp"`
+	EvidenceRef    string    `json:"evidence_ref"`
+	EventID        string    `json:"event_id"`
+	Summary        string    `json:"summary"`
 	KnownLiminwall bool      `json:"known_liminwall"`
 }
 type Signal struct {
@@ -158,13 +158,13 @@ type Signal struct {
 	EvidenceRefs []string `json:"evidence_refs"`
 }
 type Analysis struct {
-	EngineVersion      string             `json:"engine_version"`
-	Summary            string             `json:"summary"`
-	Hypotheses         []HypothesisResult `json:"hypotheses"`
-	Timeline           []TimelineEntry    `json:"timeline"`
-	Signals            []Signal           `json:"signals"`
-	Limitations        []string           `json:"limitations"`
-	NextSteps          []string           `json:"next_steps"`
-	ObservedCount      int                `json:"observed_count"`
+	EngineVersion       string             `json:"engine_version"`
+	Summary             string             `json:"summary"`
+	Hypotheses          []HypothesisResult `json:"hypotheses"`
+	Timeline            []TimelineEntry    `json:"timeline"`
+	Signals             []Signal           `json:"signals"`
+	Limitations         []string           `json:"limitations"`
+	NextSteps           []string           `json:"next_steps"`
+	ObservedCount       int                `json:"observed_count"`
 	KnownLiminwallCount int                `json:"known_liminwall_count"`
 }
