@@ -172,7 +172,7 @@ func (d *DB) ListDefensiveCases(ctx context.Context) (*DefensiveCaseOverview, er
 	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM defensive_cases`).Scan(&out.Total); err != nil {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id,COALESCE(finding_id,0),payload->>'title',payload->>'question',payload->>'source_kind',payload->'scope',payload#>>'{analysis,summary}',(payload#>>'{analysis,observed_count}')::int,(payload#>>'{analysis,known_liminwall_count}')::int,(payload#>>'{collection,complete}')::boolean,created_at FROM defensive_cases ORDER BY id DESC LIMIT 100`)
+	rows, err := tx.QueryContext(ctx, `SELECT id,COALESCE(finding_id,0),payload->>'title',payload->>'question',payload->>'source_kind',payload->'scope',payload#>>'{analysis,summary}',(payload#>>'{analysis,observed_count}')::int,COALESCE((payload#>>'{analysis,known_liminwall_count}')::int,(payload#>>'{analysis,known_kurogaki_count}')::int,0),(payload#>>'{collection,complete}')::boolean,created_at FROM defensive_cases ORDER BY id DESC LIMIT 100`)
 	if err != nil {
 		return nil, err
 	}

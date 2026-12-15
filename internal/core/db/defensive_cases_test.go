@@ -224,3 +224,50 @@ func TestDefensiveCaseRegisteredVerificationWindowsAcrossFindings(t *testing.T) 
 		}
 	}
 }
+
+func TestDefensiveCaseLegacyKurogakiPayloadCompat(t *testing.T) {
+	d := defensiveDB(t)
+	c := saveDefensiveCaseForTest(t, d)
+
+	var raw string
+	if err := d.QueryRow(`SELECT payload::text FROM defensive_cases WHERE id=$1`, c.ID).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	legacy := strings.ReplaceAll(raw, `"known_liminwall_count":0`, `"known_kurogaki_count":3`)
+	legacy = strings.ReplaceAll(legacy, `"known_liminwall":0`, `"known_kurogaki":3`)
+	legacy = strings.ReplaceAll(legacy, `"known_liminwall":false`, `"known_kurogaki":true`)
+	if strings.Contains(legacy, `"known_liminwall`) {
+		t.Fatalf("test fixture still contains new key: %s", legacy)
+	}
+	if _, err := d.Exec(`UPDATE defensive_cases SET payload=$1::jsonb WHERE id=$2`, legacy, c.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	overview, err := d.ListDefensiveCases(t.Context())
+	if err != nil {
+		t.Fatalf("ListDefensiveCases failed on legacy payload: %v", err)
+	}
+	found := false
+	for _, item := range overview.Cases {
+		if item.ID == c.ID {
+			found = true
+			if item.KnownLiminwallCount != 3 {
+				t.Fatalf("ListDefensiveCases KnownLiminwallCount = %d, want 3", item.KnownLiminwallCount)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("legacy case %d missing from overview", c.ID)
+	}
+
+	restored, err := d.GetDefensiveCase(t.Context(), c.ID)
+	if err != nil {
+		t.Fatalf("GetDefensiveCase failed on legacy payload: %v", err)
+	}
+	if restored.Analysis.KnownLiminwallCount != 3 || restored.Collection.Stats.KnownLiminwall != 3 {
+		t.Fatalf("restored legacy counts: analysis=%d stats=%d, want 3", restored.Analysis.KnownLiminwallCount, restored.Collection.Stats.KnownLiminwall)
+	}
+	if len(restored.Collection.Events) == 0 || !restored.Collection.Events[0].KnownLiminwall {
+		t.Fatalf("restored legacy event known flag lost")
+	}
+}

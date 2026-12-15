@@ -3,7 +3,10 @@
 // compromise from vulnerability presence alone.
 package investigation
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 const EngineVersion = "cert-investigation-v1"
 const (
@@ -167,4 +170,80 @@ type Analysis struct {
 	NextSteps           []string           `json:"next_steps"`
 	ObservedCount       int                `json:"observed_count"`
 	KnownLiminwallCount int                `json:"known_liminwall_count"`
+}
+
+func (e *Event) UnmarshalJSON(data []byte) error {
+	type alias Event
+	var aux struct {
+		alias
+		Current *bool `json:"known_liminwall"`
+		Legacy  *bool `json:"known_kurogaki"`
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*e = Event(aux.alias)
+	if aux.Current != nil {
+		e.KnownLiminwall = *aux.Current
+	} else if aux.Legacy != nil {
+		e.KnownLiminwall = *aux.Legacy
+	}
+	return nil
+}
+
+func (s *Stats) UnmarshalJSON(data []byte) error {
+	type alias Stats
+	var aux struct {
+		alias
+		Current *int `json:"known_liminwall"`
+		Legacy  *int `json:"known_kurogaki"`
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*s = Stats(aux.alias)
+	if aux.Current != nil {
+		s.KnownLiminwall = *aux.Current
+	} else if aux.Legacy != nil {
+		s.KnownLiminwall = *aux.Legacy
+	}
+	return nil
+}
+
+func (t *TimelineEntry) UnmarshalJSON(data []byte) error {
+	type alias TimelineEntry
+	var aux struct {
+		alias
+		Current *bool `json:"known_liminwall"`
+		Legacy  *bool `json:"known_kurogaki"`
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*t = TimelineEntry(aux.alias)
+	if aux.Current != nil {
+		t.KnownLiminwall = *aux.Current
+	} else if aux.Legacy != nil {
+		t.KnownLiminwall = *aux.Legacy
+	}
+	return nil
+}
+
+func (a *Analysis) UnmarshalJSON(data []byte) error {
+	type alias Analysis
+	var aux struct {
+		alias
+		Current *int `json:"known_liminwall_count"`
+		Legacy  *int `json:"known_kurogaki_count"`
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*a = Analysis(aux.alias)
+	if aux.Current != nil {
+		a.KnownLiminwallCount = *aux.Current
+	} else if aux.Legacy != nil {
+		a.KnownLiminwallCount = *aux.Legacy
+	}
+	return nil
 }
