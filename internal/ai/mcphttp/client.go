@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -96,18 +97,25 @@ func normalizeHeaders(headers map[string]string) (map[string]string, error) {
 // headers are sent on every request (Authorization, custom API keys, …).
 // When insecure is true, TLS certificate verification is skipped so servers that
 // present a self-signed certificate can still be reached (issue #108).
-func New(ctx context.Context, server, url string, headers map[string]string, insecure bool) (*Client, error) {
+func New(ctx context.Context, server, rawURL string, headers map[string]string, insecure bool) (*Client, error) {
+	safeURL, err := validateEndpointURL(rawURL)
+	if err != nil {
+		return nil, err
+	}
 	cleanHeaders, err := normalizeHeaders(headers)
 	if err != nil {
 		return nil, err
 	}
-	hc := &http.Client{Timeout: 120 * time.Second}
+	hc := &http.Client{
+		Timeout:       120 * time.Second,
+		CheckRedirect: mcpCheckRedirect,
+	}
 	if insecure {
-		hc.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+		hc.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}}
 	}
 	c := &Client{
 		server:   server,
-		url:      url,
+		url:      safeURL.String(),
 		headers:  cleanHeaders,
 		http:     hc,
 		protocol: protocolVersion,
@@ -122,16 +130,23 @@ func New(ctx context.Context, server, url string, headers map[string]string, ins
 // announces a per-session POST /message endpoint, while JSON-RPC responses are
 // delivered asynchronously as SSE message events.
 func NewSSE(ctx context.Context, server, sseURL string, headers map[string]string, insecure bool) (*Client, error) {
+	safeURL, err := validateEndpointURL(sseURL)
+	if err != nil {
+		return nil, err
+	}
 	cleanHeaders, err := normalizeHeaders(headers)
 	if err != nil {
 		return nil, err
 	}
-	hc := &http.Client{} // the SSE stream is intentionally long-lived.
+	hc := &http.Client{
+		CheckRedirect: mcpCheckRedirect,
+	} // the SSE stream is intentionally long-lived.
 	if insecure {
-		hc.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+		hc.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}}
 	}
+	targetURL := safeURL.String()
 	streamCtx, cancel := context.WithCancel(context.Background())
-	req, err := http.NewRequestWithContext(streamCtx, http.MethodGet, sseURL, nil)
+	req, err := http.NewRequestWithContext(streamCtx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -151,7 +166,7 @@ func NewSSE(ctx context.Context, server, sseURL string, headers map[string]strin
 		return nil, fmt.Errorf("mcp sse http %d: %s", resp.StatusCode, readSnippet(resp.Body))
 	}
 	reader := bufio.NewReader(resp.Body)
-	endpoint, err := readSSEEndpoint(reader, sseURL)
+	endpoint, err := readSSEEndpoint(reader, targetURL)
 	if err != nil {
 		resp.Body.Close()
 		cancel()
@@ -159,7 +174,7 @@ func NewSSE(ctx context.Context, server, sseURL string, headers map[string]strin
 	}
 	c := &Client{
 		server:       server,
-		url:          sseURL,
+		url:          targetURL,
 		headers:      cleanHeaders,
 		http:         hc,
 		legacySSE:    true,
@@ -210,6 +225,50 @@ func effectiveOrigin(u *url.URL) (urlOrigin, bool) {
 	return urlOrigin{scheme: scheme, host: host, port: port}, true
 }
 
+func validateEndpointURL(raw string) (*url.URL, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, errors.New("mcp: endpoint URL is empty")
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil {
+		return nil, fmt.Errorf("mcp: invalid endpoint URL: %w", err)
+	}
+	if u.User != nil {
+		return nil, errors.New("mcp: endpoint URL must not contain userinfo")
+	}
+	origin, ok := effectiveOrigin(u)
+	if !ok {
+		return nil, fmt.Errorf("mcp: endpoint URL %q must use http or https with a host", raw)
+	}
+	if strings.HasSuffix(strings.TrimSuffix(origin.host, "."), ".onion") {
+		return nil, errors.New("mcp: .onion endpoint URLs are not allowed")
+	}
+	switch origin.host {
+	case "metadata.google.internal", "metadata.goog":
+		return nil, fmt.Errorf("mcp: metadata endpoint %q is not allowed", origin.host)
+	}
+	if ip := net.ParseIP(origin.host); ip != nil &&
+		(ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()) {
+		return nil, fmt.Errorf("mcp: link-local or non-routable address %q is not allowed", origin.host)
+	}
+	clean := *u
+	return &clean, nil
+}
+
+func mcpCheckRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("mcp: stopped after 10 redirects")
+	}
+	if len(via) > 0 && !sameOrigin(via[0].URL, req.URL) {
+		return fmt.Errorf("mcp: refused redirect to different origin %s://%s", req.URL.Scheme, req.URL.Host)
+	}
+	if _, err := validateEndpointURL(req.URL.String()); err != nil {
+		return err
+	}
+	return nil
+}
+
 func sameOrigin(a, b *url.URL) bool {
 	oa, okA := effectiveOrigin(a)
 	ob, okB := effectiveOrigin(b)
@@ -251,7 +310,11 @@ func readSSEEndpoint(r *bufio.Reader, base string) (string, error) {
 		if !sameOrigin(baseURL, resolved) {
 			return "", fmt.Errorf("mcp sse endpoint URL %q does not match base origin %s://%s", resolved.String(), strings.ToLower(baseURL.Scheme), baseURL.Host)
 		}
-		return resolved.String(), nil
+		safeEndpoint, err := validateEndpointURL(resolved.String())
+		if err != nil {
+			return "", err
+		}
+		return safeEndpoint.String(), nil
 	}
 }
 

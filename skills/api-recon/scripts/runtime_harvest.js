@@ -29,11 +29,13 @@
  *   "proxy": "http://127.0.0.1:8080",           // optional; also HTTP_PROXY / HTTPS_PROXY
  *   "waitUntil": "domcontentloaded",            // prefer over networkidle2 for large SPAs
  *   "routeTimeout": 12000,
- *   "waitMs": 1200, "perRouteMs": 900, "headless": true
+ *   "waitMs": 1200, "perRouteMs": 900, "headless": true,
+ *   "caCertFile": "/path/to/custom-ca.pem"      // optional CA bundle for self-signed targets
  * }
  */
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 const fs = require('fs');
+const http = require('http');
+const https = require('https');
 const path = require('path');
 
 let puppeteer;
@@ -81,8 +83,33 @@ function neutralize(txt, n) {
   return txt;
 }
 
+function forwardWithCA(targetUrl, method, headers, body, caPem) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(targetUrl);
+    const mod = parsed.protocol === 'https:' ? https : http;
+    const req = mod.request(
+      parsed,
+      { method, headers, ...(parsed.protocol === 'https:' && caPem ? { ca: caPem } : {}) },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          resolve({
+            text: () => Promise.resolve(Buffer.concat(chunks).toString('utf8')),
+            headers: { get: (k) => res.headers[k.toLowerCase()] || '' },
+          });
+        });
+      },
+    );
+    req.on('error', reject);
+    if (body !== undefined) req.write(body);
+    req.end();
+  });
+}
+
 (async () => {
   const cfg = loadCfg(process.argv[2] || 'config.json');
+  const caPem = cfg.caCertFile ? fs.readFileSync(cfg.caCertFile) : null;
   const origin = new URL(cfg.baseUrl).origin;
   const host = new URL(cfg.baseUrl).hostname;
   const rec = [];           // {m,u,b,resp,ct}
@@ -94,7 +121,8 @@ function neutralize(txt, n) {
     process.env.HTTP_PROXY = cfg.proxy;
     process.env.HTTPS_PROXY = cfg.proxy;
   }
-  const launchArgs = ['--no-sandbox', '--disable-dev-shm-usage', '--ignore-certificate-errors'];
+  const launchArgs = ['--no-sandbox', '--disable-dev-shm-usage'];
+  if (cfg.ignoreCertErrors === true) launchArgs.push('--ignore-certificate-errors');
   if (cfg.proxy) launchArgs.push(`--proxy-server=${cfg.proxy}`);
   const browser = await puppeteer.launch({
     executablePath: cfg.chromium, headless: cfg.headless ? 'new' : false,
@@ -169,7 +197,10 @@ function neutralize(txt, n) {
     try {
       const headers = Object.assign({}, req.headers());
       if (cfg.cookies) headers.cookie = cfg.cookies.map(c => `${c.name}=${cookieValue(c.value)}`).join('; ');
-      const r = await fetch(u, { method: m, headers, body: (m !== 'GET' && m !== 'HEAD') ? req.postData() : undefined });
+      const reqBody = (m !== 'GET' && m !== 'HEAD') ? req.postData() : undefined;
+      const r = caPem
+        ? await forwardWithCA(u, m, headers, reqBody, caPem)
+        : await fetch(u, { method: m, headers, body: reqBody });
       const t = await r.text();
       if (cfg.captureResponses) { entry.resp = t.slice(0, cfg.respMax); entry.ct = r.headers.get('content-type') || ''; }
       req.respond({ status: 200, contentType: 'application/json', body: neutralize(t, cfg.neutralize) });

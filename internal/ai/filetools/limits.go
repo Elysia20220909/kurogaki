@@ -39,7 +39,7 @@ func (e errFileTooLarge) Error() string {
 // 疎なファイルも、見かけの大きさで比べる。ディスクを使っていなくても、読めばその大きさの中身
 // （0 のバイト）が返るためである。
 func openWithin(d disk, name string, limit int64) (r io.ReadCloser, size int64, err error) {
-	f, err := d.Open(name)
+	f, err := d.OpenRegular(name)
 	if err != nil {
 		return nil, 0, err
 	}

@@ -628,14 +628,24 @@ func (s *Server) runHTTPTool(ctx context.Context, execRaw json.RawMessage, param
 		return actool.Errorf("the HTTP tool's proxy address cannot be parsed, so the request was not sent." + httpToolNoRetry), nil
 	}
 	// http://host{path} に「@別のホスト/」を入れると、host はユーザー名になり、宛先が入れ替わる。
-	if u, err := url.Parse(rawURL); err != nil {
+	parsedURL, err := url.Parse(rawURL)
+	if err != nil {
 		return actool.Errorf(err.Error()), nil
-	} else if u.User != nil {
+	}
+	if parsedURL.User != nil {
 		return actool.Errorf("a URL with user@ is not allowed in an HTTP tool." + httpToolNoRetry), nil
 	}
+	scheme := strings.ToLower(parsedURL.Scheme)
+	if parsedURL.Opaque != "" || (scheme != "http" && scheme != "https") || parsedURL.Hostname() == "" {
+		return actool.Errorf("an HTTP tool URL must use http or https with a valid host." + httpToolNoRetry), nil
+	}
+	if torpolicy.HostIsOnion(parsedURL.Hostname()) {
+		return actool.Errorf(guard.TorBlockMessage()), nil
+	}
+	targetURL := parsedURL.String()
 	// 承認ゲート: 組み立てた後の宛先を、WebFetch の入力として拒否・確認のルールに掛ける
 	// （コマンド型が Bash として掛けているのと同じ）。
-	gateIn, _ := json.Marshal(map[string]any{"url": rawURL, "method": method})
+	gateIn, _ := json.Marshal(map[string]any{"url": targetURL, "method": method})
 	if blocked, reason, _ := s.commandGate().PreToolUse(ctx, "WebFetch", gateIn); blocked {
 		return actool.Errorf(reason), nil
 	}
@@ -645,7 +655,7 @@ func (s *Server) runHTTPTool(ctx context.Context, execRaw json.RawMessage, param
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeoutOr(spec.TimeoutMs, 30000))
 	defer cancel()
-	req, err := http.NewRequestWithContext(runCtx, method, rawURL, bodyReader)
+	req, err := http.NewRequestWithContext(runCtx, method, targetURL, bodyReader)
 	if err != nil {
 		return actool.Errorf(err.Error()), nil
 	}

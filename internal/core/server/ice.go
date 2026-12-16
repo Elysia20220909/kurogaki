@@ -23,6 +23,7 @@ func isICELockdownExemptPath(p string) bool {
 	switch p {
 	case "/api/health",
 		"/api/auth/status",
+		"/api/auth/session",
 		"/api/auth/login",
 		"/api/auth/logout",
 		"/api/ice/status",

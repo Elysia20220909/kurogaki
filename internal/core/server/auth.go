@@ -310,28 +310,33 @@ func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) authenticateSession(w http.ResponseWriter, r *http.Request) (*sessionClaims, bool) {
+	claims, errCode, errMsg := s.verifySessionRequest(r)
+	if errCode != 0 {
+		writeErr(w, errCode, errMsg)
+		return nil, false
+	}
+	return claims, true
+}
+
+func (s *Server) verifySessionRequest(r *http.Request) (*sessionClaims, int, string) {
 	tok := extractToken(r)
 	if tok == "" {
-		writeErr(w, 401, authErrUnauthorized)
-		return nil, false
+		return nil, http.StatusUnauthorized, authErrUnauthorized
 	}
 	claims, alg, legacyRaw, ok := parseSessionJWTWithMode(tok, s.jwtKey)
 	if !ok {
-		writeErr(w, 401, authErrTokenInvalid)
-		return nil, false
+		return nil, http.StatusUnauthorized, authErrTokenInvalid
 	}
 	// RFC 0009 RED ICE (Credential Kill / Anti-Reentry): refuse revoked session JTIs immediately.
 	if s.ice != nil && claims.ID != "" && s.ice.IsSessionRevoked(claims.ID) {
-		writeErr(w, 401, authErrTokenInvalid)
-		return nil, false
+		return nil, http.StatusUnauthorized, authErrTokenInvalid
 	}
 	if s.m == nil || s.m.pg == nil {
-		return claims, true
+		return claims, 0, ""
 	}
 	hash, _, err := s.m.pg.GetSetting(authPassKey)
 	if err != nil {
-		writeErr(w, 500, authErrPasswordStore)
-		return nil, false
+		return nil, http.StatusInternalServerError, authErrPasswordStore
 	}
 	current := passwordFingerprint(s.jwtKey, hash)
 	if legacyRaw {
@@ -342,18 +347,54 @@ func (s *Server) authenticateSession(w http.ResponseWriter, r *http.Request) (*s
 		}
 	}
 	if hmac.Equal([]byte(claims.PasswordFingerprint), []byte(current)) {
-		return claims, true
+		return claims, 0, ""
 	}
 	carryover, _, err := s.m.pg.GetSetting(authCarryoverKey)
 	if err != nil {
-		writeErr(w, 500, authErrPasswordStore)
-		return nil, false
+		return nil, http.StatusInternalServerError, authErrPasswordStore
 	}
 	if !sessionCarriedOver(carryover, claims.PasswordFingerprint, current) {
-		writeErr(w, 401, authErrTokenInvalid)
-		return nil, false
+		return nil, http.StatusUnauthorized, authErrTokenInvalid
 	}
-	return claims, true
+	return claims, 0, ""
+}
+
+func isHTTPSRequest(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	if r.TLS != nil {
+		return true
+	}
+	if peer, ok := parseAddr(remoteHost(r.RemoteAddr)); ok && inRanges(peer, TrustedProxies) {
+		return strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
+	}
+	return false
+}
+
+func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, tok string) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "liminwall_token",
+		Value:    tok,
+		Path:     "/",
+		MaxAge:   int(jwtTTL.Seconds()),
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   isHTTPSRequest(r),
+	})
+}
+
+func (s *Server) clearSessionCookie(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "liminwall_token",
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		Expires:  time.Unix(0, 0),
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   isHTTPSRequest(r),
+	})
 }
 
 // passwordPolicyError returns the user-facing reason a new password is rejected,
@@ -457,6 +498,32 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 	})
 }
 
+// GET /api/auth/session — reports whether the caller has a valid session cookie/token.
+func (s *Server) authSession(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	claims, errCode, errMsg := s.verifySessionRequest(r)
+	if errCode == http.StatusInternalServerError {
+		writeErr(w, errCode, errMsg)
+		return
+	}
+	if errCode != 0 || claims == nil {
+		writeJSON(w, 200, map[string]any{"authenticated": false})
+		return
+	}
+	user := claims.Subject
+	if user == "" {
+		user = "Liminwall"
+	}
+	writeJSON(w, 200, map[string]any{"authenticated": true, "user": user})
+}
+
+// POST /api/auth/logout — clears the HttpOnly session cookie.
+func (s *Server) authLogout(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	s.clearSessionCookie(w, r)
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
 // GET /api/auth/status — reports whether the admin password has been initialised.
 func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
@@ -527,6 +594,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, authErrPasswordAlreadySet)
 		return
 	}
+	s.setSessionCookie(w, r, tok)
 	writeJSON(w, 200, map[string]any{"token": tok})
 }
 
@@ -595,6 +663,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, authErrSaveFailedPrefix+err.Error())
 		return
 	}
+	s.setSessionCookie(w, r, tok)
 	writeJSON(w, 200, map[string]any{"ok": true, "token": tok})
 }
 
@@ -649,5 +718,6 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, authErrTokenGen)
 		return
 	}
+	s.setSessionCookie(w, r, tok)
 	writeJSON(w, 200, map[string]any{"token": tok})
 }

@@ -27,9 +27,14 @@ def private_write(path, value):
     if path.is_symlink():
         raise RuntimeError('設定ファイルのシンボリックリンクは許可されません')
     temporary = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')
-    with temporary.open('x') as handle:
-        os.chmod(temporary, 0o600)
-        handle.write(value)
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            handle.write(value)
+    except BaseException:
+        if temporary.exists():
+            temporary.unlink()
+        raise
     temporary.replace(path)
 
 

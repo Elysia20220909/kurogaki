@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { DATE_LOCALE } from "@/i18n/config";
 import { api } from "@/lib/api";
+import { safeInternalHref } from "@/lib/safe-url";
 import type { FindingRetest } from "@/lib/types";
 
 function active(r: FindingRetest) {
@@ -83,7 +84,7 @@ export function FindingRetestPanel({
         </div>
         {running?.conversation_id != null ? (
           <Button asChild variant="outline" size="sm">
-            <Link href={`/chat?c=${running.conversation_id}`} title={t("viewRunning")}>
+            <Link href={safeInternalHref("/chat", "c", running.conversation_id)} title={t("viewRunning")}>
               <Spinner data-icon="inline-start" aria-hidden="true" />
               {t("status.running")}
             </Link>
@@ -132,7 +133,7 @@ export function FindingRetestPanel({
                   </span>
                   {item.conversation_id != null ? (
                     <Button asChild variant="ghost" size="sm" className="ml-auto">
-                      <Link href={`/chat?c=${item.conversation_id}`}>{t("viewSession")}</Link>
+                      <Link href={safeInternalHref("/chat", "c", item.conversation_id)}>{t("viewSession")}</Link>
                     </Button>
                   ) : (
                     <span className="text-muted-foreground text-xs">{t("sessionDeleted")}</span>

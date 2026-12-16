@@ -20,6 +20,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { HttpError } from "@/lib/api";
 import type { FindingDefense } from "@/lib/purple-api";
+import { safeInternalHref } from "@/lib/safe-url";
 import {
   type DefenseAssessment,
   type DefenseComparison,
@@ -736,7 +737,9 @@ export function FindingDefenseExecutionPanel({
                   </h4>
                   {selected.retest.conversation_id != null ? (
                     <Button asChild variant="ghost" size="sm">
-                      <Link href={`/chat?c=${selected.retest.conversation_id}`}>{t("viewSession")}</Link>
+                      <Link href={safeInternalHref("/chat", "c", selected.retest.conversation_id)}>
+                        {t("viewSession")}
+                      </Link>
                     </Button>
                   ) : null}
                 </div>
