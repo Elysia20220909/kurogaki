@@ -728,9 +728,9 @@ func requestHeaderLines(req *mproxy.Request) string {
 }
 
 func sanitize(s string) string {
-	r := strings.NewReplacer("/", "_", "\\", "_", ":", "_", "?", "_", "*", "_", "\"", "_", "<", "_", ">", "_", "|", "_")
-	out := r.Replace(s)
-	if out == "" || out == "_" {
+	r := strings.NewReplacer("/", "_", "\\", "_", ":", "_", "?", "_", "*", "_", "\"", "_", "<", "_", ">", "_", "|", "_", "\x00", "_")
+	out := strings.ReplaceAll(r.Replace(s), "..", "__")
+	if out == "" || out == "_" || out == "." {
 		return "root"
 	}
 	if len(out) > 120 {
@@ -1111,10 +1111,10 @@ func (t *Traffic) DeleteHost(host string) (int64, error) {
 	// set — a staged tree is invisible to it.
 	stageDir, moves, err := t.stageTrees(legacy)
 	if err != nil {
-		return 0, errors.Join(err, restoreTrees(stageDir, moves))
+		return 0, errors.Join(err, t.restoreTrees(stageDir, moves))
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, errors.Join(fmt.Errorf("トラフィックのインデックスからの削除を確定できませんでした: %w", err), restoreTrees(stageDir, moves))
+		return 0, errors.Join(fmt.Errorf("トラフィックのインデックスからの削除を確定できませんでした: %w", err), t.restoreTrees(stageDir, moves))
 	}
 	t.reapStage(stageDir)
 	if n > 0 {
@@ -1160,10 +1160,10 @@ func (t *Traffic) DeleteAll() (deleted int64, reclaimed int64, err error) {
 	// deletion, exactly as in DeleteHost.
 	stageDir, moves, err := t.stageTrees(trees)
 	if err != nil {
-		return 0, 0, errors.Join(err, restoreTrees(stageDir, moves))
+		return 0, 0, errors.Join(err, t.restoreTrees(stageDir, moves))
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, 0, errors.Join(fmt.Errorf("トラフィックのインデックスからの削除を確定できませんでした: %w", err), restoreTrees(stageDir, moves))
+		return 0, 0, errors.Join(fmt.Errorf("トラフィックのインデックスからの削除を確定できませんでした: %w", err), t.restoreTrees(stageDir, moves))
 	}
 	t.reapStage(stageDir)
 	if err := t.gcBlobs(); err != nil {
@@ -1314,20 +1314,36 @@ func (t *Traffic) stageTrees(dirs []string) (stageDir string, moves []stagedTraf
 }
 
 func (t *Traffic) stageTreesForArchive(dirs, hosts []string, archiveID, taskID int64) (stageDir string, moves []stagedTrafficPath, err error) {
+	storeRoot, err := os.OpenRoot(t.dir)
+	if err != nil {
+		return "", nil, fmt.Errorf("トラフィックの格納ディレクトリーを開けませんでした: %w", err)
+	}
+	defer storeRoot.Close()
+
 	seen := make(map[string]struct{}, len(dirs))
-	planned := make([]stagedTrafficPath, 0, len(dirs))
+	type plannedMove struct {
+		source    string
+		sourceRel string
+		staged    string
+		stagedRel string
+	}
+	planned := make([]plannedMove, 0, len(dirs))
 	for _, source := range dirs {
-		if _, dup := seen[source]; dup {
+		sourceRel, err := storeRelPath(t.dir, source)
+		if err != nil {
+			return stageDir, moves, fmt.Errorf("旧形式のトラフィックのディレクトリー %s はストア範囲外です: %w", source, err)
+		}
+		if _, dup := seen[sourceRel]; dup {
 			continue
 		}
-		seen[source] = struct{}{}
-		if _, err := os.Lstat(source); err != nil {
+		seen[sourceRel] = struct{}{}
+		if _, err := storeRoot.Lstat(sourceRel); err != nil {
 			if os.IsNotExist(err) {
 				continue
 			}
 			return stageDir, moves, fmt.Errorf("旧形式のトラフィックのディレクトリー %s を確認できませんでした: %w", source, err)
 		}
-		planned = append(planned, stagedTrafficPath{source: source})
+		planned = append(planned, plannedMove{source: source, sourceRel: sourceRel})
 	}
 	// 归档路径即使一个历史 host 目录都没有(新装机的流量只落在 SQLite + _blobs)
 	// 也必须留下 journal：崩溃点若落在 PostgreSQL 提交与 SQLite 提交之间，重启后
@@ -1337,38 +1353,44 @@ func (t *Traffic) stageTreesForArchive(dirs, hosts []string, archiveID, taskID i
 	if len(planned) == 0 && len(uniqueHosts) == 0 {
 		return "", nil, nil
 	}
-	parent := filepath.Join(t.dir, "_delete_staging")
-	if err := os.MkdirAll(parent, 0o700); err != nil {
+	parentRel := "_delete_staging"
+	if err := storeRoot.MkdirAll(parentRel, 0o700); err != nil {
 		return "", nil, fmt.Errorf("トラフィックの退避用ディレクトリーを作成できませんでした: %w", err)
 	}
+	parent := filepath.Join(t.dir, parentRel)
 	if stageDir, err = os.MkdirTemp(parent, "hosts-"); err != nil {
 		return "", nil, fmt.Errorf("トラフィックの退避用ディレクトリーを作成できませんでした: %w", err)
 	}
+	stageRel, err := storeRelPath(t.dir, stageDir)
+	if err != nil {
+		return "", nil, err
+	}
 	journal := hostDeleteStageJournal{Version: 1, ArchiveID: archiveID, TaskID: taskID, Hosts: uniqueHosts}
 	for i := range planned {
-		planned[i].staged = filepath.Join(stageDir, fmt.Sprintf("%d-%s", i, filepath.Base(planned[i].source)))
+		name := fmt.Sprintf("%d-%s", i, filepath.Base(planned[i].sourceRel))
+		planned[i].staged = filepath.Join(stageDir, name)
+		planned[i].stagedRel = filepath.Join(stageRel, name)
 		journal.Moves = append(journal.Moves, hostDeleteStageMove{Source: planned[i].source, Staged: planned[i].staged})
 	}
-	if err := writeHostDeleteStageJournal(filepath.Join(stageDir, hostDeleteStageJournalName), journal); err != nil {
-		_ = os.RemoveAll(stageDir)
+	if err := writeHostDeleteStageJournal(storeRoot, filepath.Join(stageRel, hostDeleteStageJournalName), journal); err != nil {
+		_ = storeRoot.RemoveAll(stageRel)
 		return "", nil, err
 	}
 	for _, move := range planned {
-		source, staged := move.source, move.staged
-		if err := os.Rename(source, staged); err != nil {
-			return stageDir, moves, fmt.Errorf("旧形式のトラフィックのディレクトリー %s を退避できませんでした: %w", source, err)
+		if err := storeRoot.Rename(move.sourceRel, move.stagedRel); err != nil {
+			return stageDir, moves, fmt.Errorf("旧形式のトラフィックのディレクトリー %s を退避できませんでした: %w", move.source, err)
 		}
-		moves = append(moves, stagedTrafficPath{source: source, staged: staged})
+		moves = append(moves, stagedTrafficPath{source: move.source, staged: move.staged})
 	}
 	return stageDir, moves, nil
 }
 
-func writeHostDeleteStageJournal(path string, journal hostDeleteStageJournal) error {
+func writeHostDeleteStageJournal(storeRoot *os.Root, relPath string, journal hostDeleteStageJournal) error {
 	raw, err := json.Marshal(journal)
 	if err != nil {
 		return err
 	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	file, err := storeRoot.OpenFile(relPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
@@ -1385,23 +1407,44 @@ func writeHostDeleteStageJournal(path string, journal hostDeleteStageJournal) er
 
 // restoreTrees puts staged directories back where they came from, newest move
 // first, and drops the staging directory once everything is home.
-func restoreTrees(stageDir string, moves []stagedTrafficPath) error {
+func (t *Traffic) restoreTrees(stageDir string, moves []stagedTrafficPath) error {
+	if len(moves) == 0 && stageDir == "" {
+		return nil
+	}
+	storeRoot, err := os.OpenRoot(t.dir)
+	if err != nil {
+		return fmt.Errorf("トラフィックの格納ディレクトリーを開けませんでした: %w", err)
+	}
+	defer storeRoot.Close()
 	var errs []error
 	for i := len(moves) - 1; i >= 0; i-- {
 		move := moves[i]
-		if _, err := os.Lstat(move.source); err == nil {
+		sourceRel, err := storeRelPath(t.dir, move.source)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("restore destination outside store %s: %w", move.source, err))
+			continue
+		}
+		stagedRel, err := storeRelPath(t.dir, move.staged)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("restore source outside store %s: %w", move.staged, err))
+			continue
+		}
+		if _, err := storeRoot.Lstat(sourceRel); err == nil {
 			errs = append(errs, fmt.Errorf("restore destination already exists: %s", move.source))
 			continue
 		} else if !os.IsNotExist(err) {
 			errs = append(errs, fmt.Errorf("inspect restore destination %s: %w", move.source, err))
 			continue
 		}
-		if err := os.Rename(move.staged, move.source); err != nil {
+		if err := storeRoot.Rename(stagedRel, sourceRel); err != nil {
 			errs = append(errs, fmt.Errorf("restore %s: %w", move.source, err))
 		}
 	}
 	if len(errs) == 0 && stageDir != "" {
-		if err := os.RemoveAll(stageDir); err != nil {
+		stageRel, err := storeRelPath(t.dir, stageDir)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("remove traffic stage outside store %s: %w", stageDir, err))
+		} else if err := storeRoot.RemoveAll(stageRel); err != nil {
 			errs = append(errs, fmt.Errorf("remove traffic stage: %w", err))
 		}
 	}
@@ -1614,7 +1657,7 @@ func (t *Traffic) RecoverHostDeleteStages(archiveCommitted func(int64, int64) (b
 			}
 		}
 		if !committed {
-			if err := restoreTrees(stageDir, moves); err != nil {
+			if err := t.restoreTrees(stageDir, moves); err != nil {
 				errs = append(errs, err)
 			}
 			continue
@@ -1665,17 +1708,25 @@ func (t *Traffic) deleteArchivedHosts(hosts []string) error {
 	return tx.Commit()
 }
 
-func pathWithin(root, candidate string) bool {
+func storeRelPath(root, candidate string) (string, error) {
 	rootAbs, err := filepath.Abs(root)
 	if err != nil {
-		return false
+		return "", err
 	}
 	candidateAbs, err := filepath.Abs(candidate)
 	if err != nil {
-		return false
+		return "", err
 	}
 	relative, err := filepath.Rel(rootAbs, candidateAbs)
-	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || filepath.IsAbs(relative) {
+		return "", fmt.Errorf("path %q escapes store root %q", candidate, root)
+	}
+	return relative, nil
+}
+
+func pathWithin(root, candidate string) bool {
+	_, err := storeRelPath(root, candidate)
+	return err == nil
 }
 
 // Rollback discards the staged deletion, leaving the traffic store untouched.
@@ -1696,7 +1747,7 @@ func (s *HostDeleteStage) rollbackLocked() error {
 			errs = append(errs, fmt.Errorf("トラフィックのインデックスを元に戻せませんでした: %w", err))
 		}
 	}
-	if err := restoreTrees(s.stageDir, s.moves); err != nil {
+	if err := s.traffic.restoreTrees(s.stageDir, s.moves); err != nil {
 		errs = append(errs, err)
 	}
 	s.done = true
@@ -1713,7 +1764,7 @@ func (s *HostDeleteStage) Commit() error {
 	if err := s.tx.Commit(); err != nil {
 		// A failed SQLite commit normally rolls the transaction back. Restore the
 		// trees so the traffic store remains internally consistent and recoverable.
-		restoreErr := restoreTrees(s.stageDir, s.moves)
+		restoreErr := s.traffic.restoreTrees(s.stageDir, s.moves)
 		s.done = true
 		s.traffic.wmu.Unlock()
 		return errors.Join(fmt.Errorf("トラフィックのインデックスからの削除を確定できませんでした: %w", err), restoreErr)

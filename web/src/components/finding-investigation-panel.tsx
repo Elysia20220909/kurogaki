@@ -27,6 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { HttpError } from "@/lib/api";
+import { safeHttpsUrl } from "@/lib/safe-url";
 import {
   DEFAULT_INVESTIGATION_MAPPING,
   type FindingInvestigations,
@@ -125,12 +126,13 @@ function PlanView({ plan }: { plan: InvestigationPlan }) {
               </div>
               {hypothesis.references?.length ? (
                 <div className="flex flex-wrap gap-3 text-xs">
-                  {hypothesis.references
-                    .filter((ref) => /^https:\/\//.test(ref.url))
-                    .map((ref) => (
+                  {hypothesis.references.map((ref) => {
+                    const href = safeHttpsUrl(ref.url);
+                    if (!href) return null;
+                    return (
                       <a
-                        key={ref.url}
-                        href={ref.url}
+                        key={href}
+                        href={href}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 underline underline-offset-2"
@@ -138,7 +140,8 @@ function PlanView({ plan }: { plan: InvestigationPlan }) {
                         {ref.title}
                         <ArrowUpRightIcon className="size-3" />
                       </a>
-                    ))}
+                    );
+                  })}
                 </div>
               ) : null}
             </div>

@@ -80,7 +80,7 @@ func (h *webUIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-	if p == "" {
+	if p == "" || p == "." {
 		p = "index.html"
 	}
 	// 1) exact file (assets: _next/*, favicon.ico, ...)
@@ -88,10 +88,12 @@ func (h *webUIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// 3) <p>.html
 	// 4) SPA 兜底 → index.html（交给客户端路由）
 	name := "index.html"
-	for _, cand := range []string{p, p + "/index.html", p + ".html"} {
-		if isRegularFile(h.root, cand) {
-			name = cand
-			break
+	if fs.ValidPath(p) && !strings.ContainsRune(p, '\\') {
+		for _, cand := range []string{p, p + "/index.html", p + ".html"} {
+			if isRegularFile(h.root, cand) {
+				name = cand
+				break
+			}
 		}
 	}
 	h.serve(w, r, name)
@@ -205,6 +207,9 @@ func acceptsGzip(values []string) bool {
 
 // isRegularFile reports whether name exists in fsys and is not a directory.
 func isRegularFile(fsys fs.FS, name string) bool {
+	if !fs.ValidPath(name) || strings.ContainsRune(name, '\\') {
+		return false
+	}
 	f, err := fsys.Open(name)
 	if err != nil {
 		return false

@@ -254,7 +254,7 @@ func TestEachDiskOperationStaysInsideTheRoot(t *testing.T) {
 			return info != nil, err
 		}},
 		{"Open", func(d disk, link string) (bool, error) {
-			f, err := d.Open(filepath.Join(link, "jwt.key"))
+			f, err := d.OpenRegular(filepath.Join(link, "jwt.key"))
 			if err != nil {
 				return false, err
 			}

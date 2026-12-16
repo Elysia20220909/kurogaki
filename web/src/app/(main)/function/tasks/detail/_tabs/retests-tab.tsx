@@ -16,6 +16,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { safeInternalHref } from "@/lib/safe-url";
 import type { Finding, FindingsPage } from "@/lib/types";
 
 const PAGE_SIZE = 20;
@@ -154,7 +155,7 @@ export function RetestsTab({ taskId }: { taskId: string }) {
                   {findingLabel(selected, t("findings.unclassified"))}
                 </h2>
                 <Button asChild variant="ghost" size="sm">
-                  <Link href={`/function/findings/detail?id=${selected.finding_id || selected.id}`}>
+                  <Link href={safeInternalHref("/function/findings/detail", "id", selected.finding_id || selected.id)}>
                     {t("retests.findingDetail")} <ArrowUpRightIcon data-icon="inline-end" />
                   </Link>
                 </Button>

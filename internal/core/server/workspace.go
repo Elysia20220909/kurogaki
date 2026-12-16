@@ -90,12 +90,20 @@ func (s *Server) workspaceRoot(w http.ResponseWriter, rel string) (*os.Root, str
 // rather than its spelling: another case on a case-insensitive filesystem, a Windows short name
 // or a link in the data dir name the same folder.
 func (s *Server) runnerFolder(name string) (string, bool) {
-	fi, err := os.Stat(filepath.Join(s.m.dir, name))
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) || strings.ContainsRune(name, '\x00') {
+		return "", false
+	}
+	root, err := os.OpenRoot(s.m.dir)
+	if err != nil {
+		return "", false
+	}
+	defer root.Close()
+	fi, err := root.Stat(name)
 	if err != nil {
 		return "", false
 	}
 	for _, dir := range runnerWritableDirs {
-		if di, err := os.Stat(filepath.Join(s.m.dir, dir)); err == nil && os.SameFile(fi, di) {
+		if di, err := root.Stat(dir); err == nil && os.SameFile(fi, di) {
 			return dir, true
 		}
 	}

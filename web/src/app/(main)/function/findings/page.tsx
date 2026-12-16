@@ -41,6 +41,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
+import { safeInternalHref } from "@/lib/safe-url";
 import type {
   ActiveFindingRetest,
   Finding,
@@ -1081,7 +1082,7 @@ export default function FindingsPage() {
                         {group.task_id !== null && (
                           <Button size="icon-sm" variant="ghost" asChild>
                             <Link
-                              href={`/function/tasks/detail?id=${group.task_id}`}
+                              href={safeInternalHref("/function/tasks/detail", "id", group.task_id)}
                               aria-label={t("group.viewTask", { id: group.task_id })}
                             >
                               <ArrowUpRightIcon />

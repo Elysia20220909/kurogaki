@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -26,6 +28,7 @@ import (
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/skill"
 	"github.com/Elysia20220909/liminwall/internal/ai/agent"
+	"github.com/Elysia20220909/liminwall/internal/containment/torpolicy"
 	"github.com/Elysia20220909/liminwall/internal/core/db"
 	"github.com/Elysia20220909/liminwall/internal/core/locale"
 	"github.com/Elysia20220909/liminwall/internal/security/notify"
@@ -1244,7 +1247,7 @@ func (s *Server) fsCreateSkill(w http.ResponseWriter, r *http.Request) {
 		writeDecodeErr(w, err)
 		return
 	}
-	if !validSkillName(body.Name) {
+	if !validSkillName(body.Name) || !fs.ValidPath(body.Name) || strings.ContainsAny(body.Name, `/\`) {
 		writeErr(w, 400, "skill name must be 1-64 lowercase alphanumeric/hyphen characters, not starting/ending/doubling hyphens")
 		return
 	}
@@ -1252,12 +1255,27 @@ func (s *Server) fsCreateSkill(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "description is required")
 		return
 	}
-	skillPath := filepath.Join(s.skillDir, body.Name)
-	if _, err := os.Stat(skillPath); err == nil {
+	if err := os.MkdirAll(s.skillDir, 0o755); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	skillRoot, err := os.OpenRoot(s.skillDir)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	defer skillRoot.Close()
+	if _, err := skillRoot.Stat(body.Name); err == nil {
 		writeErr(w, 409, "skill already exists")
 		return
 	}
-	if err := os.MkdirAll(skillPath, 0o755); err != nil {
+	if err := skillRoot.Mkdir(body.Name, 0o755); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	entryRoot, err := skillRoot.OpenRoot(body.Name)
+	if err != nil {
+		_ = skillRoot.RemoveAll(body.Name)
 		writeErr(w, 500, err.Error())
 		return
 	}
@@ -1288,9 +1306,16 @@ func (s *Server) fsCreateSkill(w http.ResponseWriter, r *http.Request) {
 		sb.WriteString("<!-- Describe step-by-step instructions in Markdown. -->\n\n")
 		sb.WriteString("1. \n2. \n3. \n")
 	}
-	if err := os.WriteFile(filepath.Join(skillPath, "SKILL.md"), []byte(sb.String()), 0o644); err != nil {
-		_ = os.RemoveAll(skillPath)
-		writeErr(w, 500, err.Error())
+	writeFileErr := entryRoot.WriteFile("SKILL.md", []byte(sb.String()), 0o644)
+	closeErr := entryRoot.Close()
+	if writeFileErr != nil {
+		_ = skillRoot.RemoveAll(body.Name)
+		writeErr(w, 500, writeFileErr.Error())
+		return
+	}
+	if closeErr != nil {
+		_ = skillRoot.RemoveAll(body.Name)
+		writeErr(w, 500, closeErr.Error())
 		return
 	}
 	writeJSON(w, 201, map[string]any{"name": body.Name})
@@ -1467,7 +1492,11 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// entries carry UTF-8-decoded names (GBK 包也能读) and exclude archiver junk.
-	entriesAll := skillZipEntries(zr)
+	entriesAll, err := skillZipEntries(zr)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
 	if err := checkSkillZipMethods(entriesAll); err != nil {
 		writeErr(w, 400, err.Error())
 		return
@@ -1508,27 +1537,43 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 		base := path.Base(filepath.ToSlash(hdr.Filename))
 		name = strings.TrimSuffix(base, path.Ext(base))
 	}
-	if !validSkillName(name) {
+	if !validSkillName(name) || !fs.ValidPath(name) || strings.ContainsAny(name, `/\`) {
 		writeErr(w, 400, errMgmtSkillNamePre+name+errMgmtSkillNamePost)
 		return
 	}
 
-	skillPath := filepath.Join(s.skillDir, name)
+	if err := os.MkdirAll(s.skillDir, 0o755); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	skillRoot, err := os.OpenRoot(s.skillDir)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	defer skillRoot.Close()
+
 	overwrite := r.URL.Query().Get("overwrite") == "true"
-	if _, err := os.Stat(skillPath); err == nil && !overwrite {
+	if _, err := skillRoot.Stat(name); err == nil && !overwrite {
 		writeErr(w, 409, errMgmtSkillExistsPre+name+errMgmtSkillExistsPost)
 		return
 	}
 
 	// extract into a temp dir first, then atomically swap in — a bad entry aborts
 	// the whole upload without leaving a half-written skill.
-	_ = os.MkdirAll(s.skillDir, 0o755)
 	tmp, err := os.MkdirTemp(s.skillDir, ".upload-*")
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	defer os.RemoveAll(tmp) // no-op after a successful rename
+	tmpRel := filepath.Base(tmp)
+	defer func() { _ = skillRoot.RemoveAll(tmpRel) }() // no-op after a successful rename
+	tmpRoot, err := skillRoot.OpenRoot(tmpRel)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	defer tmpRoot.Close()
 
 	var total int64
 	entries := 0
@@ -1547,6 +1592,11 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, errMgmtSkillZipBadPath+e.name+": "+msg)
 			return
 		}
+		slashClean := filepath.ToSlash(clean)
+		if !fs.ValidPath(slashClean) || strings.ContainsRune(slashClean, '\\') {
+			writeErr(w, 400, errMgmtSkillZipBadPath+e.name)
+			return
+		}
 		if entries++; entries > maxSkillEntries {
 			writeErr(w, 400, errMgmtSkillZipTooMany)
 			return
@@ -1555,17 +1605,18 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, errMgmtSkillFileTooLarge+rel)
 			return
 		}
-		dst := filepath.Join(tmp, clean)
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			writeErr(w, 500, err.Error())
-			return
+		if dir := path.Dir(slashClean); dir != "." && dir != "" {
+			if err := tmpRoot.MkdirAll(filepath.FromSlash(dir), 0o755); err != nil {
+				writeErr(w, 500, err.Error())
+				return
+			}
 		}
 		rc, err := f.Open()
 		if err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
-		out, err := os.Create(dst)
+		out, err := tmpRoot.OpenFile(filepath.FromSlash(slashClean), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 		if err != nil {
 			rc.Close()
 			writeErr(w, 500, err.Error())
@@ -1584,15 +1635,19 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if _, err := os.Stat(filepath.Join(tmp, "SKILL.md")); err != nil {
+	if _, err := tmpRoot.Stat("SKILL.md"); err != nil {
 		writeErr(w, 400, errMgmtSkillNoMDAfter)
+		return
+	}
+	if err := tmpRoot.Close(); err != nil {
+		writeErr(w, 500, errMgmtSkillInstallFail+err.Error())
 		return
 	}
 
 	if overwrite {
-		_ = os.RemoveAll(skillPath)
+		_ = skillRoot.RemoveAll(name)
 	}
-	if err := os.Rename(tmp, skillPath); err != nil {
+	if err := skillRoot.Rename(tmpRel, name); err != nil {
 		writeErr(w, 500, errMgmtSkillInstallFail+err.Error())
 		return
 	}
@@ -2240,32 +2295,66 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 		if baseURL == "" {
 			baseURL = "https://api.openai.com/v1"
 		}
-		b := strings.TrimRight(strings.TrimSuffix(strings.TrimSuffix(baseURL, "/chat/completions"), "/responses"), "/")
-		candidates = append(candidates, candidate{b + "/models", bearerHdr()})
+		parsedBase, err := validateModelListEndpoint(baseURL)
+		if err != nil {
+			writeJSON(w, 200, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		p := strings.TrimRight(strings.TrimSuffix(strings.TrimSuffix(parsedBase.Path, "/chat/completions"), "/responses"), "/")
+		u := *parsedBase
+		u.Path = p + "/models"
+		candidates = append(candidates, candidate{u.String(), bearerHdr()})
 	default: // anthropic
 		if baseURL == "" {
 			baseURL = "https://api.anthropic.com"
 		}
-		b := strings.TrimRight(strings.TrimSuffix(baseURL, "/v1/messages"), "/")
-		candidates = append(candidates, candidate{b + "/v1/models", anthropicHdr()})
+		parsedBase, err := validateModelListEndpoint(baseURL)
+		if err != nil {
+			writeJSON(w, 200, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		p := strings.TrimRight(strings.TrimSuffix(parsedBase.Path, "/v1/messages"), "/")
+		u := *parsedBase
+		u.Path = p + "/v1/models"
+		candidates = append(candidates, candidate{u.String(), anthropicHdr()})
 		// Fallback for Anthropic-compatible third parties whose model list lives on
 		// the OpenAI path: strip a trailing /anthropic and try the OpenAI endpoint.
-		if root := strings.TrimRight(strings.TrimSuffix(b, "/anthropic"), "/"); root != b {
+		if rootPath := strings.TrimRight(strings.TrimSuffix(p, "/anthropic"), "/"); rootPath != p {
+			u1, u2 := *parsedBase, *parsedBase
+			u1.Path = rootPath + "/models"
+			u2.Path = rootPath + "/v1/models"
 			candidates = append(candidates,
-				candidate{root + "/models", bearerHdr()},
-				candidate{root + "/v1/models", bearerHdr()},
+				candidate{u1.String(), bearerHdr()},
+				candidate{u2.String(), bearerHdr()},
 			)
 		}
 	}
 
-	// Build HTTP client with optional proxy.
-	transport := &http.Transport{}
-	if reqProxy != "" {
-		if pu, err := url.Parse(reqProxy); err == nil {
-			transport.Proxy = http.ProxyURL(pu)
-		}
+	// Build HTTP client with SSRF dial guard, optional proxy, and no auto-redirects.
+	transport := &http.Transport{
+		DialContext: modelListDialContext,
 	}
-	client := &http.Client{Transport: transport, Timeout: 30 * time.Second}
+	if reqProxy != "" {
+		if torpolicy.ProxyIsTor(reqProxy) {
+			writeJSON(w, 200, map[string]any{"ok": false, "error": ErrTorProxy.Error()})
+			return
+		}
+		pu, err := url.Parse(reqProxy)
+		scheme := ""
+		if pu != nil {
+			scheme = strings.ToLower(pu.Scheme)
+		}
+		if err != nil || pu.Host == "" || (scheme != "http" && scheme != "https" && scheme != "socks5" && scheme != "socks5h") {
+			writeJSON(w, 200, map[string]any{"ok": false, "error": errProxyInvalid.Error()})
+			return
+		}
+		transport.Proxy = http.ProxyURL(pu)
+	}
+	client := &http.Client{
+		Transport:     transport,
+		Timeout:       30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 
 	// Try each candidate; return the first that yields a non-empty model list.
 	var lastErr string
@@ -2438,4 +2527,68 @@ func templateFields(t *template.Template) []string {
 		walk(t.Tree.Root)
 	}
 	return out
+}
+
+func validateModelListEndpoint(raw string) (*url.URL, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Opaque != "" || u.User != nil {
+		return nil, errors.New(errAIStudioInvalidBaseURL)
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return nil, errors.New(errAIStudioInvalidBaseURL)
+	}
+	host := u.Hostname()
+	if host == "" || torpolicy.HostIsOnion(host) {
+		return nil, errors.New(errAIStudioInvalidBaseURL)
+	}
+	switch strings.TrimSuffix(strings.ToLower(host), ".") {
+	case "metadata.google.internal", "metadata.goog", "instance-data":
+		return nil, errors.New(errAIStudioInvalidBaseURL)
+	}
+	if ip := net.ParseIP(host); ip != nil && isBlockedMetadataOrSpecialIP(ip) {
+		return nil, errors.New(errAIStudioInvalidBaseURL)
+	}
+	return &url.URL{
+		Scheme: scheme,
+		Host:   u.Host,
+		Path:   strings.TrimRight(u.Path, "/"),
+	}, nil
+}
+
+func isBlockedMetadataOrSpecialIP(ip net.IP) bool {
+	return ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()
+}
+
+func modelListDialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	if torpolicy.HostIsOnion(host) {
+		return nil, ErrTorProxy
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if isBlockedMetadataOrSpecialIP(ip) {
+			return nil, fmt.Errorf("blocked metadata/non-routable IP: %s", ip)
+		}
+		return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, addr)
+	}
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	var allowed string
+	for _, ia := range ips {
+		if isBlockedMetadataOrSpecialIP(ia.IP) {
+			return nil, fmt.Errorf("blocked resolved metadata/non-routable IP: %s", ia.IP)
+		}
+		if allowed == "" {
+			allowed = net.JoinHostPort(ia.IP.String(), port)
+		}
+	}
+	if allowed == "" {
+		return nil, fmt.Errorf("no IP addresses resolved for %s", host)
+	}
+	return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, allowed)
 }

@@ -1,5 +1,6 @@
 import { http } from "@/lib/api";
 import type { DefensePlan } from "@/lib/purple-api";
+import { safeDownloadFilename } from "@/lib/safe-url";
 import type { FindingRetest } from "@/lib/types";
 
 export interface SecuritySourceConfig {
@@ -191,9 +192,13 @@ export const securityApi = {
 
 export function downloadSecurityJSON(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
+  if (!url.startsWith("blob:")) {
+    URL.revokeObjectURL(url);
+    return;
+  }
   const link = document.createElement("a");
   link.href = url;
-  link.download = filename;
+  link.download = safeDownloadFilename(filename);
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

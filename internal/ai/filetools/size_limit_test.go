@@ -218,7 +218,7 @@ type growingDisk struct {
 }
 
 func (growingDisk) Stat(string) (fs.FileInfo, error) { return zeroInfo{}, nil }
-func (d growingDisk) Open(string) (fs.File, error) {
+func (d growingDisk) OpenRegular(string) (fs.File, error) {
 	return &growingFile{left: d.size}, nil
 }
 

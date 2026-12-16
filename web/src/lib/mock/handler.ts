@@ -1361,6 +1361,8 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
 
   // ── auth: demo をそのままメイン画面へ入れる ──
   if (path === "/auth/status") return { initialized: true };
+  if (path === "/auth/session") return { authenticated: true, user: "Liminwall" };
+  if (path === "/auth/logout") return { ok: true };
   if (path === "/auth/login" || path === "/auth/init") return { token: "mock-demo" };
   if (path === "/auth/change-password") return { ok: true };
 
@@ -1846,10 +1848,11 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (seg[0] === "tasks" && seg[2] === "chat" && seg[3] === "status") return { running: false };
   if (seg[0] === "tasks" && seg[2] === "chat" && seg[3] === "stop") return { status: "stopped" };
   if (path === "/active") {
-    const id = String(b.id ?? mockActiveTask);
-    if (mockTasks.some((item) => item.id === id)) {
-      mockActiveTask = id;
-      for (const item of mockTasks) item.active = item.id === id;
+    const requestedId = String(b.id ?? mockActiveTask);
+    const matched = mockTasks.find((item) => item.id === requestedId);
+    if (matched) {
+      mockActiveTask = matched.id;
+      for (const item of mockTasks) item.active = item.id === matched.id;
     }
     return { active: mockActiveTask };
   }

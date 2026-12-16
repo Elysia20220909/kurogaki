@@ -6,6 +6,7 @@ import (
 	"compress/bzip2"
 	"fmt"
 	"io"
+	"io/fs"
 	"path"
 	"strings"
 	"unicode/utf8"
@@ -94,7 +95,7 @@ type skillZipEntry struct {
 
 // skillZipEntries lists the archive's real files (no directory entries, no archiver
 // junk) with their names decoded to UTF-8.
-func skillZipEntries(zr *zip.Reader) []skillZipEntry {
+func skillZipEntries(zr *zip.Reader) ([]skillZipEntry, error) {
 	out := make([]skillZipEntry, 0, len(zr.File))
 	for _, f := range zr.File {
 		if f.FileInfo().IsDir() {
@@ -105,9 +106,17 @@ func skillZipEntries(zr *zip.Reader) []skillZipEntry {
 			path.Base(name) == ".DS_Store" {
 			continue // macOS が圧縮するときに残した残余項目
 		}
-		out = append(out, skillZipEntry{f: f, name: name})
+		clean := name
+		for strings.HasPrefix(clean, "./") {
+			clean = strings.TrimPrefix(clean, "./")
+		}
+		if clean == "" || strings.ContainsRune(clean, '\\') || strings.ContainsRune(clean, '\x00') ||
+			(len(clean) >= 2 && clean[1] == ':') || !fs.ValidPath(clean) {
+			return nil, fmt.Errorf("%s%s", errMgmtSkillZipBadPath, name)
+		}
+		out = append(out, skillZipEntry{f: f, name: clean})
 	}
-	return out
+	return out, nil
 }
 
 // zipEntryName returns the entry path as UTF-8. Windows の 7-Zip / WinRAR / ファイルエクスプローラーは

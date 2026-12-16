@@ -7,11 +7,15 @@ import { auth, type CurrentUser } from "@/lib/auth";
 const FALLBACK: CurrentUser = { id: "1", name: "Liminwall", username: "liminwall", email: "", avatar: "", role: "operator" };
 
 export function useCurrentUser(): CurrentUser {
-  const [user, setUser] = useState<CurrentUser>(FALLBACK);
+  const [user, setUser] = useState<CurrentUser>(() => auth.getCurrentUser() ?? FALLBACK);
 
   useEffect(() => {
-    const u = auth.getCurrentUser();
-    if (u) setUser(u);
+    const sync = () => {
+      const current = auth.getCurrentUser();
+      if (current) setUser(current);
+    };
+    sync();
+    return auth.subscribe(sync);
   }, []);
 
   return user;

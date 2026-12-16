@@ -8,12 +8,14 @@ package enrich
 
 import (
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"html"
 	"io"
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -62,6 +64,12 @@ const (
 // runtime traffic-capture toggle takes effect live; "" = direct. Returns a usable
 // engine even if the resolver fails to init (DNS becomes a no-op).
 func New(as *db.AssetStore, proxy func() string, workers int) *Engine {
+	return NewWithCA(as, proxy, "", workers)
+}
+
+// NewWithCA builds the engine and optionally adds the local recording proxy's
+// public CA certificate to RootCAs while keeping TLS verification enabled.
+func NewWithCA(as *db.AssetStore, proxy func() string, caPath string, workers int) *Engine {
 	if workers <= 0 {
 		workers = 4
 	}
@@ -78,7 +86,7 @@ func New(as *db.AssetStore, proxy func() string, workers int) *Engine {
 	e := &Engine{
 		as:     as,
 		resolv: resolv,
-		client: buildClient(proxy),
+		client: buildClientWithCA(proxy, caPath),
 		jobs:   make(chan job, queueSize),
 		closed: make(chan struct{}),
 	}
@@ -92,12 +100,29 @@ func New(as *db.AssetStore, proxy func() string, workers int) *Engine {
 var errProxyUnusable = errors.New("enrich: the proxy address cannot be used; the probe is not sent")
 
 // buildClient returns an HTTP client that dials via the recording proxy (resolved
-// per-request via proxy(), so the traffic-capture toggle applies live) and skips
-// TLS verification (the proxy re-signs with its MITM CA; targets are often
-// self-signed — this is a pentest probe).
+// per-request via proxy(), so the traffic-capture toggle applies live) with TLS
+// certificate verification enabled.
 func buildClient(proxy func() string) *http.Client {
+	return buildClientWithCA(proxy, "")
+}
+
+func buildClientWithCA(proxy func() string, caPath string) *http.Client {
+	tlsCfg := &tls.Config{
+		MinVersion: tls.VersionTLS12,
+	}
+	if caPath != "" {
+		if pem, err := os.ReadFile(caPath); err == nil {
+			pool, err := x509.SystemCertPool()
+			if err != nil || pool == nil {
+				pool = x509.NewCertPool()
+			}
+			if pool.AppendCertsFromPEM(pem) {
+				tlsCfg.RootCAs = pool
+			}
+		}
+	}
 	tr := &http.Transport{
-		TLSClientConfig:     &tls.Config{InsecureSkipVerify: true},
+		TLSClientConfig:     tlsCfg,
 		DisableKeepAlives:   true,
 		TLSHandshakeTimeout: httpTimeout,
 	}

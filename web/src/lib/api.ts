@@ -4,10 +4,12 @@
 // are passed through and formatted at the call site.
 
 import { byLocale } from "@/i18n/config";
+import { auth } from "@/lib/auth";
 import type { ChatMention } from "@/lib/chat-mentions";
 import { connectEventStream } from "@/lib/event-stream";
 import { MOCK } from "@/lib/mock/enabled";
 import { PollCache } from "@/lib/poll-cache";
+import { safeDownloadFilename } from "@/lib/safe-url";
 import type {
   ActiveFindingRetest,
   Activity,
@@ -119,11 +121,6 @@ import type {
   WorkspaceListing,
 } from "@/lib/types";
 
-function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("liminwall_token");
-}
-
 export class HttpError extends Error {
   constructor(
     message: string,
@@ -149,24 +146,23 @@ export async function http<T>(
     const { mockHandle } = await import("@/lib/mock/handler");
     return mockHandle<T>(init?.method ?? "GET", path, init?.body ?? null);
   }
-  const token = getToken();
-  const remembered = revalidate ? pollCache.lookup(path, token) : undefined;
+  const sessionKey = auth.getSessionCacheKey();
+  const remembered = revalidate ? pollCache.lookup(path, sessionKey) : undefined;
   const r = await fetch(`/api${path}`, {
     ...init,
+    credentials: "same-origin",
     ...(revalidate ? { cache: "no-store" as const } : {}),
     headers: {
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(remembered ? { "If-None-Match": remembered.etag } : {}),
       ...(init?.headers as Record<string, string> | undefined),
     },
   });
   if (r.status === 304 && remembered) return remembered.value as T;
   // A failed sign-in is not an expired session: leave it to the login page to report.
-  if (r.status === 401 && path !== "/auth/login") {
+  if (r.status === 401 && path !== "/auth/login" && path !== "/auth/session") {
     if (typeof window !== "undefined") {
-      localStorage.removeItem("liminwall_token");
-      document.cookie = "liminwall_token=; path=/; max-age=0";
+      auth.clearSession();
       window.location.href = "/login";
     }
     throw new Error(byLocale("認証されていません"));
@@ -188,7 +184,7 @@ export async function http<T>(
   if (responseType === "blob") return (await r.blob()) as T;
   if (!revalidate) return r.json();
   const value = (await r.json()) as T;
-  pollCache.remember(path, token, r.headers.get("ETag"), value);
+  pollCache.remember(path, sessionKey, r.headers.get("ETag"), value);
   return value;
 }
 
@@ -215,13 +211,12 @@ function mockReport(_task?: string): string {
 > (demo) この報告書は mock データで生成した画面デモ用です。`;
 }
 
-// Production uses the same origin. In development connect directly to Go
-// because the Next.js API rewrite buffers event streams.
+// Use same-origin /api event stream path so the HttpOnly session cookie is
+// automatically sent by the browser without storing credentials in JS storage.
 export function openSse(path: string) {
-  const { origin, protocol, hostname } = window.location;
-  const base =
-    process.env.NEXT_PUBLIC_SSE_BASE ?? (process.env.NODE_ENV !== "production" ? `${protocol}//${hostname}:8787` : "");
-  return connectEventStream(path, base, origin, getToken);
+  const { origin } = window.location;
+  const base = process.env.NEXT_PUBLIC_SSE_BASE ?? "";
+  return connectEventStream(path, base, origin, () => null);
 }
 
 const get = <T>(p: string) => http<T>(p);
@@ -279,15 +274,33 @@ export const api = {
   health: () => get<{ ok: boolean; service: string; version: string }>("/health"),
 
   // ---- auth ----
-  authStatus: () => get<{ initialized: boolean }>("/auth/status"),
-  login: (username: string, password: string) => post<{ token: string }>("/auth/login", { username, password }),
-  initPassword: (password: string, setupToken: string) =>
-    post<{ token: string }>("/auth/init", { password, setup_token: setupToken }),
-  changePassword: (oldPassword: string, newPassword: string) =>
-    post<{ ok: boolean; token?: string }>("/auth/change-password", {
+  authStatus: async (): Promise<{ initialized: boolean }> => {
+    if (MOCK) return { initialized: true };
+    return get<{ initialized: boolean }>("/auth/status");
+  },
+  authSession: async (): Promise<{ authenticated: boolean; user?: string }> => {
+    if (MOCK) return { authenticated: true, user: "Liminwall" };
+    return get<{ authenticated: boolean; user?: string }>("/auth/session");
+  },
+  login: async (username: string, password: string): Promise<{ token?: string }> => {
+    if (MOCK) return {};
+    return post<{ token?: string }>("/auth/login", { username, password });
+  },
+  logout: async (): Promise<{ ok: boolean }> => {
+    if (MOCK) return { ok: true };
+    return post<{ ok: boolean }>("/auth/logout");
+  },
+  initPassword: async (password: string, setupToken: string): Promise<{ token?: string }> => {
+    if (MOCK) return {};
+    return post<{ token?: string }>("/auth/init", { password, setup_token: setupToken });
+  },
+  changePassword: async (oldPassword: string, newPassword: string): Promise<{ ok: boolean; token?: string }> => {
+    if (MOCK) return { ok: true };
+    return post<{ ok: boolean; token?: string }>("/auth/change-password", {
       old_password: oldPassword,
       new_password: newPassword,
-    }),
+    });
+  },
 
   // ---- tasks ----
   tasks: () =>
@@ -497,10 +510,9 @@ export const api = {
     if (MOCK) return { uploaded: files.length };
     const fd = new FormData();
     for (const f of files) fd.append("file", f);
-    const token = getToken();
     const r = await fetch(`/api/workspace/upload?path=${encodeURIComponent(dir)}`, {
       method: "POST",
-      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      credentials: "same-origin",
       body: fd,
     });
     if (!r.ok) throw new Error(`${byLocale("アップロードに失敗しました")}: ${r.status}`);
@@ -511,9 +523,8 @@ export const api = {
     if (MOCK) {
       blob = new Blob([`(demo) ${path} のダウンロード内容の例です。`], { type: "text/plain" });
     } else {
-      const token = getToken();
       const r = await fetch(`/api/workspace/download?path=${encodeURIComponent(path)}`, {
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: "same-origin",
       });
       if (!r.ok) throw new Error(`${byLocale("ダウンロードに失敗しました")}: ${r.status}`);
       blob = await r.blob();
@@ -521,7 +532,7 @@ export const api = {
     const objUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objUrl;
-    a.download = path.split("/").pop() || "download";
+    a.download = safeDownloadFilename(path, "download");
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -619,16 +630,15 @@ export const api = {
     } else if (opts.scope === "filtered" && opts.filters) {
       for (const [k, v] of findingFilterParams(opts.filters)) p.set(k, v);
     }
-    const token = getToken();
     const r = await fetch(`/api/exploration/findings/export?${p.toString()}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "same-origin",
     });
     if (!r.ok) throw new Error(`export: ${r.status}`);
     const blob = await r.blob();
     // 文件名优先取后端 Content-Disposition,取不到则用默认名。
     const disp = r.headers.get("Content-Disposition") ?? "";
     const m = disp.match(/filename="?([^"]+)"?/);
-    const filename = m?.[1] ?? `findings-export`;
+    const filename = safeDownloadFilename(m?.[1] ?? "", "findings-export");
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -692,10 +702,9 @@ export const api = {
     side: "request" | "response",
     contextTask?: string,
   ) => {
-    const token = getToken();
     const response = await fetch(
-      `/api/exploration/findings/${id}/traffic/${bindingId}/body?side=${side}&download=1${contextTask ? `&context_task=${encodeURIComponent(contextTask)}` : ""}`,
-      { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      `/api/exploration/findings/${encodeURIComponent(id)}/traffic/${encodeURIComponent(bindingId)}/body?side=${side}&download=1${contextTask ? `&context_task=${encodeURIComponent(contextTask)}` : ""}`,
+      { credentials: "same-origin" },
     );
     if (!response.ok) {
       const error = await response.json().catch(() => ({ error: byLocale("ダウンロードに失敗しました") }));
@@ -705,7 +714,7 @@ export const api = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `evidence-${bindingId}-${side}.bin`;
+    a.download = safeDownloadFilename(`evidence-${bindingId}-${side}.bin`, "evidence.bin");
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
@@ -914,9 +923,8 @@ export const api = {
   notifyRetryDelivery: (id: number) => post<{ ok: boolean }>(`/notify/deliveries/${id}/retry`),
   report: async (task?: string) => {
     if (MOCK) return mockReport(task);
-    const token = getToken();
     const r = await fetch(`/api/report${tq(task)}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "same-origin",
     });
     if (!r.ok) throw new Error(`report: ${r.status}`);
     return r.text();
@@ -942,10 +950,9 @@ export const api = {
       };
     const fd = new FormData();
     for (const f of files) fd.append("file", f);
-    const token = getToken();
-    const r = await fetch(`/api/chat/upload?scope=${scope}&id=${encodeURIComponent(id)}`, {
+    const r = await fetch(`/api/chat/upload?scope=${encodeURIComponent(scope)}&id=${encodeURIComponent(id)}`, {
       method: "POST",
-      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      credentials: "same-origin",
       body: fd,
     });
     if (!r.ok) throw new Error(`${byLocale("アップロードに失敗しました")}: ${r.status} ${await r.text()}`);
@@ -1168,11 +1175,10 @@ export const api = {
     if (MOCK) return { name: file.name.replace(/\.zip$/i, ""), files: 1 };
     const fd = new FormData();
     fd.append("file", file);
-    const token = getToken();
     const r = await fetch(`/api/skills/upload${overwrite ? "?overwrite=true" : ""}`, {
       method: "POST",
+      credentials: "same-origin",
       body: fd,
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(body?.error || `${byLocale("アップロードに失敗しました")}(${r.status})`);
@@ -1263,21 +1269,19 @@ export const api = {
   // ---- intercept tool-config (全局工具拦截范围) ----
   interceptGetToolConfig: async (): Promise<{ enabled_tools: string[] }> => {
     if (MOCK) return { enabled_tools: ["bash"] };
-    const token = getToken();
     const r = await fetch("/api/intercept/tool-config", {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "same-origin",
     });
     if (!r.ok) throw new Error(await r.text());
     return r.json();
   },
   interceptSetToolConfig: async (enabledTools: string[]): Promise<void> => {
     if (MOCK) return;
-    const token = getToken();
     const r = await fetch("/api/intercept/tool-config", {
       method: "PUT",
+      credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({ enabled_tools: enabledTools }),
     });

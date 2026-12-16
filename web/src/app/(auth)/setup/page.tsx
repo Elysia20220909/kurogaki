@@ -46,8 +46,8 @@ export default function SetupPage() {
     setLoading(true);
     setError("");
     try {
-      const { token } = await api.initPassword(password, setupToken.trim());
-      auth.setToken(token);
+      await api.initPassword(password, setupToken.trim());
+      auth.markAuthenticated("Liminwall");
       router.replace("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("setup.errorInit"));

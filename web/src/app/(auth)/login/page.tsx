@@ -43,22 +43,33 @@ export default function LoginPage() {
   }, [termsOpen]);
 
   useEffect(() => {
-    // 已登录直接进主界面（静态导出下无 middleware 代劳这层跳转）。
-    const token = auth.getToken();
-    if (token) {
-      // localStorage 可能仍有凭据但 cookie 已丢失。先同步，再发起全新请求，
-      // 避免服务端守卫或路由缓存把跳转送回仍处于 checking 状态的登录页。
-      auth.setToken(token);
+    if (process.env.NEXT_PUBLIC_MOCK === "1") {
+      auth.markAuthenticated("Liminwall");
       window.location.replace("/dashboard");
       return;
     }
+    let redirected = false;
     api
-      .authStatus()
-      .then(({ initialized }) => {
-        if (!initialized) router.replace("/setup");
+      .authSession()
+      .then((session) => {
+        if (session.authenticated) {
+          redirected = true;
+          auth.markAuthenticated(session.user ?? "Liminwall");
+          window.location.replace("/dashboard");
+          return null;
+        }
+        return api.authStatus();
+      })
+      .then((status) => {
+        if (status && !status.initialized) {
+          redirected = true;
+          router.replace("/setup");
+        }
       })
       .catch(() => setError(t("login.errorBackend")))
-      .finally(() => setChecking(false));
+      .finally(() => {
+        if (!redirected) setChecking(false);
+      });
   }, [router, t]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -70,8 +81,8 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     try {
-      const { token } = await api.login("Liminwall", password);
-      auth.setToken(token);
+      await api.login("Liminwall", password);
+      auth.markAuthenticated("Liminwall");
       window.location.replace("/dashboard");
     } catch (err) {
       setError(err instanceof HttpError && err.status === 429 ? err.message : t("login.errorCredential"));

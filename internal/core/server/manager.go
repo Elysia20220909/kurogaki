@@ -506,7 +506,11 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	// The egress proxies are sealed too. Here a sealed one reads as unreadable and blocks
 	// the egress until server.New has set the key and read them again (loadProxies).
 	m.loadProxies()
-	m.enrich = enrich.New(m.assets, m.ProxyAddr, 4)
+	proxyCAPath := ""
+	if m.traffic != nil {
+		proxyCAPath = m.traffic.CACertPath()
+	}
+	m.enrich = enrich.NewWithCA(m.assets, m.ProxyAddr, proxyCAPath, 4)
 	// Reconcile the seeded browser MCP with the persisted capture state, so a
 	// restart with capture already on keeps Playwright routed through the proxy.
 	m.syncBrowserMCPProxy()

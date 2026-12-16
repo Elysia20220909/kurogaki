@@ -17,7 +17,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
-import { auth } from "@/lib/auth";
 
 export function ChangePasswordDialog({
   open,
@@ -54,9 +53,7 @@ export function ChangePasswordDialog({
     setSaving(true);
     api
       .changePassword(oldPassword, newPassword)
-      .then(({ token }) => {
-        // The change ends every earlier session, so keep this one on the new token.
-        if (token) auth.setToken(token);
+      .then(() => {
         toast.success(t("success"));
         onOpenChange(false);
       })

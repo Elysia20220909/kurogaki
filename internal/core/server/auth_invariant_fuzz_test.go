@@ -413,8 +413,10 @@ func FuzzInvAuthExemption(f *testing.F) {
 	}
 	exempt := map[string]bool{
 		"GET /api/auth/status":           true,
+		"GET /api/auth/session":          true,
 		"POST /api/auth/init":            true,
 		"POST /api/auth/login":           true,
+		"POST /api/auth/logout":          true,
 		"POST /api/auth/change-password": true,
 		"GET /api/health":                true,
 	}

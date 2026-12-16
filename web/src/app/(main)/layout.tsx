@@ -5,6 +5,7 @@ import * as React from "react";
 
 import { AppSidebar } from "@/app/(main)/_components/sidebar/app-sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { api } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { getClientCookie } from "@/lib/cookie.client";
 import {
@@ -32,17 +33,34 @@ export default function Layout({ children }: Readonly<{ children: ReactNode }>) 
   // Client-side auth gate — replaces the Next proxy/middleware that static export
   // disables. No token → bounce to /login; render nothing until confirmed so no
   // protected UI (or its API calls) flashes for a logged-out visitor.
-  const [authed, setAuthed] = React.useState(false);
+  const [authed, setAuthed] = React.useState(() => process.env.NEXT_PUBLIC_MOCK === "1");
   React.useEffect(() => {
-    if (auth.getToken()) {
+    if (process.env.NEXT_PUBLIC_MOCK === "1") {
+      auth.markAuthenticated("Liminwall");
       setAuthed(true);
-    } else {
-      // 客户端守卫认为未登录时，必须同时清掉 cookie：否则 proxy.ts 仅凭
-      // “cookie 存在”就把我们从 /login 又重定向回主界面，与本守卫来回弹跳
-      // 形成无限重定向 → 白屏（cookie 与 localStorage 不一致时触发）。
-      auth.clearToken();
-      window.location.href = "/login";
+      return;
     }
+    let cancelled = false;
+    api
+      .authSession()
+      .then((session) => {
+        if (cancelled) return;
+        if (session.authenticated) {
+          auth.markAuthenticated(session.user ?? "Liminwall");
+          setAuthed(true);
+        } else {
+          auth.clearSession();
+          window.location.replace("/login");
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        auth.clearSession();
+        window.location.replace("/login");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const defaultOpen = typeof document === "undefined" ? true : getClientCookie("sidebar_state") !== "false";
