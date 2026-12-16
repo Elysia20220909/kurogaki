@@ -432,7 +432,8 @@ func FuzzInvAuthExemption(f *testing.F) {
 		"GET /api/settings", "PUT /api/settings", "GET /api/stats", "GET /api/logs",
 		"POST /api/update/apply", "GET /api/exploration/findings", "GET /api/assets",
 		"GET /api/traffic", "GET /api/conversations", "GET /api/agents", "GET /api/tools",
-		"GET /api/mcp", "GET /api/skills", "GET /api/llm/profiles", "GET /api/intercept/rules",
+		"GET /api/mcp", "GET /api/skills", "GET /api/llm/profiles", "POST /api/llm/playground",
+		"GET /api/llm/batches", "POST /api/llm/batches", "GET /api/llm/agent-sdk/bundle", "GET /api/intercept/rules",
 		"GET /api/notify/channels", "GET /api/closed-loop/iterations", "GET /api/defensive/cases",
 	}
 	for _, p := range protected {

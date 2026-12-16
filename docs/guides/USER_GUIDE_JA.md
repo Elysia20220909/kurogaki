@@ -1,5 +1,7 @@
 # AegisLoop 利用ガイド
 
+日本語 · [English](USER_GUIDE.en.md)
+
 AegisLoop は、Liminwall による脆弱性診断を、検知・遮断の検証と、ログに基づく侵害調査へつなげます。
 
 > 画面のキャプチャーは以前の韓国語 UI のものです。画像は取り直していません。既定の UI は日本語で、同じ位置に日本語のラベルが表示されます（手順は [ローカル実行の案内](local-development.md)）。

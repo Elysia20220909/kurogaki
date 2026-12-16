@@ -1,5 +1,7 @@
 # ソースの配布と新しいチェックアウトの検証
 
+> **日本語** · [English](release.en.md)
+
 
 配布の単位は、このリポジトリのソースと文書です。既定の実行は、`deploy/docker/Dockerfile.local` でソースをビルドし、`deploy/compose/local.yml` で **Liminwall と PostgreSQL** を起動します。公開されていない上流の ARTEX イメージ、開発者の API キー、既存の運用 DB は不要です。Juice Shop は画面の証跡を作るときに別に使った演習対象であり、製品の基本配布には含まれません。
 

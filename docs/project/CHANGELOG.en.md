@@ -6,6 +6,11 @@ This document tracks changes in **Liminwall** (formerly Kurogaki), following [Ke
 
 ## [Unreleased]
 
+### Added (AI Studio & Bilingual OSS Documentation)
+
+- **Added AI Studio backend endpoints (Playground / Anthropic Message Batches / Agent SDK Bundle):** Added `POST /api/llm/playground` (single-turn tool-free inference backed by `norma/llm.Provider` and encrypted saved profiles), `POST /api/llm/batches`, `GET /api/llm/batches`, and `GET /api/llm/batches/{id}/poll` (JSONL generation from Findings/Logs/Custom inputs with `dry_run`, Anthropic `/v1/messages/batches` execution, redirect rejection, and same-origin `results_url` enforcement), plus `GET /api/llm/agent-sdk/bundle` (secret-free Python/TypeScript SDK snippets and MCP JSON config via env placeholders) in [`internal/core/server/ai_studio.go`](../../internal/core/server/ai_studio.go). All routes remain gated behind `requireAuth` and active in both Defense-Only and full builds without echoing API keys.
+- **Expanded bilingual documentation & maintainer governance:** Added `MAINTAINERS.md`, `docs/project/MAINTAINERS.en.md`, `docs/rfcs/README.md`, `docs/rfcs/README.en.md`, `docs/guides/USER_GUIDE.en.md`, `docs/guides/local-development.en.md`, `docs/guides/release.en.md`, and `docs/security/aegisloop.en.md` with mutual cross-links passing `scripts/ci/check-doc-links.py`.
+
 ### Changed (Rename & Performance)
 
 - **Renamed the entire project to `Liminwall`:** Unified the Go module (`github.com/Elysia20220909/liminwall`), CLI binary (`cmd/liminwall`), Rust SIMD crate (`rust/liminwall-accel`), web UI (`liminwall-web`), environment prefix (`LIMINWALL_*`), auth cookie (`liminwall_token`), canary prefix (`liminwall_canary_`), container/detection/documentation paths, and cryptographic domains (`LIMWPQ01` / `liminwall/secretbox/v1..v2` / `liminwall-release-v1`) under `Liminwall`. Offline ML-DSA-87 key decoding continues to accept legacy `KUROGAKI ML-DSA-87` and `ARTEX ML-DSA-87` PEM headers without re-keying.
