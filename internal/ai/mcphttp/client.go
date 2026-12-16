@@ -252,8 +252,15 @@ func validateEndpointURL(raw string) (*url.URL, error) {
 		(ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()) {
 		return nil, fmt.Errorf("mcp: link-local or non-routable address %q is not allowed", origin.host)
 	}
-	clean := *u
-	return &clean, nil
+	return &url.URL{
+		Scheme:     origin.scheme,
+		Host:       u.Host,
+		Path:       u.Path,
+		RawPath:    u.RawPath,
+		ForceQuery: u.ForceQuery,
+		RawQuery:   u.RawQuery,
+		Fragment:   u.Fragment,
+	}, nil
 }
 
 func mcpCheckRedirect(req *http.Request, via []*http.Request) error {

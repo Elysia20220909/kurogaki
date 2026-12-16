@@ -642,7 +642,16 @@ func (s *Server) runHTTPTool(ctx context.Context, execRaw json.RawMessage, param
 	if torpolicy.HostIsOnion(parsedURL.Hostname()) {
 		return actool.Errorf(guard.TorBlockMessage()), nil
 	}
-	targetURL := parsedURL.String()
+	canonical := &url.URL{
+		Scheme:     scheme,
+		Host:       parsedURL.Host,
+		Path:       parsedURL.Path,
+		RawPath:    parsedURL.RawPath,
+		ForceQuery: parsedURL.ForceQuery,
+		RawQuery:   parsedURL.RawQuery,
+		Fragment:   parsedURL.Fragment,
+	}
+	targetURL := canonical.String()
 	// 承認ゲート: 組み立てた後の宛先を、WebFetch の入力として拒否・確認のルールに掛ける
 	// （コマンド型が Bash として掛けているのと同じ）。
 	gateIn, _ := json.Marshal(map[string]any{"url": targetURL, "method": method})
