@@ -15,8 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/norma/llm"
-
 	"github.com/Elysia20220909/liminwall/internal/ai/agent"
 	"github.com/Elysia20220909/liminwall/internal/core/db"
 	"github.com/Elysia20220909/liminwall/internal/core/locale"
@@ -47,6 +45,7 @@ var (
 	errAIStudioBatchInvalidID   = locale.T("無効なバッチ ID です")
 	errAIStudioBatchInvalidSrc  = locale.T("source は findings / logs / custom のいずれかを指定してください")
 	errAIStudioResultsCrossHost = locale.T("結果取得 URL のホストが元のエンドポイントと一致しないため中止しました")
+	errAIStudioBatchInlineHost  = locale.T("バッチ送信先をリクエスト内で直接指定する場合は https://api.anthropic.com のみ許可されています（プロキシ等は保存済み LLM プロファイルを使用してください）")
 )
 
 type aiBatchStore struct {
@@ -316,6 +315,116 @@ func normalizeAnthropicBatchBase(raw string) string {
 		}
 	}
 	return strings.TrimRight(base, "/")
+}
+
+// resolveTrustedBatchEndpoint resolves a Message Batches target *url.URL from trusted
+// server/DB configuration or the compile-time Anthropic API constant, rejecting arbitrary
+// user-supplied inline hosts so request URLs cannot be steered (CodeQL go/request-forgery).
+func (s *Server) resolveTrustedBatchEndpoint(profileID *int64, reqProvider, reqBaseURL, reqProxy, reqKey string) (*url.URL, string, string, int, error) {
+	rawKey := strings.TrimSpace(reqKey)
+	if strings.HasPrefix(rawKey, "enc:v1:") {
+		return nil, "", "", 400, errors.New(errLLMKeySealedLooking)
+	}
+	trimmedBase := strings.TrimSpace(reqBaseURL)
+	inlineBase := ""
+	if trimmedBase != "" {
+		norm := normalizeAnthropicBatchBase(trimmedBase)
+		if !strings.EqualFold(norm, defaultAnthropicAPIBase) {
+			return nil, "", "", 400, errors.New(errAIStudioBatchInlineHost)
+		}
+		inlineBase = defaultAnthropicAPIBase
+	}
+
+	var stored *db.LLMProfile
+	if profileID != nil {
+		if s.m == nil || s.m.pg == nil {
+			return nil, "", "", 503, errors.New(errAIStudioPGUnavailable)
+		}
+		var err error
+		stored, err = s.m.pg.ProfileByID(*profileID)
+		if err != nil {
+			return nil, "", "", 500, err
+		}
+		if stored == nil {
+			return nil, "", "", 404, errors.New(errAIStudioProfileNotFound)
+		}
+		if stored.ProxyUnreadable {
+			return nil, "", "", 400, errors.New(errAIStudioProxyUnreadable)
+		}
+	}
+
+	var targetBase string
+	var apiKey string
+	var proxy string
+
+	switch {
+	case stored != nil:
+		if stored.Format != "" && !strings.EqualFold(stored.Format, "anthropic") {
+			return nil, "", "", 400, errors.New(errAIStudioBatchAnthropic)
+		}
+		targetBase = normalizeAnthropicBatchBase(stored.BaseURL)
+		if inlineBase != "" && !strings.EqualFold(inlineBase, targetBase) {
+			return nil, "", "", 400, errors.New(errLLMKeyEndpointChanged)
+		}
+		if rawKey != "" {
+			apiKey = rawKey
+		} else {
+			apiKey = stored.APIKey
+		}
+		proxy = stored.Proxy
+	default:
+		if prov := strings.ToLower(strings.TrimSpace(reqProvider)); prov != "" && prov != "anthropic" {
+			return nil, "", "", 400, errors.New(errAIStudioBatchAnthropic)
+		}
+		s.cfgMu.Lock()
+		savedProv := s.llmCfg.Provider()
+		savedBase := normalizeAnthropicBatchBase(s.llmCfg.BaseURL)
+		savedKey := s.llmCfg.APIKey
+		savedProxy := s.llmCfg.Proxy
+		s.cfgMu.Unlock()
+
+		if inlineBase != "" {
+			targetBase = defaultAnthropicAPIBase
+			if rawKey != "" {
+				apiKey = rawKey
+			} else if savedKey != "" && savedProv == "anthropic" && strings.EqualFold(savedBase, defaultAnthropicAPIBase) {
+				apiKey = savedKey
+			}
+		} else if savedProv == "anthropic" && savedKey != "" {
+			targetBase = savedBase
+			if rawKey != "" {
+				apiKey = rawKey
+			} else {
+				apiKey = savedKey
+			}
+			proxy = savedProxy
+		} else {
+			targetBase = defaultAnthropicAPIBase
+			apiKey = rawKey
+		}
+	}
+
+	if strings.TrimSpace(reqProxy) != "" && stored != nil && strings.Contains(reqProxy, notify.MaskedPrefix) {
+		resolvedProxy, _, perr := prepareProfileProxySave(stored, reqProxy)
+		if perr != nil {
+			return nil, "", "", 400, perr
+		}
+		proxy = resolvedProxy
+	} else if strings.TrimSpace(reqProxy) != "" && strings.Contains(reqProxy, notify.MaskedPrefix) {
+		return nil, "", "", 400, errProxyMaskedMisplaced
+	}
+
+	if apiKey == "" {
+		return nil, "", "", 400, errors.New(errAIStudioNoAPIKey)
+	}
+	if err := validateAIStudioBaseURL(targetBase); err != nil {
+		return nil, "", "", 400, err
+	}
+	u, err := url.Parse(targetBase)
+	if err != nil {
+		return nil, "", "", 400, err
+	}
+	return u, apiKey, proxy, 200, nil
 }
 
 func sameOriginURL(baseRaw, targetRaw string) bool {
@@ -617,48 +726,54 @@ func (s *Server) createLLMBatch(w http.ResponseWriter, r *http.Request) {
 		writeDecodeErr(w, err)
 		return
 	}
-	cfg, status, err := s.resolveAIStudioConfig(aiStudioEndpointParams{
-		ProfileID:  req.ProfileID,
-		Provider:   req.Provider,
-		Model:      req.Model,
-		BaseURL:    req.BaseURL,
-		Proxy:      req.Proxy,
-		APIKey:     req.APIKey,
-		MaxTokens:  req.MaxTokens,
-		RequireKey: !req.DryRun,
-	})
+	model := strings.TrimSpace(req.Model)
+	if model == "" {
+		if req.ProfileID != nil && s.m != nil && s.m.pg != nil {
+			if stored, _ := s.m.pg.ProfileByID(*req.ProfileID); stored != nil {
+				model = stored.Model
+			}
+		} else {
+			s.cfgMu.Lock()
+			model = s.llmCfg.Model
+			s.cfgMu.Unlock()
+		}
+	}
+	if model == "" {
+		model = "claude-sonnet-4-6"
+	}
+
+	if req.DryRun {
+		source, items, buildStatus, err := s.buildBatchRequests(req, model, req.MaxTokens)
+		if err != nil {
+			writeErr(w, buildStatus, err.Error())
+			return
+		}
+		writeJSON(w, 200, map[string]any{
+			"ok":             true,
+			"dry_run":        true,
+			"source":         source,
+			"model":          model,
+			"requests_count": len(items),
+			"jsonl_preview":  renderBatchJSONLPreview(items, 5),
+		})
+		return
+	}
+
+	baseParsed, apiKey, proxy, status, err := s.resolveTrustedBatchEndpoint(
+		req.ProfileID, req.Provider, req.BaseURL, req.Proxy, req.APIKey,
+	)
 	if err != nil {
 		writeErr(w, status, err.Error())
 		return
 	}
-	if !req.DryRun && cfg.Format != llm.FormatAnthropic {
-		writeErr(w, 400, errAIStudioBatchAnthropic)
-		return
-	}
-	source, items, buildStatus, err := s.buildBatchRequests(req, cfg.Model, req.MaxTokens)
+	source, items, buildStatus, err := s.buildBatchRequests(req, model, req.MaxTokens)
 	if err != nil {
 		writeErr(w, buildStatus, err.Error())
 		return
 	}
 	preview := renderBatchJSONLPreview(items, 5)
-	if req.DryRun {
-		writeJSON(w, 200, map[string]any{
-			"ok":             true,
-			"dry_run":        true,
-			"source":         source,
-			"model":          cfg.Model,
-			"requests_count": len(items),
-			"jsonl_preview":  preview,
-		})
-		return
-	}
 
-	baseURL := normalizeAnthropicBatchBase(cfg.BaseURL)
-	if err := validateAIStudioBaseURL(baseURL); err != nil {
-		writeErr(w, 400, err.Error())
-		return
-	}
-	client, err := newBatchHTTPClient(cfg.Proxy, cfg.SessionHeaderKey)
+	client, err := newBatchHTTPClient(proxy, "")
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
@@ -668,12 +783,16 @@ func (s *Server) createLLMBatch(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	httpReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, baseURL+"/v1/messages/batches", bytes.NewReader(payloadBytes))
+	endpoint := *baseParsed
+	endpoint.Path = "/v1/messages/batches"
+	endpoint.RawQuery = ""
+	endpoint.Fragment = ""
+	httpReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, endpoint.String(), bytes.NewReader(payloadBytes))
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	httpReq.Header.Set("x-api-key", cfg.APIKey)
+	httpReq.Header.Set("x-api-key", apiKey)
 	httpReq.Header.Set("anthropic-version", "2023-06-01")
 	httpReq.Header.Set("content-type", "application/json")
 
@@ -694,9 +813,9 @@ func (s *Server) createLLMBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	job.Source = source
-	job.Model = cfg.Model
+	job.Model = model
 	job.ProfileID = req.ProfileID
-	job.BaseURL = baseURL
+	job.BaseURL = strings.TrimRight(endpoint.Scheme+"://"+endpoint.Host, "/")
 	job.RequestsCount = len(items)
 	s.saveAIBatchJob(&job)
 
@@ -709,56 +828,50 @@ func (s *Server) createLLMBatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) pollLLMBatch(w http.ResponseWriter, r *http.Request) {
-	batchID := strings.TrimSpace(r.PathValue("id"))
-	if !reSafeBatchID.MatchString(batchID) {
+	rawID := strings.TrimSpace(r.PathValue("id"))
+	if !reSafeBatchID.MatchString(rawID) {
 		writeErr(w, 400, errAIStudioBatchInvalidID)
 		return
 	}
-
 	var profileID *int64
 	if rawPID := strings.TrimSpace(r.URL.Query().Get("profile_id")); rawPID != "" {
 		if parsed, err := strconv.ParseInt(rawPID, 10, 64); err == nil && parsed > 0 {
 			profileID = &parsed
 		}
 	}
-	storedJob, hasStored := s.getAIBatchJob(batchID)
-	if profileID == nil && hasStored && storedJob.ProfileID != nil {
-		profileID = storedJob.ProfileID
-	}
-	baseURL := strings.TrimSpace(r.URL.Query().Get("base_url"))
-	if baseURL == "" && hasStored {
-		baseURL = storedJob.BaseURL
+	storedJob, hasStored := s.getAIBatchJob(rawID)
+	batchID := rawID
+	if hasStored {
+		// Break request path taint when polling a previously recorded batch id.
+		batchID = storedJob.ID
+		if profileID == nil && storedJob.ProfileID != nil {
+			profileID = storedJob.ProfileID
+		}
 	}
 	ephemeralKey := strings.TrimSpace(r.Header.Get("X-Anthropic-Api-Key"))
 
-	cfg, status, err := s.resolveAIStudioConfig(aiStudioEndpointParams{
-		ProfileID:  profileID,
-		Provider:   "anthropic",
-		BaseURL:    baseURL,
-		APIKey:     ephemeralKey,
-		RequireKey: true,
-	})
+	baseParsed, apiKey, proxy, status, err := s.resolveTrustedBatchEndpoint(
+		profileID, "anthropic", "", "", ephemeralKey,
+	)
 	if err != nil {
 		writeErr(w, status, err.Error())
 		return
 	}
-	targetBase := normalizeAnthropicBatchBase(cfg.BaseURL)
-	if err := validateAIStudioBaseURL(targetBase); err != nil {
-		writeErr(w, 400, err.Error())
-		return
-	}
-	client, err := newBatchHTTPClient(cfg.Proxy, cfg.SessionHeaderKey)
+	client, err := newBatchHTTPClient(proxy, "")
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	pollURL := targetBase + "/v1/messages/batches/" + url.PathEscape(batchID)
-	httpReq, err := http.NewRequestWithContext(r.Context(), http.MethodGet, pollURL, nil)
+	endpoint := *baseParsed
+	endpoint.Path = "/v1/messages/batches/" + url.PathEscape(batchID)
+	endpoint.RawQuery = ""
+	endpoint.Fragment = ""
+	httpReq, err := http.NewRequestWithContext(r.Context(), http.MethodGet, endpoint.String(), nil)
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	httpReq.Header.Set("x-api-key", cfg.APIKey)
+	httpReq.Header.Set("x-api-key", apiKey)
 	httpReq.Header.Set("anthropic-version", "2023-06-01")
 
 	resp, err := client.Do(httpReq)
@@ -791,6 +904,7 @@ func (s *Server) pollLLMBatch(w http.ResponseWriter, r *http.Request) {
 			job.RequestsCount = storedJob.RequestsCount
 		}
 	}
+	targetBase := strings.TrimRight(endpoint.Scheme+"://"+endpoint.Host, "/")
 	job.BaseURL = targetBase
 	s.saveAIBatchJob(&job)
 
@@ -801,9 +915,18 @@ func (s *Server) pollLLMBatch(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, errAIStudioResultsCrossHost)
 			return
 		}
-		resReq, reqErr := http.NewRequestWithContext(r.Context(), http.MethodGet, job.ResultsURL, nil)
+		resParsed, perr := url.Parse(job.ResultsURL)
+		if perr != nil {
+			writeErr(w, 400, errAIStudioResultsCrossHost)
+			return
+		}
+		resEndpoint := *baseParsed
+		resEndpoint.Path = resParsed.Path
+		resEndpoint.RawQuery = resParsed.RawQuery
+		resEndpoint.Fragment = ""
+		resReq, reqErr := http.NewRequestWithContext(r.Context(), http.MethodGet, resEndpoint.String(), nil)
 		if reqErr == nil {
-			resReq.Header.Set("x-api-key", cfg.APIKey)
+			resReq.Header.Set("x-api-key", apiKey)
 			resReq.Header.Set("anthropic-version", "2023-06-01")
 			if resResp, doErr := client.Do(resReq); doErr == nil {
 				defer resResp.Body.Close()

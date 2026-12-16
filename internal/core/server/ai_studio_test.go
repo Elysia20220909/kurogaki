@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Elysia20220909/liminwall/internal/ai/agent"
 	"github.com/Elysia20220909/liminwall/internal/core/locale/localetest"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -61,6 +62,7 @@ func TestAIStudioLocalizedErrors(t *testing.T) {
 	localetest.Assert(t, "errAIStudioBatchInvalidID", errAIStudioBatchInvalidID)
 	localetest.Assert(t, "errAIStudioBatchInvalidSrc", errAIStudioBatchInvalidSrc)
 	localetest.Assert(t, "errAIStudioResultsCrossHost", errAIStudioResultsCrossHost)
+	localetest.Assert(t, "errAIStudioBatchInlineHost", errAIStudioBatchInlineHost)
 }
 
 func TestAIStudioAuthAndValidationBoundaries(t *testing.T) {
@@ -239,7 +241,27 @@ func TestAIStudioMessageBatchesDryRunLivePollAndResultsOriginCheck(t *testing.T)
 	defer mockSrv.Close()
 	srvURL = mockSrv.URL
 
-	_, h, tok := newTestAIStudioServer(t)
+	s, h, tok := newTestAIStudioServer(t)
+
+	// 0. Arbitrary inline base_url in batches request must be rejected (CodeQL SSRF hardening).
+	badInline := doAIStudioReq(t, h, tok, "POST", "/api/llm/batches", map[string]any{
+		"provider": "anthropic",
+		"model":    "claude-sonnet-4-6",
+		"base_url": "https://untrusted.example.invalid",
+		"api_key":  testKey,
+		"source":   "custom",
+		"requests": []map[string]string{
+			{"custom_id": "item-1", "prompt": "Should reject inline arbitrary host"},
+		},
+	})
+	if badInline.Code != 400 {
+		t.Fatalf("inline arbitrary batch base_url = %d, want 400 (%s)", badInline.Code, badInline.Body.String())
+	}
+
+	// Configure trusted server LLM endpoint for loopback batch test.
+	s.cfgMu.Lock()
+	s.llmCfg = agent.ConfigFrom("anthropic", "claude-sonnet-4-6", mockSrv.URL, testKey, "")
+	s.cfgMu.Unlock()
 
 	// 1. Dry-run needs no API key and generates JSONL preview.
 	dryRec := doAIStudioReq(t, h, tok, "POST", "/api/llm/batches", map[string]any{
@@ -255,12 +277,10 @@ func TestAIStudioMessageBatchesDryRunLivePollAndResultsOriginCheck(t *testing.T)
 		t.Fatalf("dry-run unexpected: %d %s", dryRec.Code, dryRec.Body.String())
 	}
 
-	// 2. Live batch submission stores job metadata (never key) and returns job.
+	// 2. Live batch submission uses trusted server endpoint and never leaks key.
 	liveRec := doAIStudioReq(t, h, tok, "POST", "/api/llm/batches", map[string]any{
 		"provider": "anthropic",
 		"model":    "claude-sonnet-4-6",
-		"base_url": mockSrv.URL,
-		"api_key":  testKey,
 		"source":   "custom",
 		"requests": []map[string]string{
 			{"custom_id": "item-1", "prompt": "Analyze finding 1"},
