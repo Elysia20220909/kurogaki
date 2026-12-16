@@ -213,6 +213,8 @@ type Server struct {
 	taskLauncher *taskLauncherState
 	gameMemMu    sync.Mutex
 	gameMem      *memGameStore
+	aiBatchMu    sync.Mutex
+	aiBatches    *aiBatchStore
 
 	// Tracks forwarding headers observed while LIMINWALL_TRUSTED_PROXIES is empty so
 	// operators behind a reverse proxy get an immediate actionable warning.
@@ -1084,6 +1086,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/llm/pool", s.pgLLMPoolStatus)
 	mux.HandleFunc("POST /api/llm/pool/reset", s.pgLLMPoolReset)
 	mux.HandleFunc("POST /api/llm/models", s.pgListModels)
+	mux.HandleFunc("POST /api/llm/playground", s.llmPlayground)
+	mux.HandleFunc("GET /api/llm/batches", s.listLLMBatches)
+	mux.HandleFunc("POST /api/llm/batches", s.createLLMBatch)
+	mux.HandleFunc("GET /api/llm/batches/{id}/poll", s.pollLLMBatch)
+	mux.HandleFunc("GET /api/llm/agent-sdk/bundle", s.agentSDKBundle)
 
 	// 拦截规则管理
 	mux.HandleFunc("GET /api/intercept/rules", s.interceptListRules)

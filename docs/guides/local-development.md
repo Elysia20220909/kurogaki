@@ -1,5 +1,7 @@
 # ローカル Docker 開発
 
+> **日本語** · [English](local-development.en.md)
+
 
 Liminwall は、派生元（ARTEX / artex-ko、詳細は [`NOTICE`](../../NOTICE)）を土台に防御検証とエージェントによる侵害調査・封じ込めを加えた独立プロジェクトです。既定のデプロイは **Liminwall と PostgreSQL だけ** を起動します。現在のソースの日本語 UI と Go バックエンドを直接ビルドし、上流の ARTEX イメージは不要です。Juice Shop と Splunk はインストールしません。
 

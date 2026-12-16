@@ -5,6 +5,8 @@
 **防御中心のセキュリティ運用・閉ループ検知検証（AegisLoop）・5 段階能動封じ込め（ICE）プラットフォーム**
 
 [![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![CI](https://github.com/Elysia20220909/liminwall/actions/workflows/ci.yml/badge.svg)](https://github.com/Elysia20220909/liminwall/actions/workflows/ci.yml)
+[![CI Go](https://github.com/Elysia20220909/liminwall/actions/workflows/ci-go.yml/badge.svg)](https://github.com/Elysia20220909/liminwall/actions/workflows/ci-go.yml)
 
 日本語 · [English](README.en.md)
 
@@ -12,7 +14,9 @@
 
 **Liminwall** は、インシデント調査・検知ルールの閉ループ検証（AegisLoop）・5 段階の能動封じ込め（Liminwall ICE）・耐量子計算機暗号（PQC）を Go・Next.js・PostgreSQL の単一プラットフォームに統合した、防御中心のオープンソース・セキュリティ運用プロジェクトです。
 
-- [利用ガイド](docs/guides/USER_GUIDE_JA.md)：診断・防御の検証・侵害調査の主な使用手順。
+- [利用ガイド](docs/guides/USER_GUIDE_JA.md)（[English](docs/guides/USER_GUIDE.en.md)）：診断・防御の検証・侵害調査の主な使用手順。
+- [RFC 設計索引 (0001–0011)](docs/rfcs/README.md)（[English Summary](docs/rfcs/README.en.md)）：防御中心・隔離・封じ込め・PQC・Supply Chain 仕様。
+- [メンテナーと運用体制](MAINTAINERS.md)（[English](docs/project/MAINTAINERS.en.md)）：プライマリメンテナーと保守・リリース基準。
 - [由来と帰属（NOTICE）](NOTICE)：本プロジェクトの派生元（`Autumn-27/artex`・`jiwoochris/artex-ko`）と GNU AGPL-3.0 ライセンス上の帰属・改変告知。
 
 > **使う前に**：既定のビルドは防御専用で、攻撃シミュレーションは動きません（API は `404` を返し、画面にも出ず、実行時の環境変数や設定では有効になりません。[RFC 0003](docs/rfcs/0003-defense-only-build.md)）。全機能のビルドで使う攻撃シミュレーションは、**ご自身が所有している、または書面で明示的な許可を得た対象に対してだけ**使えます。許可のない使用は、違法になりえます。使う前に、[使用の範囲と日本の法令に関する告知](#使用の範囲と日本の法令に関する告知)と[ライセンスと免責](#ライセンスと免責)を読んでください。
@@ -353,6 +357,14 @@ docker compose --env-file .env.local -f deploy/compose/local.yml stop
 
 リポジトリは役割・種類別に整理されています（詳細は [文書の目次](docs/README.md#リポジトリ構成役割種類別)）：`cmd/liminwall/`（入口）、`internal/{core,defense,containment,ai,security}/`（Go パッケージ）、`web/`（Next.js UI）、`deploy/{compose,docker,nftables,seccomp}/`（実行・配備定義）、`scripts/{ci,dev,release,lab,ops,tests}/`（スクリプト）、`docs/{guides,security,lab,project,rfcs,examples,evidence}/`（文書）、`detections/`（検知ルール・検証テスト）。
 
+### AI Studio API（Playground / Message Batches / Agent SDK）
+
+既定の Defense-Only ビルドと全機能ビルドの双方で、認証済み管理 UI / デスクトップ連携向けに次のエンドポイントを提供します（すべて `requireAuth` および暗号化保存済みプロファイル境界の下で動作し、API キーはレスポンスへ返しません）。
+
+- `POST /api/llm/playground` — 保存済みプロファイル（`secretbox`）または一時キーによる単発ツールレス推論テスト
+- `POST /api/llm/batches` · `GET /api/llm/batches` · `GET /api/llm/batches/{id}/poll` — Findings / ログ / カスタム入力からの Anthropic Message Batches JSONL 生成（`dry_run` 対応）・送信・同一オリジン検証付き結果取得
+- `GET /api/llm/agent-sdk/bundle` — 環境変数プレースホルダー（`$LIMINWALL_TOKEN` / `$ANTHROPIC_API_KEY`）のみを使う Python / TypeScript SDK スニペットおよび MCP 設定雛形の取得
+
 変更履歴は [CHANGELOG.md](CHANGELOG.md)、ローカル実行とテストの詳細は [docs/guides/local-development.md](docs/guides/local-development.md) を参照してください。
 
 ## 由来と帰属
@@ -434,5 +446,6 @@ Liminwall は、**ご自身が所有している、または書面で明示的�
 
 - [行動規範](CODE_OF_CONDUCT.md)
 - [コントリビューションガイド](CONTRIBUTING.md)
+- [メンテナーと運用体制](MAINTAINERS.md)
 - [セキュリティポリシー](SECURITY.md)
 - [AGPL-3.0 ライセンス（日本語の参考訳・非公式）](docs/project/LICENSE.ja.md)：法的な効力を持つのは、英語の原文 [LICENSE](LICENSE) だけです。

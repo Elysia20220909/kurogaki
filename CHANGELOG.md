@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+### 追加（AI Studio・OSS ドキュメント）
+
+- **AI Studio バックエンド API（Playground / Anthropic Message Batches / Agent SDK バンドル）を追加：** `internal/core/server/ai_studio.go` に `POST /api/llm/playground`（暗号化済みプロファイル対応の単発ツールレス推論、`norma/llm.Provider` 直結）、`POST /api/llm/batches`・`GET /api/llm/batches`・`GET /api/llm/batches/{id}/poll`（Findings/Logs/Custom からの JSONL 生成・`dry_run`・Anthropic Batches `/v1/messages/batches` 送信・同一オリジン結果取得・リダイレクト遮断）、および `GET /api/llm/agent-sdk/bundle`（Python / TypeScript Claude Agent SDK & MCP 接続スニペット生成、環境変数プレースホルダーのみ使用）を追加しました。すべての経路が認証ゲート（`requireAuth`）および Defense-Only 許可境界（`/api/llm/*`）の内側で動作し、API キーをレスポンスやジョブ履歴へ残しません。
+- **日英ドキュメント・メンテナーガバナンスの拡充：** `MAINTAINERS.md` / `docs/project/MAINTAINERS.en.md`、`docs/rfcs/README.md` / `docs/rfcs/README.en.md`、`docs/guides/USER_GUIDE.en.md`、`docs/guides/local-development.en.md`、`docs/guides/release.en.md`、`docs/security/aegisloop.en.md` を追加し、相互リンクとリンク検査（`check-doc-links.py`）を通しました。
+
 ### 変更（改名・高速化）
 
 - **プロジェクト全体を `Liminwall` へ改名：** Go モジュール（`github.com/Elysia20220909/liminwall`）、CLI バイナリ（`cmd/liminwall`）、Rust SIMD クレート（`rust/liminwall-accel`）、Web UI（`liminwall-web`）、環境変数プレフィックス（`LIMINWALL_*`）、認証 Cookie（`liminwall_token`）、カナリア接頭辞（`liminwall_canary_`）、コンテナ・検知ルール・ドキュメント一式を `Liminwall` へ統一しました。耐量子暗号ドメインは `LIMWPQ01` / `liminwall/secretbox/v1..v2` / `liminwall-release-v1` へ分離しつつ、オフライン ML-DSA-87 署名鍵の読込では旧 `KUROGAKI ML-DSA-87` / `ARTEX ML-DSA-87` PEM ヘッダーも引き続き受理します。

@@ -511,3 +511,88 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	}
 	return lat, reply, nil
 }
+
+// PlaygroundResult captures one single-turn direct model completion with token usage.
+type PlaygroundResult struct {
+	Latency    time.Duration
+	Text       string
+	StopReason string
+	Usage      llm.Usage
+}
+
+// NewHTTPClient returns a quota-aware HTTP client using Liminwall's proxy and
+// optional session header configuration (disabling fallback to host *_PROXY env vars).
+func NewHTTPClient(proxy, sessionHeaderKey string) (*http.Client, error) {
+	return quotaAwareHTTPClient(proxy, sessionHeaderKey)
+}
+
+// RunPlayground executes a single-turn tool-free completion using the resolved
+// provider config so operators can test prompts, thinking modes, and latency directly.
+func RunPlayground(ctx context.Context, c Config, systemPrompt, userPrompt string, maxTokens int, temperature *float64) (*PlaygroundResult, error) {
+	prov, err := c.NewProvider()
+	if err != nil {
+		return nil, err
+	}
+	if maxTokens <= 0 {
+		maxTokens = c.MaxTokens
+	}
+	if maxTokens <= 0 {
+		maxTokens = 1024
+	}
+	if maxTokens > 32768 {
+		maxTokens = 32768
+	}
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	ctx = transcript.WithSessionID(ctx, "playground-"+transcript.NewSessionID())
+	ctx, _ = llmrec.NewCapture(ctx)
+
+	var sys []string
+	if s := strings.TrimSpace(systemPrompt); s != "" {
+		sys = []string{s}
+	}
+	req := llm.CompletionRequest{
+		System:      sys,
+		Messages:    []llm.Message{llm.UserText(userPrompt)},
+		MaxTokens:   maxTokens,
+		Temperature: temperature,
+	}
+
+	start := time.Now()
+	var msg llm.Message
+	var stopReason string
+	var usage llm.Usage
+	if c.Stream {
+		acc := llm.NewAccumulator()
+		for ev, streamErr := range prov.Stream(ctx, req) {
+			if streamErr != nil {
+				return &PlaygroundResult{Latency: time.Since(start)}, streamErr
+			}
+			acc.Add(ev)
+		}
+		msg = acc.Message()
+		stopReason = acc.StopReason
+		usage = acc.Usage
+	} else {
+		var callErr error
+		msg, stopReason, usage, callErr = prov.Complete(ctx, req)
+		if callErr != nil {
+			return &PlaygroundResult{Latency: time.Since(start)}, callErr
+		}
+	}
+
+	text := strings.TrimSpace(msg.Text())
+	if text == "" {
+		return &PlaygroundResult{
+			Latency:    time.Since(start),
+			StopReason: stopReason,
+			Usage:      usage,
+		}, fmt.Errorf("モデルから返信内容がありません（リクエストは通りましたが、テキストが返りませんでした）")
+	}
+	return &PlaygroundResult{
+		Latency:    time.Since(start),
+		Text:       text,
+		StopReason: stopReason,
+		Usage:      usage,
+	}, nil
+}

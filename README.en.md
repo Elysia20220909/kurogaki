@@ -5,6 +5,8 @@
 **Defense-first security operations, closed-loop detection verification (AegisLoop), and 5-level active containment (ICE)**
 
 [![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![CI](https://github.com/Elysia20220909/liminwall/actions/workflows/ci.yml/badge.svg)](https://github.com/Elysia20220909/liminwall/actions/workflows/ci.yml)
+[![CI Go](https://github.com/Elysia20220909/liminwall/actions/workflows/ci-go.yml/badge.svg)](https://github.com/Elysia20220909/liminwall/actions/workflows/ci-go.yml)
 
 English · [日本語](README.md)
 
@@ -12,7 +14,9 @@ English · [日本語](README.md)
 
 **Liminwall** is an independent, defense-first open-source security operations platform built on Go, Next.js, and PostgreSQL. It brings together incident investigation, closed-loop detection-rule validation (AegisLoop), 5-level active intrusion containment (Liminwall ICE), and post-quantum cryptography (PQC) in a single self-hosted application.
 
-- [User guide](docs/guides/USER_GUIDE_JA.md) (Japanese): main procedures for assessment, defense validation, and incident investigation.
+- [User Guide (English)](docs/guides/USER_GUIDE.en.md) ([日本語](docs/guides/USER_GUIDE_JA.md)): main procedures for assessment, defense validation, and incident investigation.
+- [RFC Summary Index (0001–0011)](docs/rfcs/README.en.md) ([日本語](docs/rfcs/README.md)): defense-first defaults, quarantine, containment, PQC, and supply-chain specifications.
+- [Maintainers & Governance](docs/project/MAINTAINERS.en.md) ([日本語](MAINTAINERS.md)): primary maintainer ownership, release sign-off, and review standards.
 - [Attribution & Modification Notice (`NOTICE`)](NOTICE): upstream lineage (`Autumn-27/artex`, `jiwoochris/artex-ko`) and GNU AGPL-3.0 attribution.
 
 > **Before you use it:** the default build is defense-only: attack simulation is disabled (its API returns `404`, it does not appear in the UI, and it cannot be enabled by runtime environment variables or settings; [RFC 0003](docs/rfcs/0003-defense-only-build.md), Japanese). The attack simulation in the full build may be used **only against targets that you own or for which you have explicit written authorization.** Unauthorized use can be illegal. Read the [authorized use and legal notice](#authorized-use-and-legal-notice) and the [license and disclaimer](#license-and-disclaimer) first.
@@ -35,7 +39,7 @@ English · [日本語](README.md)
 
 > **The default build is defense-only ([RFC 0003](docs/rfcs/0003-defense-only-build.md), Japanese).** Of the rows above, only incident investigation (Defensive cases that start without a vulnerability) and log rule evaluation run by default. The rows that execute attacks (defense validation, the real execution loop, the AWS Windows loop, and vulnerability assessment) run only in the [full build](#full-build-including-attack-simulation). The attack-simulation descriptions below assume the full build.
 
-One web app splits the work into **Overview → Defensive / Closed-loop / attack simulation (Offensive)**. In Closed-loop's default **Real execution loop** tab, the user starts the baseline attack and a new rerun and collects the evidence. The existing **Log rule evaluation** tab remains. The [procedures, APIs, and current limitations](docs/security/aegisloop.md) and the [source analysis](docs/security/aegisloop-source-analysis.md) (both in Japanese) show how the pieces connect.
+One web app splits the work into **Overview → Defensive / Closed-loop / attack simulation (Offensive)**. In Closed-loop's default **Real execution loop** tab, the user starts the baseline attack and a new rerun and collects the evidence. The existing **Log rule evaluation** tab remains. The [AegisLoop guide (English)](docs/security/aegisloop.en.md) ([日本語](docs/security/aegisloop.md)) and [source analysis](docs/security/aegisloop-source-analysis.md) (Japanese) show how the pieces connect.
 
 **Actual emitted alerts and candidate-rule shadow matches are separate results.** Shadow evaluation computes the rule conditions over the real audit logs; it does not mean a SIEM alert fired or a policy was deployed. Native alert results are compared across the two executions, and baseline and candidate rules are also tested against the same audit events from the new execution. The real loop does not derive precision, false-positive rate, MTTD, or MTTR from just two attacks. Collection errors, incomplete scope, missing fields, and stale source/evidence snapshots remain explicit limitations. Automatic application of production SIEM rules or blocking policies is not provided. The optional [AWS Windows connection](docs/lab/aws-windows-loop.md) separately provides a path that actually applies dedicated rules in its fixed practice Splunk, and it keeps the permissions of general search connections unchanged.
 
@@ -136,7 +140,7 @@ cd liminwall
 2. To use vulnerability assessment or the AI investigation, configure your own connection under **System → LLM settings**. The repository contains no provider API keys.
 3. Register targets that you own or are authorized to assess. The standard deployment starts only **Liminwall and PostgreSQL**; it does not install a practice target app or Splunk.
 
-The script generates the database password and the login signing key locally. The app opens at [http://localhost:8787](http://localhost:8787), and by default the app and recording-proxy ports are published on `127.0.0.1` only. Changing ports that are already in use, and the operating commands, are covered in the [local run guide](docs/guides/local-development.md) (Japanese).
+The script generates the database password and the login signing key locally. The app opens at [http://localhost:8787](http://localhost:8787), and by default the app and recording-proxy ports are published on `127.0.0.1` only. Changing ports that are already in use, and the operating commands, are covered in [Local Docker Development](docs/guides/local-development.en.md).
 
 **The standard entry point for this extension is `./scripts/dev/local-start.sh`.** The legacy `docker-compose.yml` and `install.sh` at the repository root preserve the upstream installation path; they are not the standard commands for running the current extension.
 
@@ -172,7 +176,7 @@ cd web && NEXT_PUBLIC_OFFENSIVE=1 npm run build:static && cd ..
 go build -tags embedui,offensive,hostexec -o liminwall ./cmd/liminwall
 ```
 
-To embed the frontend from `web/out` into the backend, follow `scripts/release/build.sh` and the [local run guide](docs/guides/local-development.md) (Japanese).
+To embed the frontend from `web/out` into the backend, follow `scripts/release/build.sh` and [Local Docker Development](docs/guides/local-development.en.md).
 
 > **Japanese-edition note:** the full build accepts the following additions. Both are optional and are not used unless you ask for them ([RFC 0004](docs/rfcs/0004-command-runner.md), Japanese).
 
@@ -183,7 +187,7 @@ To embed the frontend from `web/out` into the backend, follow `scripts/release/b
 
 > **Japanese-edition note:** this section is an addition that lists the design documents (RFCs).
 
-The design decisions, the alternatives that were not taken, and the remaining limits are recorded in the RFCs (Japanese).
+The design decisions, the alternatives that were not taken, and the remaining limits are summarized in the [RFC index (English)](docs/rfcs/README.en.md) ([日本語](docs/rfcs/README.md)) and recorded in detail in the individual RFCs (Japanese).
 
 | RFC | Subject |
 |---|---|
@@ -283,12 +287,13 @@ This repository aims to help the **defending side** understand how autonomous AI
 The following documents are in Japanese.
 
 - [Documentation index](docs/README.md): the documents under `docs/`, listed by purpose.
-- [AegisLoop usage guide](docs/security/aegisloop.md): real attacks, log collection, candidate improvements, new reruns, the APIs, and the existing offline evaluation.
+- [User guide (English)](docs/guides/USER_GUIDE.en.md) ([日本語](docs/guides/USER_GUIDE_JA.md)): main assessment, defense validation, and incident investigation workflows.
+- [AegisLoop usage guide (English)](docs/security/aegisloop.en.md) ([日本語](docs/security/aegisloop.md)): real attacks, log collection, candidate improvements, new reruns, the APIs, and the existing offline evaluation.
 - [AegisLoop UI verification](docs/evidence/aegisloop-mvp.md): saving independent cases, evaluating synthetic rules, and the implementation limits.
 - [Source analysis and development scope](docs/security/aegisloop-source-analysis.md): call relationships, reuse and extension points, and follow-up requirements.
 - [Defense validation](docs/lab/purple-validation.md): retests, file/Splunk evidence, and what the judgments mean and where they stop.
 - [Agent-driven incident investigation](docs/security/cert-investigation.md): **1. prepare the log evidence → 2. AI investigation**, follow-up searches, budget, citations, stopping, and history.
-- [Local runs and exercises](docs/guides/local-development.md): first-run setup, log collection and export, and tests.
+- [Local Docker development (English)](docs/guides/local-development.en.md) ([日本語](docs/guides/local-development.md)): first-run setup, log collection and export, and tests.
 - [Optional WAF/Splunk exercise environment](docs/lab/purple-lab.md): comparing detection, blocking, and misses against a separate Juice Shop target.
 - [Egress firewall (nftables)](docs/security/egress-firewall.md): an optional setup that restricts traffic leaving the containers to destinations allowed on the host side.
 - [System architecture](docs/guides/architecture-en.md) (English): the overall layers, the dual graph, the engine and the intent lifecycle, and the information exchange between agents.
@@ -337,7 +342,7 @@ The overall layers, the dual graph, the engine and the intent lifecycle, the inf
 docker compose --env-file .env.local -f deploy/compose/local.yml stop
 ```
 
-The integration tests use a temporary database in the `liminwall-purple-test` project and clean up the test containers when they finish. They run without a real LLM key or a production Splunk account. `scripts/dev/local-start.sh` performs the static UI build and the Go build. The [deployment and fresh-checkout verification procedure](docs/guides/release.md) (Japanese) collects the criteria for excluding confidential and production data and the commands to reproduce the check.
+The integration tests use a temporary database in the `liminwall-purple-test` project and clean up the test containers when they finish. They run without a real LLM key or a production Splunk account. `scripts/dev/local-start.sh` performs the static UI build and the Go build. [Source Distribution & Fresh-Checkout Verification](docs/guides/release.en.md) ([日本語](docs/guides/release.md)) collects the criteria for excluding confidential and production data and the commands to reproduce the check.
 
 ## Development
 
@@ -353,6 +358,14 @@ Local development and testing:
 - Mock preview (no backend): `cd web && NEXT_PUBLIC_MOCK=1 npm run dev` (the mock demo data is in Japanese and covers only the attack-simulation side; investigations, log connections, and the improvement cycle are shown empty)
 
 The repository is organized by role and category (see [Documentation index](docs/README.md#リポジトリ構成役割種類別)): `cmd/liminwall/` (entrypoint), `internal/{core,defense,containment,ai,security}/` (Go packages), `web/` (Next.js UI), `deploy/{compose,docker,nftables,seccomp}/` (deployment & runtime definitions), `scripts/{ci,dev,release,lab,ops,tests}/` (scripts), `docs/{guides,security,lab,project,rfcs,examples,evidence}/` (documentation), and `detections/` (detection rules & verification suites).
+
+### AI Studio API (Playground / Message Batches / Agent SDK)
+
+Available in both Defense-Only and full builds behind `requireAuth` (never returning raw API keys or redirecting saved keys across endpoints):
+
+- `POST /api/llm/playground` — single-turn tool-free model completion test against an encrypted saved profile or ephemeral credential
+- `POST /api/llm/batches`, `GET /api/llm/batches`, `GET /api/llm/batches/{id}/poll` — Anthropic Message Batches JSONL preview (`dry_run`), submission from findings/logs/custom requests, and same-origin result polling
+- `GET /api/llm/agent-sdk/bundle` — exportable Python / TypeScript SDK snippets and MCP JSON configuration parameterized solely via `$LIMINWALL_TOKEN` and `$ANTHROPIC_API_KEY`
 
 See the [changelog (docs/project/CHANGELOG.en.md)](docs/project/CHANGELOG.en.md) for release history and the [local run guide (docs/guides/local-development.md)](docs/guides/local-development.md) (Japanese) for test and build details.
 
@@ -435,5 +448,6 @@ This project is provided "AS IS" without any warranty, express or implied. The o
 
 - [Code of Conduct](docs/project/CODE_OF_CONDUCT.en.md)
 - [Contributing guide](docs/project/CONTRIBUTING.en.md)
+- [Maintainers & Governance](docs/project/MAINTAINERS.en.md)
 - [Security policy](docs/project/SECURITY.en.md)
 - [AGPL-3.0 license (unofficial Japanese reference translation)](docs/project/LICENSE.ja.md): only the English original, [LICENSE](LICENSE), has legal effect.

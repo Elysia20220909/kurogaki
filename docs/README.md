@@ -4,8 +4,8 @@
 
 ## 使い方
 
-- [AegisLoop 利用ガイド](guides/USER_GUIDE_JA.md)：診断、防御の検証、侵害調査の主な手順。
-- [AegisLoop 利用案内](security/aegisloop.md)：実際の攻撃、ログの収集、候補ルールの改善と再実行。
+- AegisLoop 利用ガイド：[日本語](guides/USER_GUIDE_JA.md) · [English](guides/USER_GUIDE.en.md)（診断、防御の検証、侵害調査の主な手順）
+- AegisLoop 利用案内：[日本語](security/aegisloop.md) · [English](security/aegisloop.en.md)（実際の攻撃、ログの収集、候補ルールの改善と再実行）
 - [Liminwall 診断と実際の防御検証](lab/purple-validation.md)：再検証、根拠、判定の意味と限界。
 - [脆弱性に基づく侵害調査](security/cert-investigation.md)：ログの根拠の準備から AI 調査まで。
 - 脆弱性の複数トラフィック証跡：[日本語](security/finding-traffic-evidence-ja.md) · [English](security/finding-traffic-evidence-en.md) · [中文](security/finding-traffic-evidence-zh.md)
@@ -26,14 +26,14 @@
 
 ## 開発と配布
 
-- [ローカル Docker 開発](guides/local-development.md)：初期設定、ログの収集、テスト。
+- ローカル Docker 開発：[日本語](guides/local-development.md) · [English](guides/local-development.en.md)（初期設定、ログの収集、テスト）
 - [Docker を使わない開発セットアップ](guides/dev-autosetup.md)
-- [ソースの配布と新しいチェックアウトの検証](guides/release.md)
+- ソースの配布と新しいチェックアウトの検証：[日本語](guides/release.md) · [English](guides/release.en.md)
 - デプロイとそのほかのインストール方法：[日本語](guides/deployment.md) · [English](guides/deployment-en.md)。上流のイメージを使う構成、ソースからの手動ビルド、ワンクリックアップデート、リバースプロキシの後ろでのデプロイ。
 - システムアーキテクチャ：[日本語](guides/architecture.md) · [English](guides/architecture-en.md)。Liminwall（土台となるプロジェクト）の全体の階層、二重グラフ構造、エンジンと意図のライフサイクル。
 - [AegisLoop のソース分析と最初の実装範囲](security/aegisloop-source-analysis.md)
 
-## 設計（RFC）
+## 設計（[RFC 目次：日本語](rfcs/README.md) · [English](rfcs/README.en.md)）
 
 - [RFC 0001：防御中心の構成への組み直し](rfcs/0001-defense-first.md)
 - [RFC 0002：攻撃シミュレーションを許可された対象に閉じ込める](rfcs/0002-abuse-resistance.md)
@@ -50,6 +50,7 @@
 ## プロジェクト文書
 
 - メンテナー案内（上流同期と翻訳ドリフト防止）：[日本語](project/MAINTAINING.md) · [English](project/MAINTAINING.en.md)
+- メンテナー名簿・承認境界：[日本語](../MAINTAINERS.md) · [English](project/MAINTAINERS.en.md)
 - 英語版コミュニティ文書：[CHANGELOG.en.md](project/CHANGELOG.en.md) · [CONTRIBUTING.en.md](project/CONTRIBUTING.en.md) · [CODE_OF_CONDUCT.en.md](project/CODE_OF_CONDUCT.en.md) · [SECURITY.en.md](project/SECURITY.en.md)
 - ライセンス参考訳：[LICENSE.ja.md](project/LICENSE.ja.md)（法的効力はルート [LICENSE](../LICENSE) のみ）
 
