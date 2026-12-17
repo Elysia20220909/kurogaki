@@ -27,6 +27,29 @@ uint8_t  liminwall_contains_any_literal(
     size_t count
 );
 
+typedef struct {
+    uint64_t rule_bit;
+    uint64_t follow_lo;
+    uint64_t follow_hi;
+    uint32_t rule_word;
+    uint32_t lit_len;
+    uint32_t flags;
+    uint32_t reserved;
+} LiminwallACPattern;
+
+/* Single-pass multi-rule AC + boundary/follow evaluator across all rules' group-0 literals. */
+void     liminwall_intercept_eval_ac(
+    const uint8_t *hay, size_t hay_len,
+    uint8_t is_ascii,
+    const uint16_t *trans, size_t num_states, size_t stride,
+    const uint8_t *char_class,
+    const int32_t *accept_head,
+    const int32_t *accept_next, size_t accept_len,
+    const int32_t *accept_pat,
+    const LiminwallACPattern *patterns, size_t num_patterns,
+    uint64_t *out_words, size_t num_words
+);
+
 /* AVX2 inline JS endpoint scanner equivalent to webfetch.reEndpoint.FindAllSubmatch(..., max_matches). */
 size_t   liminwall_webfetch_scan_endpoints(
     const uint8_t *src, size_t src_len,

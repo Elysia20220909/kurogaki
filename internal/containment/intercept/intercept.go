@@ -107,6 +107,8 @@ type compiledRule struct {
 	needGroups [][]string
 	// packedGroups holds pre-packed byte arrays of needGroups for zero-alloc SIMD dispatch.
 	packedGroups []packedLiteralGroup
+	// constrainedGroups attaches sound ASCII word-boundary and next-byte masks to groups.
+	constrainedGroups [][]constrainedLit
 }
 
 // setRegex installs the compiled pattern of a regex rule and the literals its matches need.
@@ -115,6 +117,7 @@ func (r *compiledRule) setRegex(re *regexp.Regexp) {
 	r.need = requiredLiterals(r.Pattern)
 	r.needGroups = requiredLiteralGroups(r.Pattern)
 	r.packedGroups = packLiteralGroups(r.needGroups)
+	r.constrainedGroups = extractConstrainedGroups(r.Pattern)
 }
 
 // pendingManager tracks in-flight "ask" requests via per-request channels.
@@ -160,8 +163,9 @@ type Reviewer func(ctx context.Context, profileID int64, prompt string, input Re
 type Interceptor struct {
 	db           *db.DB
 	mu           sync.RWMutex
-	cached       []compiledRule  // sorted by priority DESC; nil means not loaded yet
-	enabledTools map[string]bool // nil means not loaded yet
+	cached       []compiledRule    // sorted by priority DESC; nil means not loaded yet
+	prefilter    *rulesetPrefilter // cross-rule batch prefilter compiled alongside cached
+	enabledTools map[string]bool   // nil means not loaded yet
 	pending      *pendingManager
 	reviewer     Reviewer // nil = LLM fallback judge not wired
 }
@@ -193,6 +197,7 @@ func New(d *db.DB) *Interceptor {
 func (i *Interceptor) Invalidate() {
 	i.mu.Lock()
 	i.cached = nil
+	i.prefilter = nil
 	i.enabledTools = nil
 	i.mu.Unlock()
 }
@@ -252,27 +257,34 @@ func (i *Interceptor) loadLocked() error {
 		out = append(out, cr)
 	}
 	i.cached = out
+	i.prefilter = compileRulesetPrefilter(out)
 	return nil
 }
 
 func (i *Interceptor) rules() ([]compiledRule, error) {
+	rules, _, err := i.rulesWithPrefilter()
+	return rules, err
+}
+
+func (i *Interceptor) rulesWithPrefilter() ([]compiledRule, *rulesetPrefilter, error) {
 	i.mu.RLock()
-	if i.cached != nil {
-		out := i.cached
+	if i.cached != nil && i.prefilter.matchesSlice(i.cached) {
+		out, pf := i.cached, i.prefilter
 		i.mu.RUnlock()
-		return out, nil
+		return out, pf, nil
 	}
 	i.mu.RUnlock()
 
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	if i.cached != nil {
-		return i.cached, nil
+	if i.cached == nil {
+		if err := i.loadLocked(); err != nil {
+			return nil, nil, err
+		}
+	} else if !i.prefilter.matchesSlice(i.cached) {
+		i.prefilter = compileRulesetPrefilter(i.cached)
 	}
-	if err := i.loadLocked(); err != nil {
-		return nil, err
-	}
-	return i.cached, nil
+	return i.cached, i.prefilter, nil
 }
 
 // IsToolEnabled returns true if the named tool is in the intercept-enabled set
@@ -570,18 +582,70 @@ func judgeActionLabel(action string) string {
 // (Decision{}, false) if no rule matches. Rules that cannot be read are a deny, not "no match":
 // a gate that cannot judge must refuse.
 func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
-	rules, err := i.rules()
+	rules, pf, err := i.rulesWithPrefilter()
 	if err != nil {
 		return Decision{Action: "deny", Message: msgRulesUnreadable}, true
 	}
 	if len(rules) == 0 {
 		return Decision{}, false
 	}
-	forms := inputForms(input)
+	forms, formPooled := inputFormsMatch(input)
 	in := newJudged(forms)
+	in.formPooled = formPooled
 	defer in.release()
-	for _, r := range rules {
-		if ruleMatchesJudged(r, toolName, in) {
+
+	useBatch := pf != nil && pf.validAC
+	var formDoneStack [8]bool
+	var formMaskStack [8 * 4]uint64
+	var formDone []bool
+	var formMasks []uint64
+	words := 1
+	if useBatch {
+		words = pf.words
+		if len(forms) <= len(formDoneStack) {
+			formDone = formDoneStack[:len(forms)]
+		} else {
+			formDone = make([]bool, len(forms))
+		}
+		needMasks := len(forms) * words
+		if needMasks <= len(formMaskStack) {
+			formMasks = formMaskStack[:needMasks]
+		} else {
+			formMasks = make([]uint64, needMasks)
+		}
+	}
+
+	evalFormMask := func(formIdx int) []uint64 {
+		base := formIdx * words
+		mask := formMasks[base : base+words]
+		if !formDone[formIdx] {
+			f := in.fold(formIdx)
+			isASCII := in.isASCII(formIdx)
+			evalACBatchDispatch(f, isASCII, pf, mask)
+			formDone[formIdx] = true
+		}
+		return mask
+	}
+
+	for ri := range rules {
+		r := rules[ri]
+		var matched bool
+		if useBatch && r.MatchTarget == "tool_input" && r.MatchType == "regex" {
+			if r.re != nil {
+				w := ri >> 6
+				b := uint64(1) << uint(ri&63)
+				for fi, subject := range in.forms {
+					mask := evalFormMask(fi)
+					if (mask[w]&b) != 0 && r.mayMatchExtraGroups(in, fi) && r.re.MatchString(subject) {
+						matched = true
+						break
+					}
+				}
+			}
+		} else {
+			matched = ruleMatchesJudged(r, toolName, in)
+		}
+		if matched {
 			msg := r.Message
 			if msg == "" {
 				msg = defaultMessage(r.Action, r.Name)

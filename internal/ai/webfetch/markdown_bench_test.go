@@ -103,13 +103,21 @@ func BenchmarkExtractRecon(b *testing.B) {
 	}
 }
 
-// 道具の中と同じ順の、解析から変換と RECON まで。
+// 道具の中と同じ順の、解析から変換と RECON まで（ディスパッチ経由 vs 従来 DOM）。
 func BenchmarkParseMarkdownRecon(b *testing.B) {
 	for _, tc := range []struct {
 		name, page string
 	}{{"rows2M", rowsPage}, {"article2M", articlePage}} {
+		raw := []byte(tc.page)
 		b.Run(tc.name, func(b *testing.B) {
-			b.SetBytes(int64(len(tc.page)))
+			b.SetBytes(int64(len(raw)))
+			b.ReportAllocs()
+			for b.Loop() {
+				_, _ = parseHTMLAndReconDispatch(raw, true)
+			}
+		})
+		b.Run(tc.name+"/dom_ref", func(b *testing.B) {
+			b.SetBytes(int64(len(raw)))
 			b.ReportAllocs()
 			for b.Loop() {
 				doc, _ := html.Parse(strings.NewReader(tc.page))

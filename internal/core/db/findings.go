@@ -767,21 +767,50 @@ func (d *DB) FindingMetaByNodeID(taskID int64) (map[int64]FindingMeta, error) {
 	if taskID <= 0 {
 		return out, nil
 	}
-	rows, err := d.Query(`SELECT node_id, id, COALESCE(status,'pending'), asset_ids, (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=findings.id) FROM findings
-		WHERE task_id=$1 AND node_id IS NOT NULL`, taskID)
+	byTask, err := d.FindingMetaByNodeIDs([]int64{taskID})
+	if err != nil {
+		return out, err
+	}
+	if m := byTask[taskID]; m != nil {
+		return m, nil
+	}
+	return out, nil
+}
+
+// FindingMetaByNodeIDs batches FindingMetaByNodeID across multiple task ids in one query.
+func (d *DB) FindingMetaByNodeIDs(taskIDs []int64) (map[int64]map[int64]FindingMeta, error) {
+	out := make(map[int64]map[int64]FindingMeta, len(taskIDs))
+	if len(taskIDs) == 0 {
+		return out, nil
+	}
+	rows, err := d.Query(`SELECT f.task_id, f.node_id, f.id, COALESCE(f.status,'pending'), f.asset_ids, COALESCE(tb.cnt,0)
+FROM findings f
+LEFT JOIN (
+	SELECT b.finding_id, COUNT(*) AS cnt
+	FROM finding_traffic_bindings b
+	JOIN findings pf ON pf.id = b.finding_id
+	WHERE pf.task_id = ANY($1::bigint[]) AND pf.node_id IS NOT NULL
+	GROUP BY b.finding_id
+) tb ON tb.finding_id = f.id
+WHERE f.task_id = ANY($1::bigint[]) AND f.node_id IS NOT NULL`, taskIDs)
 	if err != nil {
 		return out, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var nid int64
+		var tid, nid int64
 		var m FindingMeta
 		var aidsJSON string
-		if err := rows.Scan(&nid, &m.ID, &m.Status, &aidsJSON, &m.TrafficCount); err != nil {
+		if err := rows.Scan(&tid, &nid, &m.ID, &m.Status, &aidsJSON, &m.TrafficCount); err != nil {
 			return out, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &m.AssetIDs)
-		out[nid] = m
+		perTask := out[tid]
+		if perTask == nil {
+			perTask = map[int64]FindingMeta{}
+			out[tid] = perTask
+		}
+		perTask[nid] = m
 	}
 	return out, rows.Err()
 }

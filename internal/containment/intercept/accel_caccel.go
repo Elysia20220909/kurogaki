@@ -120,6 +120,70 @@ static int kg_c_contains_any_group(
 	}
 	return 0;
 }
+
+typedef struct {
+	uint64_t rule_bit;
+	uint64_t follow_lo;
+	uint64_t follow_hi;
+	uint32_t rule_word;
+	uint32_t lit_len;
+	uint32_t flags;
+	uint32_t reserved;
+} kg_ac_pattern_t;
+
+static inline int kg_is_ascii_word(uint8_t c) {
+	return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+}
+
+static void kg_c_eval_ac(
+	const uint8_t *hay, size_t hay_len,
+	uint8_t is_ascii,
+	const uint16_t *trans, size_t num_states, size_t stride,
+	const uint8_t *char_class,
+	const int32_t *accept_head,
+	const int32_t *accept_next, size_t accept_len,
+	const int32_t *accept_pat,
+	const kg_ac_pattern_t *patterns, size_t num_patterns,
+	uint64_t *out_words, size_t num_words
+) {
+	(void)num_states;
+	uint32_t st = 0;
+	for (size_t i = 0; i < hay_len; i++) {
+		st = trans[(size_t)st * stride + char_class[hay[i]]];
+		int32_t ah = accept_head[st];
+		while (ah >= 0) {
+			size_t idx = (size_t)ah;
+			if (idx >= accept_len) break;
+			int32_t p_idx = accept_pat[idx];
+			ah = accept_next[idx];
+			if (p_idx < 0 || (size_t)p_idx >= num_patterns) continue;
+			const kg_ac_pattern_t *p = &patterns[p_idx];
+			uint32_t rw = p->rule_word;
+			if (rw >= num_words || (out_words[rw] & p->rule_bit) != 0) continue;
+			if (!is_ascii || p->flags == 0) {
+				out_words[rw] |= p->rule_bit;
+				continue;
+			}
+			size_t lit_len = (size_t)p->lit_len;
+			if (i + 1 < lit_len) continue;
+			size_t abs_pos = i + 1 - lit_len;
+			if ((p->flags & 1u) != 0 && abs_pos > 0 && kg_is_ascii_word(hay[abs_pos - 1])) continue;
+			size_t end = i + 1;
+			if ((p->flags & 2u) != 0 && end < hay_len && kg_is_ascii_word(hay[end])) continue;
+			if ((p->flags & 4u) != 0) {
+				if (end == hay_len) {
+					if ((p->flags & 8u) == 0) continue;
+				} else {
+					uint8_t nxt = hay[end];
+					if (nxt >= 0x80) continue;
+					uint64_t mask = (nxt < 64) ? p->follow_lo : p->follow_hi;
+					if (((mask >> (nxt & 63)) & 1ull) == 0) continue;
+				}
+			}
+			out_words[rw] |= p->rule_bit;
+		}
+	}
+}
 */
 import "C"
 import (
@@ -174,4 +238,38 @@ func containsAnyLiteralDispatch(hay string, grp *packedLiteralGroup) bool {
 		(*C.uint32_t)(unsafe.Pointer(&grp.lens[0])),
 		C.size_t(len(grp.offs)),
 	) != 0
+}
+
+func evalACBatchDispatch(hay string, isASCII bool, pf *rulesetPrefilter, outWords []uint64) {
+	if len(hay) < 256 || !pf.validAC || len(pf.patterns) == 0 {
+		evalACPureGo(hay, isASCII, pf, outWords)
+		return
+	}
+	copy(outWords, pf.uncondWords)
+	var asciiFlag C.uint8_t
+	if isASCII {
+		asciiFlag = 1
+	}
+	var nextPtr, patPtr *C.int32_t
+	if len(pf.acceptNext) > 0 {
+		nextPtr = (*C.int32_t)(unsafe.Pointer(&pf.acceptNext[0]))
+		patPtr = (*C.int32_t)(unsafe.Pointer(&pf.acceptPat[0]))
+	}
+	C.kg_c_eval_ac(
+		(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(hay))),
+		C.size_t(len(hay)),
+		asciiFlag,
+		(*C.uint16_t)(unsafe.Pointer(&pf.trans[0])),
+		C.size_t(len(pf.acceptHead)),
+		C.size_t(pf.stride),
+		(*C.uint8_t)(unsafe.Pointer(&pf.charClass[0])),
+		(*C.int32_t)(unsafe.Pointer(&pf.acceptHead[0])),
+		nextPtr,
+		C.size_t(len(pf.acceptNext)),
+		patPtr,
+		(*C.kg_ac_pattern_t)(unsafe.Pointer(&pf.patterns[0])),
+		C.size_t(len(pf.patterns)),
+		(*C.uint64_t)(unsafe.Pointer(&outWords[0])),
+		C.size_t(len(outWords)),
+	)
 }

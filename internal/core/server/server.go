@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -1204,24 +1205,13 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 	}
 	out["llm_configured"] = s.engine.ReadyFor(t)
 
-	st, _ := t.Store.Stats()
-	out["exploration"] = st
+	st, inFlight, goalsTotal, goalsMet, statsErr := t.Store.StatsWithCounts()
+	if statsErr == nil {
+		out["exploration"] = st
+	} else {
+		out["exploration"] = map[string]int(nil)
+	}
 
-	// per-task running state + heartbeat (distinct from "LLM configured").
-	intents, _ := t.Store.ListByKind(db.KindIntent, 100000)
-	inFlight := 0
-	for _, in := range intents {
-		if in.State == "running" {
-			inFlight++
-		}
-	}
-	goals, _ := t.Store.ListByKind(db.KindGoal, 10000)
-	goalsMet := 0
-	for _, g := range goals {
-		if g.State == "met" {
-			goalsMet++
-		}
-	}
 	last := s.engine.LastActivity(t.ID)
 	paused := s.engine.IsPaused(t.ID)
 	activeCalls := s.engine.ActiveLLMCalls(t.ID)
@@ -1251,7 +1241,7 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 		"llm_in_flight": activeCalls,
 		"last_activity": last,
 		"stalled":       stalled,
-		"goals_total":   len(goals),
+		"goals_total":   goalsTotal,
 		"goals_met":     goalsMet,
 	}
 	writeJSON(w, 200, out)
@@ -1482,17 +1472,10 @@ func (s *Server) rerunBlocked(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, quarantineRefusal(t).Error())
 		return
 	}
-	intents, err := t.Store.ListByKind(db.KindIntent, 1000000)
+	before, err := t.Store.ListByKindState(db.KindIntent, "blocked", 1000000)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
-	}
-	before := make([]*db.Node, 0)
-	for _, intent := range intents {
-		if intent.State == "blocked" {
-			copy := *intent
-			before = append(before, &copy)
-		}
 	}
 	n, err := t.Store.ReopenBlockedIntents()
 	if err != nil {
@@ -2244,63 +2227,59 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 	if done {
 		return
 	}
-	f, err := t.Store.ListByKind(db.KindFinding, 200)
-	if err != nil {
-		writeErr(w, 500, err.Error())
-		return
-	}
-	tid, _ := strconv.ParseInt(t.ID, 10, 64)
-	meta, err := s.m.pg.FindingMetaByNodeID(tid)
-	if err != nil {
-		log.Printf("[findings] task=%s meta: %v", t.ID, err)
-		dropPollETag(w)
-	}
-	var aidSet []int64
-	for _, m := range meta {
-		aidSet = append(aidSet, m.AssetIDs...)
-	}
-	assets, err := s.loadAssetIDs(aidSet)
-	if err != nil {
-		dropPollETag(w)
-	}
-	out := findingDTOsForTask(t, f, meta, assets)
-
-	// Related-task findings are a live, read-only view. Provenance metadata lets
-	// the task UI suppress mutation affordances while retaining stable ids.
 	sources, err := t.Store.DirectSourceStores()
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	tid, _ := strconv.ParseInt(t.ID, 10, 64)
+	expIDs := make([]int64, 1, 1+len(sources))
+	expIDs[0] = t.ExpID
+	var taskIDs []int64
+	if tid > 0 {
+		taskIDs = append(taskIDs, tid)
+	}
 	for _, source := range sources {
-		nodes, listErr := source.Store.ListByKind(db.KindFinding, 200)
-		if listErr != nil {
-			writeErr(w, 500, listErr.Error())
-			return
+		expIDs = append(expIDs, source.Task.ExplorationID)
+		if source.Task.TaskID > 0 {
+			taskIDs = append(taskIDs, source.Task.TaskID)
 		}
+	}
+
+	nodesByExp, err := s.m.pg.ListByKindForExplorations(expIDs, db.KindFinding, 200)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	metaByTask, metaErr := s.m.pg.FindingMetaByNodeIDs(taskIDs)
+	if metaErr != nil {
+		log.Printf("[findings] task=%s meta: %v", t.ID, metaErr)
+		dropPollETag(w)
+	}
+	var aidSet []int64
+	for _, taskMeta := range metaByTask {
+		for _, m := range taskMeta {
+			aidSet = append(aidSet, m.AssetIDs...)
+		}
+	}
+	assets, assetErr := s.loadAssetIDs(aidSet)
+	if assetErr != nil {
+		dropPollETag(w)
+	}
+
+	out := findingDTOsForTask(t, nodesByExp[t.ExpID], metaByTask[tid], assets)
+	for _, source := range sources {
+		nodes := nodesByExp[source.Task.ExplorationID]
 		for _, node := range nodes {
 			node.SourceTaskID = source.Task.TaskID
 			node.Inherited = true
-		}
-		sourceMeta, metaErr := s.m.pg.FindingMetaByNodeID(source.Task.TaskID)
-		if metaErr != nil {
-			log.Printf("[findings] source_task=%d meta: %v", source.Task.TaskID, metaErr)
-			dropPollETag(w)
-		}
-		var sourceAssetIDs []int64
-		for _, item := range sourceMeta {
-			sourceAssetIDs = append(sourceAssetIDs, item.AssetIDs...)
-		}
-		sourceAssets, assetErr := s.loadAssetIDs(sourceAssetIDs)
-		if assetErr != nil {
-			dropPollETag(w)
 		}
 		out = append(out, findingDTOsForOwner(
 			i64s(source.Task.TaskID),
 			source.Task.Description,
 			nodes,
-			sourceMeta,
-			sourceAssets,
+			metaByTask[source.Task.TaskID],
+			assets,
 		)...)
 	}
 	writeJSON(w, 200, out)
@@ -2822,33 +2801,34 @@ func (s *Server) explorationGraph(w http.ResponseWriter, r *http.Request) {
 	if done {
 		return
 	}
-	nodes, err := t.Store.Nodes(2000)
-	if err != nil {
-		writeErr(w, 500, err.Error())
-		return
-	}
-	edges, err := t.Store.Edges(5000)
-	if err != nil {
-		writeErr(w, 500, err.Error())
-		return
-	}
 	sources, err := t.Store.DirectSourceStores()
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	expIDs := make([]int64, 1, 1+len(sources))
+	expIDs[0] = t.ExpID
 	for _, source := range sources {
-		sourceNodes, nodeErr := source.Store.Nodes(2000)
-		if nodeErr != nil {
-			writeErr(w, 500, nodeErr.Error())
-			return
-		}
-		sourceEdges, edgeErr := source.Store.Edges(5000)
-		if edgeErr != nil {
-			writeErr(w, 500, edgeErr.Error())
-			return
-		}
-		sourceNodes, sourceEdges = inheritedGraphSnapshot(sourceNodes, sourceEdges, source.Task.TaskID)
+		expIDs = append(expIDs, source.Task.ExplorationID)
+	}
+	nodesByExp, err := s.m.pg.NodesForExplorations(expIDs, 2000)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	edgesByExp, err := s.m.pg.EdgesForExplorations(expIDs, 5000)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	nodes := nodesByExp[t.ExpID]
+	edges := edgesByExp[t.ExpID]
+	for _, source := range sources {
+		sourceNodes, sourceEdges := inheritedGraphSnapshot(
+			nodesByExp[source.Task.ExplorationID],
+			edgesByExp[source.Task.ExplorationID],
+			source.Task.TaskID,
+		)
 		nodes = append(nodes, sourceNodes...)
 		edges = append(edges, sourceEdges...)
 	}
@@ -4320,10 +4300,32 @@ func isEventStreamPath(path string) bool {
 	return false
 }
 
+var jsonBufPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, 0, 4096)
+		return &b
+	},
+}
+
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
+	bp := jsonBufPool.Get().(*[]byte)
+	buf := (*bp)[:0]
+	if items, ok := v.([]FindingDTO); ok {
+		buf = appendFindingDTOsJSON(buf, items)
+		_, _ = w.Write(buf)
+	} else {
+		bb := bytes.NewBuffer(buf)
+		if json.NewEncoder(bb).Encode(v) == nil {
+			buf = bb.Bytes()
+			_, _ = w.Write(buf)
+		}
+	}
+	if cap(buf) <= 8<<20 {
+		*bp = buf[:0]
+		jsonBufPool.Put(bp)
+	}
 }
 
 func writeErr(w http.ResponseWriter, code int, msg string) {

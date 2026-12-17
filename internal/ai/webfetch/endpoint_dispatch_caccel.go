@@ -168,3 +168,10 @@ func scanEndpointsDispatch(src []byte, maxMatches int, starts, lens []uint32) in
 		(*C.uint32_t)(unsafe.Pointer(&lens[0])),
 	))
 }
+
+func parseHTMLAndReconDispatch(raw []byte, withRecon bool) (string, string) {
+	if md, recon, ok := parseHTMLAndReconStreamingGo(raw, withRecon); ok {
+		return md, recon
+	}
+	return parseHTMLAndReconDOM(raw, withRecon)
+}

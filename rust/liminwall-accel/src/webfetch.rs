@@ -170,6 +170,16 @@ fn find_next_quote(src: &[u8], start: usize) -> usize {
 
 /// Zero-DOM, zero-copy-slice single-pass streaming HTML -> Markdown + Recon extractor.
 pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>, Vec<u8>) {
+    try_parse_html_streaming(src, extract_recon).unwrap_or_default()
+}
+
+/// Zero-DOM streaming HTML parser returning `None` on malformed/ambiguous HTML5 constructs
+/// (such as `\r`, `\0`, foster-parented tables, unclosed tags, or uncommon entities) so
+/// callers can fall back to the DOM parser without divergence.
+pub fn try_parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> Option<(Vec<u8>, Vec<u8>)> {
+    if find_byte_fast(src, 0, 0) < src.len() || find_byte_fast(src, 0, b'\r') < src.len() {
+        return None;
+    }
     let mut md_raw = Vec::with_capacity(src.len() / 2 + 256);
 
     // Flat byte arenas + borrowed dedup sets (eliminates tens of thousands of per-tag String allocs!)
@@ -193,6 +203,12 @@ pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>,
     let mut anchor_buf: Vec<u8> = Vec::new();
     let mut in_form: bool = false;
     let mut form_first_input: bool = true;
+    let mut in_title: bool = false;
+    let mut in_textarea: bool = false;
+    let mut in_table: usize = 0;
+    let mut in_cell: usize = 0;
+    let mut in_svg: usize = 0;
+    let mut open_stack: Vec<([u8; 16], u8)> = Vec::with_capacity(32);
     let mut ep_scratch: Vec<(u32, u32)> = Vec::with_capacity(40);
 
     let n = src.len();
@@ -202,13 +218,19 @@ pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>,
         let lt = find_byte_fast(src, i, b'<');
         if lt > i {
             let txt = &src[i..lt];
+            if in_table > 0 && in_cell == 0 && txt.iter().any(|b| !b.is_ascii_whitespace()) {
+                return None;
+            }
             if skip_depth == 0 {
-                if in_pre {
-                    decode_entities_into(txt, &mut pre_buf, false);
+                let ok = if in_pre {
+                    decode_entities_into(txt, &mut pre_buf, false)
                 } else if in_anchor {
-                    decode_entities_into(txt, &mut anchor_buf, true);
+                    decode_entities_into(txt, &mut anchor_buf, true)
                 } else {
-                    decode_entities_into(txt, &mut md_raw, true);
+                    decode_entities_into(txt, &mut md_raw, true)
+                };
+                if !ok {
+                    return None;
                 }
             }
         }
@@ -218,34 +240,73 @@ pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>,
         i = lt;
 
         if i + 4 <= n && &src[i..i + 4] == b"<!--" {
+            if in_title || in_textarea {
+                if skip_depth == 0 {
+                    let target = if in_pre { &mut pre_buf } else if in_anchor { &mut anchor_buf } else { &mut md_raw };
+                    target.push(b'<');
+                }
+                i += 1;
+                continue;
+            }
             let start = i + 4;
-            let end = find_subslice(src, start, b"-->").unwrap_or(n);
+            if start < n && (src[start] == b'>' || src[start..].starts_with(b"->")) {
+                return None;
+            }
+            let end = find_subslice(src, start, b"-->")?;
+            if find_subslice(&src[..end], start, b"--!>").is_some() {
+                return None;
+            }
             if extract_recon {
                 let mark = comments_buf.len();
                 comments_buf.extend_from_slice(b"- ");
-                append_one_line(&mut comments_buf, &src[start..end], 300);
+                append_one_line(&mut comments_buf, &src[start..end], 300)?;
                 if comments_buf.len() > mark + 2 {
                     comments_buf.push(b'\n');
                 } else {
                     comments_buf.truncate(mark);
                 }
             }
-            i = if end + 3 <= n { end + 3 } else { n };
+            i = end + 3;
             continue;
         }
-        if i + 2 <= n && (src[i + 1] == b'!' || src[i + 1] == b'?') {
-            let gt = find_byte_fast(src, i + 2, b'>');
-            i = (gt + 1).min(n);
-            continue;
+        if i + 2 <= n && src[i + 1] == b'!' {
+            if in_title || in_textarea {
+                if skip_depth == 0 {
+                    let target = if in_pre { &mut pre_buf } else if in_anchor { &mut anchor_buf } else { &mut md_raw };
+                    target.push(b'<');
+                }
+                i += 1;
+                continue;
+            }
+            if i + 9 < n && src[i + 2..i + 9].eq_ignore_ascii_case(b"doctype") && (src[i + 9].is_ascii_whitespace() || src[i + 9] == b'>') {
+                let gt = find_byte_fast(src, i + 9, b'>');
+                if gt >= n {
+                    return None;
+                }
+                i = gt + 1;
+                continue;
+            }
+            return None;
+        }
+        if i + 2 <= n && src[i + 1] == b'?' {
+            if in_title || in_textarea {
+                if skip_depth == 0 {
+                    let target = if in_pre { &mut pre_buf } else if in_anchor { &mut anchor_buf } else { &mut md_raw };
+                    target.push(b'<');
+                }
+                i += 1;
+                continue;
+            }
+            return None;
         }
 
+        // Non-alpha after '<' (e.g. "<0>") is literal text '<' in HTML5.
         let is_close = i + 1 < n && src[i + 1] == b'/';
         let name_start = if is_close { i + 2 } else { i + 1 };
-        let mut p = name_start;
-        while p < n && !src[p].is_ascii_whitespace() && src[p] != b'>' && src[p] != b'/' {
-            p += 1;
-        }
-        if p == name_start {
+        if name_start >= n || !src[name_start].is_ascii_alphabetic() {
+            if is_close {
+                return None;
+            }
             if skip_depth == 0 {
                 let target = if in_pre {
                     &mut pre_buf
@@ -259,74 +320,219 @@ pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>,
             i += 1;
             continue;
         }
+        let mut p = name_start;
+        while p < n && !src[p].is_ascii_whitespace() && src[p] != b'>' && src[p] != b'/' {
+            p += 1;
+        }
         let mut tag_buf = [0u8; 16];
-        let tlen = (p - name_start).min(16);
+        let tlen = p - name_start;
+        if tlen > tag_buf.len() {
+            return None;
+        }
         for k in 0..tlen {
             tag_buf[k] = src[name_start + k].to_ascii_lowercase();
         }
         let tag = &tag_buf[..tlen];
 
-        let gt = find_tag_end(src, p);
-        let attr_slice = &src[p..gt];
+        if (in_title && !(is_close && tag == b"title")) || (in_textarea && !(is_close && tag == b"textarea")) {
+            if skip_depth == 0 {
+                let target = if in_pre { &mut pre_buf } else if in_anchor { &mut anchor_buf } else { &mut md_raw };
+                target.push(b'<');
+            }
+            i += 1;
+            continue;
+        }
+
+        let gt = find_tag_end(src, p)?;
+        let mut attr_slice = &src[p..gt];
         let self_close = gt > p && src[gt - 1] == b'/';
-        i = (gt + 1).min(n);
+        if self_close && !attr_slice.is_empty() {
+            attr_slice = &attr_slice[..attr_slice.len() - 1];
+        }
+        i = gt + 1;
+
+        if in_table == 0
+            && matches!(
+                tag,
+                b"thead" | b"tbody" | b"tfoot" | b"tr" | b"td" | b"th" | b"caption" | b"colgroup" | b"col"
+            )
+        {
+            return None;
+        }
+        if in_table > 0
+            && in_cell == 0
+            && !matches!(
+                tag,
+                b"table" | b"thead" | b"tbody" | b"tfoot" | b"tr" | b"td" | b"th" | b"caption" | b"colgroup" | b"col" | b"script" | b"style" | b"template"
+            )
+        {
+            return None;
+        }
+
+        let is_void = matches!(
+            tag,
+            b"area" | b"base" | b"br" | b"col" | b"embed" | b"hr" | b"img" | b"input" | b"link" | b"meta" | b"param" | b"source" | b"track" | b"wbr"
+        );
+        if self_close && (is_close || (!is_void && in_svg == 0 && tag != b"svg")) {
+            return None;
+        }
+        if tag != b"script" && tag != b"style" {
+            if is_close {
+                if is_void {
+                    return None;
+                }
+                match open_stack.pop() {
+                    Some((ref buf, len)) if &buf[..len as usize] == tag => {}
+                    _ => return None,
+                }
+            } else if !self_close && !is_void {
+                if open_stack.len() >= 128 {
+                    return None;
+                }
+                if let Some((ref buf, len)) = open_stack.last() {
+                    if &buf[..*len as usize] == b"p" && is_block_tag(tag) {
+                        return None;
+                    }
+                }
+                open_stack.push((tag_buf, tlen as u8));
+            }
+        }
 
         // Raw-text elements (<script>, <style>)
         if !is_close && (tag == b"script" || tag == b"style") {
-            let close_pat: &[u8] = if tag == b"script" { b"</script" } else { b"</style" };
-            let body_start = i;
-            let close_pos = find_ascii_ci(src, body_start, close_pat).unwrap_or(n);
-            let close_gt = if close_pos < n {
-                find_byte_fast(src, close_pos + close_pat.len(), b'>')
-            } else {
-                n
-            };
+            if in_pre || in_anchor {
+                return None;
+            }
+            if !self_close {
+                let close_pat: &[u8] = if tag == b"script" { b"</script" } else { b"</style" };
+                let body_start = i;
+                let close_pos = find_ascii_ci(src, body_start, close_pat)?;
+                let after = close_pos + close_pat.len();
+                if after >= n || (!src[after].is_ascii_whitespace() && src[after] != b'>' && src[after] != b'/') {
+                    return None;
+                }
+                if tag == b"script" && find_subslice(&src[..close_pos], body_start, b"<!--").is_some() {
+                    return None;
+                }
+                let close_gt = find_tag_end(src, after)?;
 
-            if extract_recon && tag == b"script" {
-                if let Some(s) = get_attr_cow(attr_slice, b"src") {
+                if extract_recon && tag == b"script" {
+                    if let Some(s) = get_attr_cow(attr_slice, b"src")? {
+                        if !s.is_empty() && !seen_script.contains(&s) {
+                            scripts_buf.extend_from_slice(b"- ");
+                            scripts_buf.extend_from_slice(&s);
+                            scripts_buf.push(b'\n');
+                            seen_script.insert(s);
+                        }
+                    } else {
+                        let body = &src[body_start..close_pos];
+                        if find_byte_fast(body, 0, b'/') < body.len() {
+                            scan_endpoints(body, 40, &mut ep_scratch);
+                            for &(st, ln) in &ep_scratch {
+                                let ep = &body[st as usize..(st + ln) as usize];
+                                if seen_endpoint.insert(ep) {
+                                    endpoints_buf.extend_from_slice(b"- ");
+                                    endpoints_buf.extend_from_slice(ep);
+                                    endpoints_buf.push(b'\n');
+                                }
+                            }
+                        }
+                    }
+                }
+                i = close_gt + 1;
+            } else if extract_recon && tag == b"script" {
+                if let Some(s) = get_attr_cow(attr_slice, b"src")? {
                     if !s.is_empty() && !seen_script.contains(&s) {
                         scripts_buf.extend_from_slice(b"- ");
                         scripts_buf.extend_from_slice(&s);
                         scripts_buf.push(b'\n');
                         seen_script.insert(s);
                     }
-                } else {
-                    let body = &src[body_start..close_pos];
-                    if find_byte_fast(body, 0, b'/') < body.len() {
-                        scan_endpoints(body, 40, &mut ep_scratch);
-                        for &(st, ln) in &ep_scratch {
-                            let ep = &body[st as usize..(st + ln) as usize];
-                            if seen_endpoint.insert(ep) {
-                                endpoints_buf.extend_from_slice(b"- ");
-                                endpoints_buf.extend_from_slice(ep);
-                                endpoints_buf.push(b'\n');
-                            }
-                        }
-                    }
                 }
             }
-            i = (close_gt + 1).min(n);
             continue;
         }
 
         if matches!(tag, b"noscript" | b"svg" | b"template") {
+            if in_anchor {
+                return None;
+            }
             if is_close {
-                skip_depth = skip_depth.saturating_sub(1);
+                if skip_depth == 0 {
+                    return None;
+                }
+                skip_depth -= 1;
+                if tag == b"svg" {
+                    in_svg -= 1;
+                }
             } else if !self_close {
                 skip_depth += 1;
+                if tag == b"svg" {
+                    in_svg += 1;
+                }
             }
             continue;
+        }
+
+        match tag {
+            b"title" => {
+                if !is_close {
+                    if in_title || self_close || in_pre || in_anchor {
+                        return None;
+                    }
+                    in_title = true;
+                } else {
+                    in_title = false;
+                }
+            }
+            b"textarea" => {
+                if !is_close {
+                    if in_textarea || self_close || in_pre || in_anchor {
+                        return None;
+                    }
+                    in_textarea = true;
+                } else {
+                    in_textarea = false;
+                }
+            }
+            b"table" => {
+                if !is_close && !self_close {
+                    in_table += 1;
+                } else if is_close {
+                    if in_table == 0 {
+                        return None;
+                    }
+                    in_table -= 1;
+                }
+            }
+            b"td" | b"th" => {
+                if !is_close && !self_close {
+                    in_cell += 1;
+                } else if is_close {
+                    if in_cell == 0 {
+                        return None;
+                    }
+                    in_cell -= 1;
+                }
+            }
+            _ => {}
         }
 
         if extract_recon {
             if !is_close {
                 match tag {
                     b"form" => {
+                        if in_form || self_close {
+                            return None;
+                        }
                         in_form = true;
                         form_first_input = true;
                         forms_buf.extend_from_slice(b"- ");
-                        match get_attr_cow(attr_slice, b"method") {
+                        match get_attr_cow(attr_slice, b"method")? {
                             Some(m) if !m.is_empty() => {
+                                if !m.is_ascii() {
+                                    return None;
+                                }
                                 for &c in m.as_ref() {
                                     forms_buf.push(c.to_ascii_uppercase());
                                 }
@@ -334,7 +540,7 @@ pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>,
                             _ => forms_buf.extend_from_slice(b"GET"),
                         }
                         forms_buf.push(b' ');
-                        if let Some(act) = get_attr_cow(attr_slice, b"action") {
+                        if let Some(act) = get_attr_cow(attr_slice, b"action")? {
                             forms_buf.extend_from_slice(&act);
                         }
                         forms_buf.extend_from_slice(" → ".as_bytes());
@@ -344,39 +550,39 @@ pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>,
                             forms_buf.push(b' ');
                         }
                         form_first_input = false;
-                        let typ = get_attr_cow(attr_slice, b"type")
+                        let typ = get_attr_cow(attr_slice, b"type")?
                             .filter(|s| !s.is_empty())
                             .unwrap_or(Cow::Borrowed(tag));
-                        if let Some(name) = get_attr_cow(attr_slice, b"name") {
+                        if let Some(name) = get_attr_cow(attr_slice, b"name")? {
                             forms_buf.extend_from_slice(&name);
                         }
                         forms_buf.push(b'(');
                         forms_buf.extend_from_slice(&typ);
                         if typ.as_ref() == b"hidden" {
-                            if let Some(v) = get_attr_cow(attr_slice, b"value") {
+                            if let Some(v) = get_attr_cow(attr_slice, b"value")? {
                                 if !v.is_empty() {
                                     forms_buf.push(b'=');
-                                    append_one_line(&mut forms_buf, &v, 60);
+                                    append_one_line(&mut forms_buf, &v, 60)?;
                                 }
                             }
                         }
                         forms_buf.push(b')');
                     }
                     b"meta" => {
-                        let name = get_attr_cow(attr_slice, b"name")
+                        let name = get_attr_cow(attr_slice, b"name")?
                             .filter(|s| !s.is_empty())
-                            .or_else(|| get_attr_cow(attr_slice, b"property").filter(|s| !s.is_empty()));
-                        let content = get_attr_cow(attr_slice, b"content").filter(|s| !s.is_empty());
+                            .or(get_attr_cow(attr_slice, b"property")?.filter(|s| !s.is_empty()));
+                        let content = get_attr_cow(attr_slice, b"content")?.filter(|s| !s.is_empty());
                         if let (Some(nm), Some(ct)) = (name, content) {
                             metas_buf.extend_from_slice(b"- ");
                             metas_buf.extend_from_slice(&nm);
                             metas_buf.push(b'=');
-                            append_one_line(&mut metas_buf, &ct, 120);
+                            append_one_line(&mut metas_buf, &ct, 120)?;
                             metas_buf.push(b'\n');
                         }
                     }
                     b"a" | b"link" => {
-                        if let Some(h) = get_attr_cow(attr_slice, b"href") {
+                        if let Some(h) = get_attr_cow(attr_slice, b"href")? {
                             if !h.is_empty() && !seen_link.contains(&h) {
                                 unique_link_count += 1;
                                 if unique_link_count <= 100 {
@@ -390,7 +596,10 @@ pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>,
                     }
                     _ => {}
                 }
-            } else if tag == b"form" && in_form {
+            } else if tag == b"form" {
+                if !in_form {
+                    return None;
+                }
                 forms_buf.push(b'\n');
                 in_form = false;
             }
@@ -400,47 +609,91 @@ pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>,
             continue;
         }
 
-        let out = if in_anchor && tag != b"a" {
-            &mut anchor_buf
-        } else {
-            &mut md_raw
-        };
+        if in_pre {
+            if is_close && tag == b"pre" {
+                in_pre = false;
+                let trimmed = trim_go_bytes(&pre_buf)?;
+                md_raw.extend_from_slice(b"\n\n```\n");
+                md_raw.extend_from_slice(trimmed);
+                md_raw.extend_from_slice(b"\n```\n\n");
+                pre_buf.clear();
+            } else if !is_close && tag == b"pre" {
+                return None;
+            }
+            continue;
+        }
+
+        if in_anchor && tag != b"a" {
+            if matches!(
+                tag,
+                b"h1" | b"h2" | b"h3" | b"h4" | b"h5" | b"h6" | b"title" | b"p" | b"div" | b"section"
+                    | b"article" | b"header" | b"footer" | b"main" | b"ul" | b"ol" | b"li" | b"table"
+                    | b"tr" | b"td" | b"th" | b"blockquote" | b"pre" | b"hr" | b"form"
+            ) {
+                return None;
+            }
+            match tag {
+                b"img" if !is_close => {
+                    if let Some(src_val) = get_attr_cow(attr_slice, b"src")? {
+                        if !src_val.is_empty() {
+                            anchor_buf.extend_from_slice(b"![");
+                            if let Some(alt) = get_attr_cow(attr_slice, b"alt")? {
+                                anchor_buf.extend_from_slice(&alt);
+                            }
+                            anchor_buf.extend_from_slice(b"](");
+                            anchor_buf.extend_from_slice(&src_val);
+                            anchor_buf.push(b')');
+                        }
+                    }
+                }
+                b"br" if !is_close => anchor_buf.push(b'\n'),
+                b"strong" | b"b" => anchor_buf.extend_from_slice(b"**"),
+                b"em" | b"i" => anchor_buf.push(b'*'),
+                b"code" => anchor_buf.push(b'`'),
+                _ => {}
+            }
+            continue;
+        }
+
         if !is_close {
             match tag {
-                b"h1" => out.extend_from_slice(b"\n\n# "),
-                b"h2" => out.extend_from_slice(b"\n\n## "),
-                b"h3" => out.extend_from_slice(b"\n\n### "),
-                b"h4" => out.extend_from_slice(b"\n\n#### "),
-                b"h5" => out.extend_from_slice(b"\n\n##### "),
-                b"h6" => out.extend_from_slice(b"\n\n###### "),
-                b"title" => out.extend_from_slice(b"\n\n# "),
+                b"h1" => md_raw.extend_from_slice(b"\n\n# "),
+                b"h2" => md_raw.extend_from_slice(b"\n\n## "),
+                b"h3" => md_raw.extend_from_slice(b"\n\n### "),
+                b"h4" => md_raw.extend_from_slice(b"\n\n#### "),
+                b"h5" => md_raw.extend_from_slice(b"\n\n##### "),
+                b"h6" => md_raw.extend_from_slice(b"\n\n###### "),
+                b"title" => md_raw.extend_from_slice(b"\n\n# "),
                 b"p" | b"div" | b"section" | b"article" | b"header" | b"footer" | b"main"
-                | b"ul" | b"ol" | b"table" | b"tr" | b"blockquote" => out.extend_from_slice(b"\n\n"),
-                b"br" => out.push(b'\n'),
-                b"hr" => out.extend_from_slice(b"\n\n---\n\n"),
-                b"li" => out.extend_from_slice(b"\n- "),
-                b"strong" | b"b" => out.extend_from_slice(b"**"),
-                b"em" | b"i" => out.push(b'*'),
-                b"code" if !in_pre => out.push(b'`'),
+                | b"ul" | b"ol" | b"table" | b"tr" | b"blockquote" => md_raw.extend_from_slice(b"\n\n"),
+                b"br" => md_raw.push(b'\n'),
+                b"hr" => md_raw.extend_from_slice(b"\n\n---\n\n"),
+                b"li" => md_raw.extend_from_slice(b"\n- "),
+                b"strong" | b"b" => md_raw.extend_from_slice(b"**"),
+                b"em" | b"i" => md_raw.push(b'*'),
+                b"code" => md_raw.push(b'`'),
                 b"pre" => {
                     in_pre = true;
                     pre_buf.clear();
                 }
                 b"a" => {
+                    if in_anchor || self_close {
+                        return None;
+                    }
                     in_anchor = true;
                     anchor_buf.clear();
-                    anchor_href = get_attr_cow(attr_slice, b"href").unwrap_or(Cow::Borrowed(&[]));
+                    anchor_href = get_attr_cow(attr_slice, b"href")?.unwrap_or(Cow::Borrowed(&[]));
                 }
                 b"img" => {
-                    if let Some(src_val) = get_attr_cow(attr_slice, b"src") {
+                    if let Some(src_val) = get_attr_cow(attr_slice, b"src")? {
                         if !src_val.is_empty() {
-                            out.extend_from_slice(b"![");
-                            if let Some(alt) = get_attr_cow(attr_slice, b"alt") {
-                                out.extend_from_slice(&alt);
+                            md_raw.extend_from_slice(b"![");
+                            if let Some(alt) = get_attr_cow(attr_slice, b"alt")? {
+                                md_raw.extend_from_slice(&alt);
                             }
-                            out.extend_from_slice(b"](");
-                            out.extend_from_slice(&src_val);
-                            out.push(b')');
+                            md_raw.extend_from_slice(b"](");
+                            md_raw.extend_from_slice(&src_val);
+                            md_raw.push(b')');
                         }
                     }
                 }
@@ -450,21 +703,16 @@ pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>,
             match tag {
                 b"h1" | b"h2" | b"h3" | b"h4" | b"h5" | b"h6" | b"title"
                 | b"p" | b"div" | b"section" | b"article" | b"header" | b"footer" | b"main"
-                | b"ul" | b"ol" | b"table" | b"tr" | b"blockquote" => out.extend_from_slice(b"\n\n"),
-                b"strong" | b"b" => out.extend_from_slice(b"**"),
-                b"em" | b"i" => out.push(b'*'),
-                b"code" if !in_pre => out.push(b'`'),
-                b"pre" if in_pre => {
-                    in_pre = false;
-                    let trimmed = trim_ascii_ws(&pre_buf);
-                    md_raw.extend_from_slice(b"\n\n```\n");
-                    md_raw.extend_from_slice(trimmed);
-                    md_raw.extend_from_slice(b"\n```\n\n");
-                    pre_buf.clear();
-                }
-                b"a" if in_anchor => {
+                | b"ul" | b"ol" | b"table" | b"tr" | b"blockquote" => md_raw.extend_from_slice(b"\n\n"),
+                b"strong" | b"b" => md_raw.extend_from_slice(b"**"),
+                b"em" | b"i" => md_raw.push(b'*'),
+                b"code" => md_raw.push(b'`'),
+                b"a" => {
+                    if !in_anchor {
+                        return None;
+                    }
                     in_anchor = false;
-                    let trimmed = trim_ascii_ws(&anchor_buf);
+                    let trimmed = trim_go_bytes(&anchor_buf)?;
                     if !anchor_href.is_empty() && !trimmed.is_empty() {
                         md_raw.push(b'[');
                         md_raw.extend_from_slice(trimmed);
@@ -482,11 +730,11 @@ pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>,
         }
     }
 
-    if in_form {
-        forms_buf.push(b'\n');
+    if in_anchor || in_pre || in_form || in_title || in_textarea || skip_depth != 0 || !open_stack.is_empty() {
+        return None;
     }
 
-    let md = collapse_markdown_ws(md_raw);
+    let md = collapse_markdown_ws(md_raw)?;
     let recon = if extract_recon {
         if unique_link_count > 100 {
             let more = format!("- … ({} more)\n", unique_link_count - 100);
@@ -496,7 +744,17 @@ pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>,
     } else {
         Vec::new()
     };
-    (md, recon)
+    Some((md, recon))
+}
+
+#[inline]
+fn is_block_tag(tag: &[u8]) -> bool {
+    matches!(
+        tag,
+        b"h1" | b"h2" | b"h3" | b"h4" | b"h5" | b"h6" | b"title" | b"p" | b"div" | b"section"
+            | b"article" | b"header" | b"footer" | b"main" | b"ul" | b"ol" | b"li" | b"table"
+            | b"tr" | b"td" | b"th" | b"blockquote" | b"pre" | b"hr" | b"form"
+    )
 }
 
 fn assemble_recon(
@@ -532,7 +790,7 @@ fn assemble_recon(
     out
 }
 
-fn collapse_markdown_ws(mut b: Vec<u8>) -> Vec<u8> {
+fn collapse_markdown_ws(mut b: Vec<u8>) -> Option<Vec<u8>> {
     let mut w = 0usize;
     let mut has_out = false;
     let mut pending_space = false;
@@ -568,34 +826,38 @@ fn collapse_markdown_ws(mut b: Vec<u8>) -> Vec<u8> {
         }
     }
     b.truncate(w);
-    let trimmed = trim_ascii_ws(&b);
+    let trimmed = trim_go_bytes(&b)?;
     if trimmed.len() == b.len() {
-        b
+        Some(b)
     } else {
-        trimmed.to_vec()
+        Some(trimmed.to_vec())
     }
 }
 
 #[inline(always)]
-fn trim_ascii_ws(b: &[u8]) -> &[u8] {
+fn trim_go_bytes(b: &[u8]) -> Option<&[u8]> {
     let mut s = 0usize;
     let mut e = b.len();
-    while s < e && b[s].is_ascii_whitespace() {
+    while s < e && matches!(b[s], b' ' | b'\t' | b'\n' | b'\r' | b'\x0c' | b'\x0b') {
         s += 1;
     }
-    while e > s && b[e - 1].is_ascii_whitespace() {
+    while e > s && matches!(b[e - 1], b' ' | b'\t' | b'\n' | b'\r' | b'\x0c' | b'\x0b') {
         e -= 1;
     }
-    &b[s..e]
+    let slice = &b[s..e];
+    if !slice.is_empty() && (slice[0] >= 0x80 || slice[slice.len() - 1] >= 0x80) {
+        let txt = std::str::from_utf8(slice).ok()?;
+        return Some(txt.trim().as_bytes());
+    }
+    Some(slice)
 }
 
-fn decode_entities_into(src: &[u8], out: &mut Vec<u8>, nl_to_space: bool) {
-    // Fast path: if no '&' and (no '\n' or !nl_to_space), bulk memcpy!
+fn decode_entities_into(src: &[u8], out: &mut Vec<u8>, nl_to_space: bool) -> bool {
     let has_amp = find_byte_fast(src, 0, b'&') < src.len();
     if !has_amp {
         if !nl_to_space {
             out.extend_from_slice(src);
-            return;
+            return true;
         }
         let mut i = 0;
         while i < src.len() {
@@ -608,7 +870,7 @@ fn decode_entities_into(src: &[u8], out: &mut Vec<u8>, nl_to_space: bool) {
                 break;
             }
         }
-        return;
+        return true;
     }
     let mut i = 0usize;
     let n = src.len();
@@ -625,10 +887,12 @@ fn decode_entities_into(src: &[u8], out: &mut Vec<u8>, nl_to_space: bool) {
                 i += consumed;
                 continue;
             }
+            return false;
         }
         out.push(c);
         i += 1;
     }
+    true
 }
 
 #[inline]
@@ -652,11 +916,11 @@ fn try_decode_entity(s: &[u8]) -> Option<(&'static str, usize)> {
     }
 }
 
-fn append_one_line(dst: &mut Vec<u8>, src: &[u8], max_len: usize) {
+fn append_one_line(dst: &mut Vec<u8>, src: &[u8], max_len: usize) -> Option<()> {
     let start = dst.len();
     let mut in_space = false;
     let mut has_out = false;
-    let text = String::from_utf8_lossy(src);
+    let text = std::str::from_utf8(src).ok()?;
     for ch in text.chars() {
         if ch.is_whitespace() {
             if has_out {
@@ -667,7 +931,7 @@ fn append_one_line(dst: &mut Vec<u8>, src: &[u8], max_len: usize) {
         if in_space {
             if dst.len() - start >= max_len {
                 dst.extend_from_slice("…".as_bytes());
-                return;
+                return Some(());
             }
             dst.push(b' ');
             in_space = false;
@@ -680,15 +944,16 @@ fn append_one_line(dst: &mut Vec<u8>, src: &[u8], max_len: usize) {
                 dst.extend_from_slice(&enc.as_bytes()[..rem]);
             }
             dst.extend_from_slice("…".as_bytes());
-            return;
+            return Some(());
         }
         dst.extend_from_slice(enc.as_bytes());
         has_out = true;
     }
+    Some(())
 }
 
 #[inline]
-fn get_attr_cow<'a>(attrs: &'a [u8], target: &[u8]) -> Option<Cow<'a, [u8]>> {
+fn get_attr_cow<'a>(attrs: &'a [u8], target: &[u8]) -> Option<Option<Cow<'a, [u8]>>> {
     let n = attrs.len();
     let mut i = 0usize;
     while i < n {
@@ -729,37 +994,143 @@ fn get_attr_cow<'a>(attrs: &'a [u8], target: &[u8]) -> Option<Cow<'a, [u8]>> {
                 ve = i;
             }
         }
+        if ke == ks {
+            return None;
+        }
         if ke - ks == target.len() && attrs[ks..ke].eq_ignore_ascii_case(target) {
             let raw = &attrs[vs..ve];
+            if find_byte_fast(raw, 0, b'\r') < raw.len() {
+                return None;
+            }
             if find_byte_fast(raw, 0, b'&') >= raw.len() {
-                return Some(Cow::Borrowed(raw));
+                return Some(Some(Cow::Borrowed(raw)));
             }
             let mut decoded = Vec::with_capacity(raw.len());
-            decode_entities_into(raw, &mut decoded, false);
-            return Some(Cow::Owned(decoded));
+            if !decode_entities_into(raw, &mut decoded, false) {
+                return None;
+            }
+            return Some(Some(Cow::Owned(decoded)));
         }
     }
-    None
+    Some(None)
 }
 
 #[inline]
-fn find_tag_end(src: &[u8], mut i: usize) -> usize {
+fn find_tag_end(src: &[u8], mut i: usize) -> Option<usize> {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum AttrState {
+        WsOrSlash,
+        InName,
+        AfterName,
+        AfterEq,
+        Unquoted,
+        AfterQuote,
+        AfterSlash,
+    }
     let n = src.len();
     let mut q: u8 = 0;
+    let mut state = AttrState::WsOrSlash;
     while i < n {
         let c = src[i];
         if q != 0 {
             if c == q {
                 q = 0;
+                state = AttrState::AfterQuote;
             }
-        } else if c == b'"' || c == b'\'' {
-            q = c;
-        } else if c == b'>' {
-            return i;
+            i += 1;
+            continue;
+        }
+        if c == b'>' {
+            if state == AttrState::AfterEq {
+                return None;
+            }
+            return Some(i);
+        }
+        if c == b'<' {
+            return None;
+        }
+        match state {
+            AttrState::AfterQuote => {
+                if c.is_ascii_whitespace() {
+                    state = AttrState::WsOrSlash;
+                } else if c == b'/' {
+                    if i + 1 >= n || src[i + 1] != b'>' {
+                        return None;
+                    }
+                    state = AttrState::AfterSlash;
+                } else {
+                    return None;
+                }
+            }
+            AttrState::AfterSlash => {
+                return None;
+            }
+            AttrState::WsOrSlash => {
+                if c.is_ascii_whitespace() {
+                    // stay
+                } else if c == b'/' {
+                    if i + 1 >= n || src[i + 1] != b'>' {
+                        return None;
+                    }
+                    state = AttrState::AfterSlash;
+                } else if c == b'=' || c == b'"' || c == b'\'' {
+                    return None;
+                } else {
+                    state = AttrState::InName;
+                }
+            }
+            AttrState::InName => {
+                if c.is_ascii_whitespace() {
+                    state = AttrState::AfterName;
+                } else if c == b'=' {
+                    state = AttrState::AfterEq;
+                } else if c == b'/' {
+                    if i + 1 >= n || src[i + 1] != b'>' {
+                        return None;
+                    }
+                    state = AttrState::AfterSlash;
+                } else if c == b'"' || c == b'\'' {
+                    return None;
+                }
+            }
+            AttrState::AfterName => {
+                if c.is_ascii_whitespace() {
+                    // stay
+                } else if c == b'=' {
+                    state = AttrState::AfterEq;
+                } else if c == b'/' {
+                    if i + 1 >= n || src[i + 1] != b'>' {
+                        return None;
+                    }
+                    state = AttrState::AfterSlash;
+                } else if c == b'"' || c == b'\'' {
+                    return None;
+                } else {
+                    state = AttrState::InName;
+                }
+            }
+            AttrState::AfterEq => {
+                if c.is_ascii_whitespace() {
+                    // stay
+                } else if c == b'"' || c == b'\'' {
+                    q = c;
+                } else if c == b'=' || c == b'/' {
+                    return None;
+                } else {
+                    state = AttrState::Unquoted;
+                }
+            }
+            AttrState::Unquoted => {
+                if c.is_ascii_whitespace() {
+                    state = AttrState::WsOrSlash;
+                } else if c == b'"' || c == b'\'' || c == b'=' || c == b'/' {
+                    return None;
+                }
+            }
         }
         i += 1;
     }
-    n
+    None
 }
 
 #[inline]

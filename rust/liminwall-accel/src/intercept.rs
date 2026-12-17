@@ -159,6 +159,101 @@ pub fn contains_any_packed(hay: &[u8], buf: &[u8], offsets: &[u32], lens: &[u32]
     false
 }
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ACPatternDesc {
+    pub rule_bit: u64,
+    pub follow_lo: u64,
+    pub follow_hi: u64,
+    pub rule_word: u32,
+    pub lit_len: u32,
+    pub flags: u32,
+    pub reserved: u32,
+}
+
+const AC_FLAG_WORD_LEFT: u32 = 1 << 0;
+const AC_FLAG_WORD_RIGHT: u32 = 1 << 1;
+const AC_FLAG_HAS_FOLLOW: u32 = 1 << 2;
+const AC_FLAG_FOLLOW_EOF: u32 = 1 << 3;
+
+#[inline(always)]
+fn is_ascii_word_byte(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'_'
+}
+
+pub fn eval_ac_batch(
+    hay: &[u8],
+    is_ascii: bool,
+    trans: &[u16],
+    stride: usize,
+    char_class: &[u8; 256],
+    accept_head: &[i32],
+    accept_next: &[i32],
+    accept_pat: &[i32],
+    patterns: &[ACPatternDesc],
+    out_words: &mut [u64],
+) {
+    let n = hay.len();
+    if n == 0 || patterns.is_empty() || stride == 0 {
+        return;
+    }
+    let mut st: usize = 0;
+    for (i, &b) in hay.iter().enumerate() {
+        let cls = char_class[b as usize] as usize;
+        st = trans.get(st * stride + cls).copied().unwrap_or(0) as usize;
+        let mut ah = accept_head.get(st).copied().unwrap_or(-1);
+        while ah >= 0 {
+            let idx = ah as usize;
+            if idx >= accept_pat.len() || idx >= accept_next.len() {
+                break;
+            }
+            let pat_idx = accept_pat[idx] as usize;
+            ah = accept_next[idx];
+            if pat_idx >= patterns.len() {
+                continue;
+            }
+            let p = patterns[pat_idx];
+            let rw = p.rule_word as usize;
+            if rw >= out_words.len() || (out_words[rw] & p.rule_bit) != 0 {
+                continue;
+            }
+            if !is_ascii || p.flags == 0 {
+                out_words[rw] |= p.rule_bit;
+                continue;
+            }
+            let lit_len = p.lit_len as usize;
+            if i + 1 < lit_len {
+                continue;
+            }
+            let abs = i + 1 - lit_len;
+            if (p.flags & AC_FLAG_WORD_LEFT) != 0 && abs > 0 && is_ascii_word_byte(hay[abs - 1]) {
+                continue;
+            }
+            let end = i + 1;
+            if (p.flags & AC_FLAG_WORD_RIGHT) != 0 && end < n && is_ascii_word_byte(hay[end]) {
+                continue;
+            }
+            if (p.flags & AC_FLAG_HAS_FOLLOW) != 0 {
+                if end == n {
+                    if (p.flags & AC_FLAG_FOLLOW_EOF) == 0 {
+                        continue;
+                    }
+                } else {
+                    let nxt = hay[end];
+                    if nxt >= 0x80 {
+                        continue;
+                    }
+                    let mask = if nxt < 64 { p.follow_lo } else { p.follow_hi };
+                    if ((mask >> (nxt & 63)) & 1) == 0 {
+                        continue;
+                    }
+                }
+            }
+            out_words[rw] |= p.rule_bit;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

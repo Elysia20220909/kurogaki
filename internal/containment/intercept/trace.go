@@ -256,6 +256,10 @@ func (i *Interceptor) bindResult(ctx context.Context, id int64, audit *db.Interc
 }
 
 func digestInput(input []byte) string {
+	if _, ok := parseCanonicalGoJSON(input, true, false, nil); ok {
+		h := sha256.Sum256(input)
+		return hex.EncodeToString(h[:])
+	}
 	var value any
 	d := json.NewDecoder(bytes.NewReader(input))
 	d.UseNumber()
