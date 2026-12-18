@@ -95,8 +95,15 @@ pub unsafe extern "C" fn liminwall_contains_any_literal(
     if intercept::contains_any_packed(h, buf, offs, lns) { 1 } else { 0 }
 }
 
+/// # Safety
+///
+/// Non-null pointers must be valid for the duration of the call: `hay` for `hay_len` bytes,
+/// `trans` for `num_states * stride` values, `char_class` for 256 bytes, `accept_head` for
+/// `num_states` values, `accept_next` and `accept_pat` for `accept_len` values each,
+/// `patterns` for `num_patterns` descriptors, and `out_words` for `num_words` writable
+/// values that overlap none of the inputs.
 #[no_mangle]
-pub extern "C" fn liminwall_intercept_eval_ac(
+pub unsafe extern "C" fn liminwall_intercept_eval_ac(
     hay: *const u8,
     hay_len: usize,
     is_ascii: u8,

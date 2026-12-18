@@ -181,6 +181,8 @@ fn is_ascii_word_byte(c: u8) -> bool {
     c.is_ascii_alphanumeric() || c == b'_'
 }
 
+// The arguments are the flattened automaton tables, one per pointer the C ABI passes.
+#[allow(clippy::too_many_arguments)]
 pub fn eval_ac_batch(
     hay: &[u8],
     is_ascii: bool,
