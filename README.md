@@ -200,7 +200,7 @@ go build -tags embedui,offensive,hostexec -o liminwall ./cmd/liminwall
 | [0009](docs/rfcs/0009-liminwall-ice.md) | Liminwall ICE — Active Intrusion Containment & Ejection |
 | [0010](docs/rfcs/0010-supply-chain.md) | 供給網の備え（SBOM・来歴証明・署名付きタグ・更新方針） |
 | [0011](docs/rfcs/0011-game-mode.md) | LIMINWALL // CONTAINMENT OPS — 本体内蔵の隔離シミュレーション防衛ゲームモード |
-| [0012](docs/rfcs/0012-windows-endpoint-sensor.md) | Windows 端末を観測の対象に加える（第 1 段：おとりファイルと標準の監査ログ。提案中・未実装） |
+| [0012](docs/rfcs/0012-windows-endpoint-sensor.md) | Windows 端末を観測の対象に加える（第 1 段：おとりファイルと標準の監査ログ。未実装） |
 
 関連する文書：[通信の暗号](docs/security/transport-encryption.md) · [出口のファイアウォール（nftables）](docs/security/egress-firewall.md) · [ホワイトハット方針](docs/security/whitehat-policy.md) · [セキュリティポリシー](SECURITY.md)
 
