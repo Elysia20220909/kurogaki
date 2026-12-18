@@ -39,7 +39,7 @@ unsafe fn ascii_fold_upper_avx2(src: &[u8], dst: &mut [u8]) -> bool {
         if c >= 0x80 {
             return false;
         }
-        if c >= b'a' && c <= b'z' {
+        if c.is_ascii_lowercase() {
             c -= 0x20;
         }
         dst[i] = c;
@@ -66,7 +66,7 @@ pub fn ascii_fold_upper(src: &[u8], dst: &mut [u8]) -> bool {
         if b >= 0x80 {
             return false;
         }
-        dst[i] = if b >= b'a' && b <= b'z' { b - 0x20 } else { b };
+        dst[i] = if b.is_ascii_lowercase() { b - 0x20 } else { b };
     }
     true
 }
@@ -106,7 +106,7 @@ unsafe fn contains_literal_avx2(hay: &[u8], needle: &[u8]) -> bool {
         while mask != 0 {
             let bit = mask.trailing_zeros() as usize;
             let pos = i + bit;
-            if nlen <= 2 || &hay[pos + 1..pos + nlen - 1] == &needle[1..nlen - 1] {
+            if nlen <= 2 || hay[pos + 1..pos + nlen - 1] == needle[1..nlen - 1] {
                 return true;
             }
             mask &= mask - 1;
@@ -117,7 +117,7 @@ unsafe fn contains_literal_avx2(hay: &[u8], needle: &[u8]) -> bool {
     while i <= max_start {
         if hay[i] == first
             && hay[i + nlen - 1] == last
-            && (nlen <= 2 || &hay[i + 1..i + nlen - 1] == &needle[1..nlen - 1])
+            && (nlen <= 2 || hay[i + 1..i + nlen - 1] == needle[1..nlen - 1])
         {
             return true;
         }
@@ -148,7 +148,7 @@ pub fn contains_any_packed(hay: &[u8], buf: &[u8], offsets: &[u32], lens: &[u32]
     for i in 0..count {
         let off = offsets[i] as usize;
         let len = lens[i] as usize;
-        if off.checked_add(len).map_or(true, |end| end > buf.len()) {
+        if off.checked_add(len).is_none_or(|end| end > buf.len()) {
             // Fail closed (report possible match) on malformed descriptor
             return true;
         }
