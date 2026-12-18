@@ -577,6 +577,12 @@ func judgeActionLabel(action string) string {
 	}
 }
 
+// maxBatchMaskWords caps the rule-mask table Match builds for the batch prefilter: one mask of
+// pf.words words per input form, so len(forms)*pf.words uint64s (8 MiB at the cap). An input
+// with more string values than that allows is judged by the per-rule prefilters instead, which
+// need no table and give the same decisions.
+const maxBatchMaskWords = 1 << 20
+
 // Match evaluates the rule list (priority DESC) against a tool call.
 // Returns (Decision, true) for the first matching enabled rule, or
 // (Decision{}, false) if no rule matches. Rules that cannot be read are a deny, not "no match":
@@ -602,16 +608,21 @@ func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 	words := 1
 	if useBatch {
 		words = pf.words
-		if len(forms) <= len(formDoneStack) {
-			formDone = formDoneStack[:len(forms)]
+		// Bound len(forms) rather than the product, so the table size cannot overflow.
+		if words <= 0 || len(forms) > maxBatchMaskWords/words {
+			useBatch, words = false, 1
 		} else {
-			formDone = make([]bool, len(forms))
-		}
-		needMasks := len(forms) * words
-		if needMasks <= len(formMaskStack) {
-			formMasks = formMaskStack[:needMasks]
-		} else {
-			formMasks = make([]uint64, needMasks)
+			if len(forms) <= len(formDoneStack) {
+				formDone = formDoneStack[:len(forms)]
+			} else {
+				formDone = make([]bool, len(forms))
+			}
+			needMasks := len(forms) * words
+			if needMasks <= len(formMaskStack) {
+				formMasks = formMaskStack[:needMasks]
+			} else {
+				formMasks = make([]uint64, needMasks)
+			}
 		}
 	}
 

@@ -700,6 +700,11 @@ func (u *TokenUsage) add(other TokenUsage) {
 
 const nodeCols = `id, kind, payload, priority, state, COALESCE(origin,''), COALESCE(owner,''), COALESCE(blocked_reason,''), COALESCE(delete_reason,''), created_at`
 
+// nodeRawCols are the columns nodeCols reads, as stored. A subquery selects these and the
+// outer query applies nodeCols to them: nodeCols inside the subquery would name its COALESCE
+// columns "coalesce", leaving the outer query no column named origin.
+const nodeRawCols = `id, kind, payload, priority, state, origin, owner, blocked_reason, delete_reason, created_at`
+
 func scanNode(sc interface{ Scan(...any) error }) (*Node, error) {
 	var n Node
 	var payload []byte
@@ -768,7 +773,7 @@ func (d *DB) ListByKindForExplorations(expIDs []int64, kind string, perExpLimit 
 	}
 	rows, err := d.Query(`SELECT exploration_id, `+nodeCols+`
 FROM (
-	SELECT exploration_id, `+nodeCols+`, ROW_NUMBER() OVER (PARTITION BY exploration_id ORDER BY id DESC) AS rn
+	SELECT exploration_id, `+nodeRawCols+`, ROW_NUMBER() OVER (PARTITION BY exploration_id ORDER BY id DESC) AS rn
 	FROM exploration_nodes
 	WHERE exploration_id = ANY($1::bigint[]) AND kind = $2
 ) ranked
@@ -906,7 +911,7 @@ func (d *DB) NodesForExplorations(expIDs []int64, perExpLimit int) (map[int64][]
 	}
 	rows, err := d.Query(`SELECT exploration_id, `+nodeCols+`
 FROM (
-	SELECT exploration_id, `+nodeCols+`, ROW_NUMBER() OVER (PARTITION BY exploration_id ORDER BY id) AS rn
+	SELECT exploration_id, `+nodeRawCols+`, ROW_NUMBER() OVER (PARTITION BY exploration_id ORDER BY id) AS rn
 	FROM exploration_nodes
 	WHERE exploration_id = ANY($1::bigint[])
 ) ranked
@@ -1088,7 +1093,8 @@ func (s *ExplorationStore) Edges(limit int) ([]Edge, error) {
 	return out, rows.Err()
 }
 
-// EdgesForExplorations fetches up to perExpLimit edges per exploration id.
+// EdgesForExplorations fetches up to perExpLimit edges per exploration id, in primary-key
+// order (src_id, rel, dst_id), so the same rows come back, and are cut, on every call.
 func (d *DB) EdgesForExplorations(expIDs []int64, perExpLimit int) (map[int64][]Edge, error) {
 	out := make(map[int64][]Edge, len(expIDs))
 	if len(expIDs) == 0 {
@@ -1099,11 +1105,12 @@ func (d *DB) EdgesForExplorations(expIDs []int64, perExpLimit int) (map[int64][]
 	}
 	rows, err := d.Query(`SELECT exploration_id, src_id, rel, dst_id
 FROM (
-	SELECT exploration_id, src_id, rel, dst_id, ROW_NUMBER() OVER (PARTITION BY exploration_id) AS rn
+	SELECT exploration_id, src_id, rel, dst_id, ROW_NUMBER() OVER (PARTITION BY exploration_id ORDER BY src_id, rel, dst_id) AS rn
 	FROM exploration_edges
 	WHERE exploration_id = ANY($1::bigint[])
 ) ranked
-WHERE rn <= $2`, expIDs, perExpLimit)
+WHERE rn <= $2
+ORDER BY exploration_id, src_id, rel, dst_id`, expIDs, perExpLimit)
 	if err != nil {
 		return nil, err
 	}
