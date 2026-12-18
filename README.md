@@ -15,7 +15,7 @@
 **Liminwall** は、インシデント調査・検知ルールの閉ループ検証（AegisLoop）・5 段階の能動封じ込め（Liminwall ICE）・耐量子計算機暗号（PQC）を Go・Next.js・PostgreSQL の単一プラットフォームに統合した、防御中心のオープンソース・セキュリティ運用プロジェクトです。
 
 - [利用ガイド](docs/guides/USER_GUIDE_JA.md)（[English](docs/guides/USER_GUIDE.en.md)）：診断・防御の検証・侵害調査の主な使用手順。
-- [RFC 設計索引 (0001–0011)](docs/rfcs/README.md)（[English Summary](docs/rfcs/README.en.md)）：防御中心・隔離・封じ込め・PQC・Supply Chain 仕様。
+- [RFC 設計索引 (0001–0012)](docs/rfcs/README.md)（[English Summary](docs/rfcs/README.en.md)）：防御中心・隔離・封じ込め・PQC・Supply Chain 仕様。
 - [メンテナーと運用体制](MAINTAINERS.md)（[English](docs/project/MAINTAINERS.en.md)）：プライマリメンテナーと保守・リリース基準。
 - [由来と帰属（NOTICE）](NOTICE)：本プロジェクトの派生元（`Autumn-27/artex`・`jiwoochris/artex-ko`）と GNU AGPL-3.0 ライセンス上の帰属・改変告知。
 
@@ -200,6 +200,7 @@ go build -tags embedui,offensive,hostexec -o liminwall ./cmd/liminwall
 | [0009](docs/rfcs/0009-liminwall-ice.md) | Liminwall ICE — Active Intrusion Containment & Ejection |
 | [0010](docs/rfcs/0010-supply-chain.md) | 供給網の備え（SBOM・来歴証明・署名付きタグ・更新方針） |
 | [0011](docs/rfcs/0011-game-mode.md) | LIMINWALL // CONTAINMENT OPS — 本体内蔵の隔離シミュレーション防衛ゲームモード |
+| [0012](docs/rfcs/0012-windows-endpoint-sensor.md) | Windows 端末を観測の対象に加える（第 1 段：おとりファイルと標準の監査ログ。提案中・未実装） |
 
 関連する文書：[通信の暗号](docs/security/transport-encryption.md) · [出口のファイアウォール（nftables）](docs/security/egress-firewall.md) · [ホワイトハット方針](docs/security/whitehat-policy.md) · [セキュリティポリシー](SECURITY.md)
 

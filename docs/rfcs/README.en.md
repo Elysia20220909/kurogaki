@@ -1,8 +1,8 @@
-# RFC Summary Index (0001–0011)
+# RFC Summary Index (0001–0012)
 
 [日本語](README.md) · English
 
-This page summarizes the 11 core Liminwall security and architecture RFCs so English-speaking maintainers, contributors, and security reviewers can quickly locate invariants and navigate the Japanese specification documents.
+This page summarizes the 12 core Liminwall security and architecture RFCs so English-speaking maintainers, contributors, and security reviewers can quickly locate invariants and navigate the Japanese specification documents.
 
 | RFC | Title | Security & Architecture Summary | Specification (Japanese) |
 |---|---|---|---|
@@ -17,3 +17,4 @@ This page summarizes the 11 core Liminwall security and architecture RFCs so Eng
 | **RFC 0009** | Liminwall ICE | Implements 5-tier active containment (`WHITE` → `BLUE` → `RED` → `BLACK` → `ABSOLUTE`), Liminal deception decoys/canaries, and SHA-256 event hash chains. | [0009-liminwall-ice.md](0009-liminwall-ice.md) |
 | **RFC 0010** | Supply Chain | Pins GitHub Actions by 40-char commit SHA, disables release build caches, generates Go/Web SBOMs, and verifies signed tags. | [0010-supply-chain.md](0010-supply-chain.md) |
 | **RFC 0011** | Containment Ops Game Mode | Adds an isolated, deterministic turn-based containment training simulator with zero runtime access to production ICE, DB, or process state. | [0011-game-mode.md](0011-game-mode.md) |
+| **RFC 0012** | Windows Endpoint Sensor (proposed, not implemented) | Proposes observation-only coverage of the Windows host: canary files audited through the built-in Security log (event 4663), exported by the operator and minimized by an unprivileged converter into the existing file-upload path. No blocking, no new HTTP entry, no cloud upload. | [0012-windows-endpoint-sensor.md](0012-windows-endpoint-sensor.md) |

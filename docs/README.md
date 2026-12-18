@@ -46,6 +46,7 @@
 - [RFC 0009：Liminwall ICE — Active Intrusion Containment & Ejection](rfcs/0009-liminwall-ice.md)
 - [RFC 0010：供給網の備え（SBOM・来歴証明・署名付きタグ・更新方針）](rfcs/0010-supply-chain.md)
 - [RFC 0011：LIMINWALL // CONTAINMENT OPS — 封じ込め作戦室（本体内蔵ゲームモード・Phase 1 実装済み）](rfcs/0011-game-mode.md)
+- [RFC 0012：Windows 端末を観測の対象に加える（第 1 段：おとりファイルと標準の監査ログ、観測のみ・提案中）](rfcs/0012-windows-endpoint-sensor.md)
 
 ## プロジェクト文書
 
