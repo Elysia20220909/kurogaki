@@ -44,7 +44,7 @@ carry_jwt_key(){
   # すでに鍵のボリュームを使っているコンテナなら、鍵はボリュームにある。何もしない。
   mounts="$(docker inspect --format '{{range .Mounts}}{{println .Destination}}{{end}}' "$cid")" \
     || die "liminwall のコンテナを調べられませんでした。コンテナは作り直していません"
-  if printf '%s\n' "$mounts" | grep -qx /app/keys; then
+  if grep -qx /app/keys <<<"$mounts"; then
     info "liminwall のコンテナは鍵のボリューム（liminwall-keys）を使っているので、jwt.key の引き継ぎは要りません（上流のイメージでは鍵はボリュームに残らず、作り直すと新しくなります。$manual）"
     return 0
   fi
