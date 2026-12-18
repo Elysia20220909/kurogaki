@@ -186,7 +186,7 @@ func BenchmarkPollGoSide(b *testing.B) {
 			out := findingDTOsForOwner("7", "owner", own, meta, nil)
 			out = append(out, findingDTOsForOwner("3", "source", inherited, meta, nil)...)
 			rec := httptest.NewRecorder()
-			writeJSON(rec, http.StatusOK, out)
+			writeFindingDTOsJSON(rec, http.StatusOK, out)
 			samples = append(samples, time.Since(start))
 		}
 		report(b, samples)

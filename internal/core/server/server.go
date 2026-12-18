@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -2197,7 +2196,7 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 			for _, f := range fs {
 				out = append(out, findingFromDB(f, assets))
 			}
-			writeJSON(w, 200, out)
+			writeFindingDTOsJSON(w, 200, out)
 			return
 		}
 		page := findingPaginationParam(q.Get("page"), 1, 0)
@@ -2282,7 +2281,7 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 			assets,
 		)...)
 	}
-	writeJSON(w, 200, out)
+	writeFindingDTOsJSON(w, 200, out)
 }
 
 // normFilter maps the frontend's "all" sentinel (and empty) to "" so the DB layer
@@ -4307,21 +4306,26 @@ var jsonBufPool = sync.Pool{
 	},
 }
 
+// writeJSON sends v as JSON through the standard encoder, which escapes <, >
+// and & inside strings.
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// writeFindingDTOsJSON sends a findings list through the pooled fast encoder
+// (appendFindingDTOsJSON). The bytes match what writeJSON sends for the same
+// list; poll_etag_fast_test.go checks this. Only the findings list handlers
+// call it. It stays out of writeJSON on purpose: a []FindingDTO branch there
+// made CodeQL treat every value given to writeJSON as reaching w.Write, and it
+// reported go/reflected-xss in pollETagWriter.Write.
+func writeFindingDTOsJSON(w http.ResponseWriter, code int, items []FindingDTO) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
 	bp := jsonBufPool.Get().(*[]byte)
-	buf := (*bp)[:0]
-	if items, ok := v.([]FindingDTO); ok {
-		buf = appendFindingDTOsJSON(buf, items)
-		_, _ = w.Write(buf)
-	} else {
-		bb := bytes.NewBuffer(buf)
-		if json.NewEncoder(bb).Encode(v) == nil {
-			buf = bb.Bytes()
-			_, _ = w.Write(buf)
-		}
-	}
+	buf := appendFindingDTOsJSON((*bp)[:0], items)
+	_, _ = w.Write(buf)
 	if cap(buf) <= 8<<20 {
 		*bp = buf[:0]
 		jsonBufPool.Put(bp)

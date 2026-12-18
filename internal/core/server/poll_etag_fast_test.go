@@ -80,14 +80,14 @@ func TestFindingDTOFastMatchesReferenceAndJSONEncoder(t *testing.T) {
 			t.Fatal(err)
 		}
 		rec := httptest.NewRecorder()
-		writeJSON(rec, 200, list)
+		writeFindingDTOsJSON(rec, 200, list)
 		if rec.Body.String() != want.String() {
-			t.Fatalf("writeJSON mismatch for %d items:\n got: %s\nwant: %s", len(list), rec.Body.String(), want.String())
+			t.Fatalf("writeFindingDTOsJSON mismatch for %d items:\n got: %s\nwant: %s", len(list), rec.Body.String(), want.String())
 		}
 	}
 }
 
-func FuzzFindingDTOAndWriteJSONMatchesStdlib(f *testing.F) {
+func FuzzFindingDTOJSONMatchesStdlib(f *testing.F) {
 	f.Add(`{"vulnclass":"xss","name":"<a&b>","severity":"high","summary":"hi\u2028","evidence":{"a":1}}`)
 	f.Add("{\"vulnclass\":\"x\",\"summary\":\"a\xffb\b\f\t\n\"}")
 	f.Fuzz(func(t *testing.T, payload string) {
@@ -100,9 +100,9 @@ func FuzzFindingDTOAndWriteJSONMatchesStdlib(f *testing.F) {
 		var wantJSON bytes.Buffer
 		_ = json.NewEncoder(&wantJSON).Encode([]FindingDTO{want})
 		rec := httptest.NewRecorder()
-		writeJSON(rec, 200, []FindingDTO{got})
+		writeFindingDTOsJSON(rec, 200, []FindingDTO{got})
 		if rec.Body.String() != wantJSON.String() {
-			t.Fatalf("writeJSON mismatch for %q:\n got=%s\nwant=%s", payload, rec.Body.String(), wantJSON.String())
+			t.Fatalf("writeFindingDTOsJSON mismatch for %q:\n got=%s\nwant=%s", payload, rec.Body.String(), wantJSON.String())
 		}
 	})
 }
