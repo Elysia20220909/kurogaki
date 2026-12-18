@@ -84,6 +84,67 @@ pub extern "C" fn liminwall_contains_any_literal(
 }
 
 #[no_mangle]
+pub extern "C" fn liminwall_intercept_eval_ac(
+    hay: *const u8,
+    hay_len: usize,
+    is_ascii: u8,
+    trans: *const u16,
+    num_states: usize,
+    stride: usize,
+    char_class: *const u8,
+    accept_head: *const i32,
+    accept_next: *const i32,
+    accept_len: usize,
+    accept_pat: *const i32,
+    patterns: *const intercept::ACPatternDesc,
+    num_patterns: usize,
+    out_words: *mut u64,
+    num_words: usize,
+) {
+    if hay_len == 0 || num_states == 0 || stride == 0 || num_patterns == 0 || num_words == 0 {
+        return;
+    }
+    if out_words.is_null() {
+        return;
+    }
+    let words = unsafe { slice::from_raw_parts_mut(out_words, num_words) };
+    if hay.is_null() || trans.is_null() || char_class.is_null() || accept_head.is_null() || patterns.is_null() {
+        // Fail closed: mark all rule words set if ABI pointers are null.
+        for w in words.iter_mut() {
+            *w = u64::MAX;
+        }
+        return;
+    }
+    let trans_len = match num_states.checked_mul(stride) {
+        Some(v) => v,
+        None => {
+            for w in words.iter_mut() {
+                *w = u64::MAX;
+            }
+            return;
+        }
+    };
+    let h = unsafe { slice::from_raw_parts(hay, hay_len) };
+    let tr = unsafe { slice::from_raw_parts(trans, trans_len) };
+    let cc_slice = unsafe { slice::from_raw_parts(char_class, 256) };
+    let mut cc = [0u8; 256];
+    cc.copy_from_slice(cc_slice);
+    let ah = unsafe { slice::from_raw_parts(accept_head, num_states) };
+    let (an, ap) = if accept_len == 0 || accept_next.is_null() || accept_pat.is_null() {
+        (&[][..], &[][..])
+    } else {
+        unsafe {
+            (
+                slice::from_raw_parts(accept_next, accept_len),
+                slice::from_raw_parts(accept_pat, accept_len),
+            )
+        }
+    };
+    let pats = unsafe { slice::from_raw_parts(patterns, num_patterns) };
+    intercept::eval_ac_batch(h, is_ascii != 0, tr, stride, &cc, ah, an, ap, pats, words);
+}
+
+#[no_mangle]
 pub extern "C" fn liminwall_webfetch_scan_endpoints(
     src: *const u8,
     src_len: usize,
@@ -125,7 +186,10 @@ pub extern "C" fn liminwall_webfetch_parse_fast(
     } else {
         unsafe { slice::from_raw_parts(src, src_len) }
     };
-    let (md, recon) = webfetch::parse_html_streaming(bytes, extract_recon != 0);
+    let (md, recon) = match webfetch::try_parse_html_streaming(bytes, extract_recon != 0) {
+        Some(pair) => pair,
+        None => return 0,
+    };
     let mut md_box = md.into_boxed_slice();
     let mut recon_box = recon.into_boxed_slice();
     unsafe {

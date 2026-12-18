@@ -184,7 +184,12 @@ type Traffic struct {
 	// window between BlockUpstreamProxy and SetUpstreamProxy where a concurrent
 	// dial sees neither a proxy nor a block (RFC 0006). Both intercepted and
 	// transparent-passthrough paths honor it (go-mitmproxy's getUpstreamConn).
-	upstream atomic.Pointer[upstreamState]
+	upstream     atomic.Pointer[upstreamState]
+	blobDirs     [256]atomic.Bool
+	stmtExchange *sql.Stmt
+	stmtBody     *sql.Stmt
+	stmtBlobRef  *sql.Stmt
+	stmtFTS      *sql.Stmt
 }
 
 type upstreamState struct {
@@ -227,7 +232,7 @@ func Open(dir, addr string) (*Traffic, error) {
 	index := filepath.Join(dir, "_index", "index.sqlite")
 	dsn := index
 	if !strings.ContainsRune(index, '?') {
-		dsn = "file:" + index + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
+		dsn = "file:" + index + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	}
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -307,7 +312,7 @@ func (t *Traffic) initIndex() error {
 	// Re-applied rather than left to the DSN so the bare-DSN fallback in Open is
 	// still correct: journal_mode persists in the file header, which is what every
 	// later connection reads.
-	for _, p := range []string{`PRAGMA journal_mode=WAL`, `PRAGMA busy_timeout=5000`} {
+	for _, p := range []string{`PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL`, `PRAGMA busy_timeout=5000`} {
 		if _, err := conn.ExecContext(ctx, p); err != nil {
 			return err
 		}
@@ -336,9 +341,25 @@ func (t *Traffic) initIndex() error {
 	}
 	if _, err := conn.ExecContext(ctx, ftsSchema); err != nil {
 		log.Printf("[traffic] 全文索引不可用，正文搜索将被禁用（元数据搜索不受影响）：%v", err)
-		return nil
+	} else {
+		t.fts = true
 	}
-	t.fts = true
+	if st, err := t.db.Prepare(`INSERT OR REPLACE INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path)
+VALUES(?,?,?,?,?,?,?,?,?,?,'')`); err == nil {
+		t.stmtExchange = st
+	}
+	if st, err := t.db.Prepare(`INSERT OR REPLACE INTO exchange_bodies(id,req_head,req_body,req_blob,resp_head,resp_body,resp_blob)
+VALUES(?,?,?,?,?,?,?)`); err == nil {
+		t.stmtBody = st
+	}
+	if st, err := t.db.Prepare(`INSERT OR IGNORE INTO blob_refs(hash,exchange_id) VALUES(?,?)`); err == nil {
+		t.stmtBlobRef = st
+	}
+	if t.fts {
+		if st, err := t.db.Prepare(`INSERT INTO ex_fts(rowid,content) VALUES(?,?)`); err == nil {
+			t.stmtFTS = st
+		}
+	}
 	return nil
 }
 
@@ -428,6 +449,11 @@ func (t *Traffic) Close() error {
 		t.closeOnce.Do(func() { close(t.closed) })
 	}
 	t.reaping.Wait()
+	for _, st := range []*sql.Stmt{t.stmtExchange, t.stmtBody, t.stmtBlobRef, t.stmtFTS} {
+		if st != nil {
+			_ = st.Close()
+		}
+	}
 	return t.db.Close()
 }
 
@@ -493,6 +519,29 @@ func proxyCausedErr(err error) bool {
 // record persists one exchange entirely in SQLite: metadata, bodies and the
 // full-text index. Nothing is written to a per-request directory — only bodies
 // above maxInlineBody spill to the content-addressed blob store.
+func formatExchangeID(unixSec, modSeq int64) string {
+	var buf [32]byte
+	b := strconv.AppendInt(buf[:0], unixSec, 10)
+	b = append(b, '-')
+	b = append(b,
+		byte('0'+modSeq/1000%10),
+		byte('0'+modSeq/100%10),
+		byte('0'+modSeq/10%10),
+		byte('0'+modSeq%10),
+	)
+	return string(b)
+}
+
+func execRecordStmt(tx *sql.Tx, prep *sql.Stmt, rawSQL string, args ...any) (sql.Result, error) {
+	if prep != nil {
+		st := tx.Stmt(prep)
+		res, err := st.Exec(args...)
+		_ = st.Close()
+		return res, err
+	}
+	return tx.Exec(rawSQL, args...)
+}
+
 func (t *Traffic) record(f *mproxy.Flow) {
 	// The write lock covers blob + index writes, so DeleteHost (and its blob GC)
 	// can run under the same lock without racing a concurrent record.
@@ -503,12 +552,31 @@ func (t *Traffic) record(f *mproxy.Flow) {
 	tmpl := db.TemplatePath(f.Request.URL.EscapedPath())
 	n := t.seq.Add(1)
 	now := time.Now()
-	id := fmt.Sprintf("%d-%04d", now.Unix(), n%10000)
+	nowUnix := now.Unix()
+	id := formatExchangeID(nowUnix, n%10000)
 
 	ct := f.Response.Header.Get("Content-Type")
 	url := f.Request.URL.String()
-	reqHead := fmt.Sprintf("%s %s %s\n%s", method, f.Request.URL.RequestURI(), f.Request.Proto, requestHeaderLines(f.Request))
-	respHead := fmt.Sprintf("HTTP %d\n%s", f.Response.StatusCode, headerLines(f.Response.Header))
+
+	var reqBldr strings.Builder
+	reqBldr.Grow(128)
+	reqBldr.WriteString(method)
+	reqBldr.WriteByte(' ')
+	reqBldr.WriteString(f.Request.URL.RequestURI())
+	reqBldr.WriteByte(' ')
+	reqBldr.WriteString(f.Request.Proto)
+	reqBldr.WriteByte('\n')
+	writeRequestHeaderLines(&reqBldr, f.Request)
+	reqHead := reqBldr.String()
+
+	var respBldr strings.Builder
+	respBldr.Grow(128)
+	respBldr.WriteString("HTTP ")
+	respBldr.WriteString(strconv.Itoa(f.Response.StatusCode))
+	respBldr.WriteByte('\n')
+	writeHeaderLines(&respBldr, f.Response.Header, "")
+	respHead := respBldr.String()
+
 	// Bodies are spilled before the transaction opens: blob writes are filesystem
 	// work and must not sit inside the SQLite write lock.
 	reqB := t.spill(f.Request.Body, f.Request.Header.Get("Content-Type"))
@@ -523,9 +591,9 @@ func (t *Traffic) record(f *mproxy.Flow) {
 
 	// path stays empty for db-resident exchanges; a non-empty path marks a legacy
 	// row whose bodies still live in the old on-disk tree (see Get).
-	res, err := tx.Exec(`INSERT OR REPLACE INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path)
+	res, err := execRecordStmt(tx, t.stmtExchange, `INSERT OR REPLACE INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path)
 VALUES(?,?,?,?,?,?,?,?,?,?,'')`,
-		id, now.Unix(), host, method, tmpl, url, f.Response.StatusCode, ct,
+		id, nowUnix, host, method, tmpl, url, f.Response.StatusCode, ct,
 		len(f.Request.Body), len(f.Response.Body))
 	if err != nil {
 		log.Printf("[traffic] 记录 %s 失败（写索引）：%v", url, err)
@@ -537,18 +605,18 @@ VALUES(?,?,?,?,?,?,?,?,?,?,'')`,
 		return
 	}
 
-	if _, err := tx.Exec(`INSERT OR REPLACE INTO exchange_bodies(id,req_head,req_body,req_blob,resp_head,resp_body,resp_blob)
+	if _, err := execRecordStmt(tx, t.stmtBody, `INSERT OR REPLACE INTO exchange_bodies(id,req_head,req_body,req_blob,resp_head,resp_body,resp_blob)
 VALUES(?,?,?,?,?,?,?)`,
 		id, reqHead, reqB.inline, nullIfEmpty(reqB.hash), respHead, respB.inline, nullIfEmpty(respB.hash)); err != nil {
 		log.Printf("[traffic] 记录 %s 失败（写正文）：%v", url, err)
 		return
 	}
 
-	for _, h := range []string{reqB.hash, respB.hash} {
+	for _, h := range [2]string{reqB.hash, respB.hash} {
 		if h == "" {
 			continue
 		}
-		if _, err := tx.Exec(`INSERT OR IGNORE INTO blob_refs(hash,exchange_id) VALUES(?,?)`, h, id); err != nil {
+		if _, err := execRecordStmt(tx, t.stmtBlobRef, `INSERT OR IGNORE INTO blob_refs(hash,exchange_id) VALUES(?,?)`, h, id); err != nil {
 			log.Printf("[traffic] 记录 %s 失败（登记 blob 引用）：%v", url, err)
 			return
 		}
@@ -557,8 +625,18 @@ VALUES(?,?,?,?,?,?,?)`,
 	if t.fts {
 		// The index is fed from memory, so a body that spilled to _blobs is still
 		// fully searchable even though only its preview is stored inline.
-		idx := strings.Join([]string{url, reqHead, reqB.index, respHead, respB.index}, "\n")
-		if _, err := tx.Exec(`INSERT INTO ex_fts(rowid,content) VALUES(?,?)`, rowid, idx); err != nil {
+		var idxB strings.Builder
+		idxB.Grow(len(url) + len(reqHead) + len(reqB.index) + len(respHead) + len(respB.index) + 4)
+		idxB.WriteString(url)
+		idxB.WriteByte('\n')
+		idxB.WriteString(reqHead)
+		idxB.WriteByte('\n')
+		idxB.WriteString(reqB.index)
+		idxB.WriteByte('\n')
+		idxB.WriteString(respHead)
+		idxB.WriteByte('\n')
+		idxB.WriteString(respB.index)
+		if _, err := execRecordStmt(tx, t.stmtFTS, `INSERT INTO ex_fts(rowid,content) VALUES(?,?)`, rowid, idxB.String()); err != nil {
 			log.Printf("[traffic] 记录 %s 失败（写全文索引）：%v", url, err)
 			return
 		}
@@ -603,16 +681,18 @@ func (t *Traffic) spill(body []byte, contentType string) storedBody {
 	// One bucket level (256 buckets) is enough to keep any single directory small;
 	// the store only ever holds bodies above maxInlineBody, deduplicated by hash.
 	blobDir := filepath.Join(t.dir, "_blobs", "sha256", h[:2])
-	if err := os.MkdirAll(blobDir, 0o755); err != nil {
-		log.Printf("[traffic] 创建 blob 目录失败：%v", err)
-		return storedBody{inline: clipBytes(body, blobPreview), index: indexText()}
-	}
-	blobPath := filepath.Join(blobDir, h+".bin")
-	if _, err := os.Stat(blobPath); os.IsNotExist(err) {
-		if err := os.WriteFile(blobPath, body, 0o644); err != nil {
-			log.Printf("[traffic] 写 blob %s 失败：%v", h, err)
+	bucketIdx := sum[0]
+	if !t.blobDirs[bucketIdx].Load() {
+		if err := os.MkdirAll(blobDir, 0o755); err != nil {
+			log.Printf("[traffic] 创建 blob 目录失败：%v", err)
 			return storedBody{inline: clipBytes(body, blobPreview), index: indexText()}
 		}
+		t.blobDirs[bucketIdx].Store(true)
+	}
+	blobPath := filepath.Join(blobDir, h+".bin")
+	if err := writeBlobExclusive(blobDir, blobPath, body); err != nil {
+		log.Printf("[traffic] 写 blob %s 失败：%v", h, err)
+		return storedBody{inline: clipBytes(body, blobPreview), index: indexText()}
 	}
 	sb := storedBody{hash: h, index: indexText()}
 	if text {
@@ -636,13 +716,40 @@ var binaryTypes = []string{
 	"application/wasm", "application/x-shockwave-flash",
 }
 
+func writeBlobExclusive(blobDir, blobPath string, body []byte) error {
+	f, err := os.OpenFile(blobPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, os.ErrNotExist) {
+		if mkErr := os.MkdirAll(blobDir, 0o755); mkErr != nil {
+			return mkErr
+		}
+		f, err = os.OpenFile(blobPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	}
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return nil
+		}
+		return err
+	}
+	_, werr := f.Write(body)
+	cerr := f.Close()
+	if werr != nil {
+		_ = os.Remove(blobPath)
+		return werr
+	}
+	if cerr != nil {
+		_ = os.Remove(blobPath)
+		return cerr
+	}
+	return nil
+}
+
 func isBinaryBody(contentType string, body []byte) bool {
-	ct := strings.ToLower(strings.TrimSpace(contentType))
+	ct := strings.TrimSpace(contentType)
 	if i := strings.IndexByte(ct, ';'); i >= 0 {
 		ct = strings.TrimSpace(ct[:i])
 	}
 	for _, p := range binaryTypes {
-		if strings.HasPrefix(ct, p) {
+		if len(ct) >= len(p) && strings.EqualFold(ct[:len(p)], p) {
 			return true
 		}
 	}
@@ -694,9 +801,11 @@ func nullIfEmpty(s string) any {
 	return s
 }
 
-func headerLines(h map[string][]string) string {
-	var b strings.Builder
+func writeHeaderLines(b *strings.Builder, h map[string][]string, skipKey string) {
 	for k, vs := range h {
+		if skipKey != "" && k == skipKey {
+			continue
+		}
 		for _, v := range vs {
 			b.WriteString(k)
 			b.WriteString(": ")
@@ -704,6 +813,11 @@ func headerLines(h map[string][]string) string {
 			b.WriteByte('\n')
 		}
 	}
+}
+
+func headerLines(h map[string][]string) string {
+	var b strings.Builder
+	writeHeaderLines(&b, h, "")
 	return b.String()
 }
 
@@ -711,20 +825,22 @@ func headerLines(h map[string][]string) string {
 // Request.Host rather than in Header. Keeping it in request.http makes the raw
 // capture complete and directly replayable.
 func requestHeaderLines(req *mproxy.Request) string {
-	headers := req.Header.Clone()
-	headers.Del("Host")
+	var b strings.Builder
+	writeRequestHeaderLines(&b, req)
+	return b.String()
+}
+
+func writeRequestHeaderLines(b *strings.Builder, req *mproxy.Request) {
 	host := req.URL.Host
 	if raw := req.Raw(); raw != nil && strings.TrimSpace(raw.Host) != "" {
 		host = raw.Host
 	}
-	var b strings.Builder
 	if host = strings.TrimSpace(host); host != "" {
 		b.WriteString("Host: ")
 		b.WriteString(host)
 		b.WriteByte('\n')
 	}
-	b.WriteString(headerLines(headers))
-	return b.String()
+	writeHeaderLines(b, req.Header, "Host")
 }
 
 func sanitize(s string) string {
@@ -1959,6 +2075,9 @@ func (t *Traffic) gcBlobs() error {
 	sort.Slice(buckets, func(i, j int) bool { return len(buckets[i]) > len(buckets[j]) })
 	for _, b := range buckets {
 		os.Remove(b)
+	}
+	for i := range t.blobDirs {
+		t.blobDirs[i].Store(false)
 	}
 	return nil
 }

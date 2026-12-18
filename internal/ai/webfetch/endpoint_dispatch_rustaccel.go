@@ -71,3 +71,49 @@ func parseHTMLAndReconRust(raw []byte, extractRecon bool) (string, string) {
 	}
 	return md, recon
 }
+
+func parseHTMLAndReconDispatch(raw []byte, withRecon bool) (string, string) {
+	if md, recon, ok := parseHTMLAndReconRustTry(raw, withRecon); ok {
+		return md, recon
+	}
+	if md, recon, ok := parseHTMLAndReconStreamingGo(raw, withRecon); ok {
+		return md, recon
+	}
+	return parseHTMLAndReconDOM(raw, withRecon)
+}
+
+func parseHTMLAndReconRustTry(raw []byte, extractRecon bool) (string, string, bool) {
+	if len(raw) == 0 {
+		return "", "", true
+	}
+	var mdPtr, reconPtr *C.uint8_t
+	var mdLen, reconLen C.size_t
+	var flag C.uint8_t
+	if extractRecon {
+		flag = 1
+	}
+	ok := C.liminwall_webfetch_parse_fast(
+		(*C.uint8_t)(unsafe.Pointer(&raw[0])),
+		C.size_t(len(raw)),
+		flag,
+		&mdPtr, &mdLen,
+		&reconPtr, &reconLen,
+	)
+	if ok == 0 {
+		return "", "", false
+	}
+	var md, recon string
+	if mdPtr != nil {
+		if mdLen > 0 {
+			md = C.GoStringN((*C.char)(unsafe.Pointer(mdPtr)), C.int(mdLen))
+		}
+		C.liminwall_accel_free(mdPtr, mdLen)
+	}
+	if reconPtr != nil {
+		if reconLen > 0 {
+			recon = C.GoStringN((*C.char)(unsafe.Pointer(reconPtr)), C.int(reconLen))
+		}
+		C.liminwall_accel_free(reconPtr, reconLen)
+	}
+	return md, recon, true
+}

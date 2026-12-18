@@ -26,3 +26,7 @@ func containsAnyLiteralDispatch(hay string, grp *packedLiteralGroup) bool {
 	}
 	return false
 }
+
+func evalACBatchDispatch(hay string, isASCII bool, pf *rulesetPrefilter, outWords []uint64) {
+	evalACPureGo(hay, isASCII, pf, outWords)
+}

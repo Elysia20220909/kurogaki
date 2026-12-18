@@ -700,6 +700,11 @@ func (u *TokenUsage) add(other TokenUsage) {
 
 const nodeCols = `id, kind, payload, priority, state, COALESCE(origin,''), COALESCE(owner,''), COALESCE(blocked_reason,''), COALESCE(delete_reason,''), created_at`
 
+// nodeRawCols are the columns nodeCols reads, as stored. A subquery selects these and the
+// outer query applies nodeCols to them: nodeCols inside the subquery would name its COALESCE
+// columns "coalesce", leaving the outer query no column named origin.
+const nodeRawCols = `id, kind, payload, priority, state, origin, owner, blocked_reason, delete_reason, created_at`
+
 func scanNode(sc interface{ Scan(...any) error }) (*Node, error) {
 	var n Node
 	var payload []byte
@@ -734,6 +739,61 @@ WHERE exploration_id=$1 AND kind=$2 ORDER BY id DESC LIMIT $3`, s.expID, kind, l
 	}
 	defer rows.Close()
 	return scanNodes(rows)
+}
+
+// ListByKindState lists nodes of a kind matching a single state (newest first).
+func (s *ExplorationStore) ListByKindState(kind, state string, limit int) ([]*Node, error) {
+	if limit <= 0 {
+		limit = 500
+	}
+	rows, err := s.db.Query(`SELECT `+nodeCols+` FROM exploration_nodes
+WHERE exploration_id=$1 AND kind=$2 AND state=$3 ORDER BY id DESC LIMIT $4`, s.expID, kind, state, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanNodes(rows)
+}
+
+// CountByKind returns the number of nodes of kind in this exploration.
+func (s *ExplorationStore) CountByKind(kind string) (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM exploration_nodes WHERE exploration_id=$1 AND kind=$2`, s.expID, kind).Scan(&n)
+	return n, err
+}
+
+// ListByKindForExplorations fetches up to perExpLimit newest nodes of kind for each exploration id.
+func (d *DB) ListByKindForExplorations(expIDs []int64, kind string, perExpLimit int) (map[int64][]*Node, error) {
+	out := make(map[int64][]*Node, len(expIDs))
+	if len(expIDs) == 0 {
+		return out, nil
+	}
+	if perExpLimit <= 0 {
+		perExpLimit = 500
+	}
+	rows, err := d.Query(`SELECT exploration_id, `+nodeCols+`
+FROM (
+	SELECT exploration_id, `+nodeRawCols+`, ROW_NUMBER() OVER (PARTITION BY exploration_id ORDER BY id DESC) AS rn
+	FROM exploration_nodes
+	WHERE exploration_id = ANY($1::bigint[]) AND kind = $2
+) ranked
+WHERE rn <= $3
+ORDER BY exploration_id, id DESC`, expIDs, kind, perExpLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var expID int64
+		var n Node
+		var payload []byte
+		if err := rows.Scan(&expID, &n.ID, &n.Kind, &payload, &n.Priority, &n.State, &n.Origin, &n.Owner, &n.BlockedReason, &n.DeleteReason, &n.CreatedAt); err != nil {
+			return nil, err
+		}
+		n.Payload = json.RawMessage(payload)
+		out[expID] = append(out[expID], &n)
+	}
+	return out, rows.Err()
 }
 
 // ListByKindPage returns one newest-first page of nodes of a kind for reverse
@@ -838,6 +898,40 @@ func (s *ExplorationStore) Nodes(limit int) ([]*Node, error) {
 	}
 	defer rows.Close()
 	return scanNodes(rows)
+}
+
+// NodesForExplorations fetches up to perExpLimit nodes per exploration id in ascending id order.
+func (d *DB) NodesForExplorations(expIDs []int64, perExpLimit int) (map[int64][]*Node, error) {
+	out := make(map[int64][]*Node, len(expIDs))
+	if len(expIDs) == 0 {
+		return out, nil
+	}
+	if perExpLimit <= 0 {
+		perExpLimit = 2000
+	}
+	rows, err := d.Query(`SELECT exploration_id, `+nodeCols+`
+FROM (
+	SELECT exploration_id, `+nodeRawCols+`, ROW_NUMBER() OVER (PARTITION BY exploration_id ORDER BY id) AS rn
+	FROM exploration_nodes
+	WHERE exploration_id = ANY($1::bigint[])
+) ranked
+WHERE rn <= $2
+ORDER BY exploration_id, id`, expIDs, perExpLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var expID int64
+		var n Node
+		var payload []byte
+		if err := rows.Scan(&expID, &n.ID, &n.Kind, &payload, &n.Priority, &n.State, &n.Origin, &n.Owner, &n.BlockedReason, &n.DeleteReason, &n.CreatedAt); err != nil {
+			return nil, err
+		}
+		n.Payload = json.RawMessage(payload)
+		out[expID] = append(out[expID], &n)
+	}
+	return out, rows.Err()
 }
 
 // NodeFilter narrows a NodesPage query. Empty fields include every value.
@@ -995,6 +1089,39 @@ func (s *ExplorationStore) Edges(limit int) ([]Edge, error) {
 			return nil, err
 		}
 		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// EdgesForExplorations fetches up to perExpLimit edges per exploration id, in primary-key
+// order (src_id, rel, dst_id), so the same rows come back, and are cut, on every call.
+func (d *DB) EdgesForExplorations(expIDs []int64, perExpLimit int) (map[int64][]Edge, error) {
+	out := make(map[int64][]Edge, len(expIDs))
+	if len(expIDs) == 0 {
+		return out, nil
+	}
+	if perExpLimit <= 0 {
+		perExpLimit = 5000
+	}
+	rows, err := d.Query(`SELECT exploration_id, src_id, rel, dst_id
+FROM (
+	SELECT exploration_id, src_id, rel, dst_id, ROW_NUMBER() OVER (PARTITION BY exploration_id ORDER BY src_id, rel, dst_id) AS rn
+	FROM exploration_edges
+	WHERE exploration_id = ANY($1::bigint[])
+) ranked
+WHERE rn <= $2
+ORDER BY exploration_id, src_id, rel, dst_id`, expIDs, perExpLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var expID int64
+		var e Edge
+		if err := rows.Scan(&expID, &e.From, &e.Rel, &e.To); err != nil {
+			return nil, err
+		}
+		out[expID] = append(out[expID], e)
 	}
 	return out, rows.Err()
 }
@@ -1197,6 +1324,34 @@ func (s *ExplorationStore) Stats() (map[string]int, error) {
 		out[k] = c
 	}
 	return out, rows.Err()
+}
+
+// StatsWithCounts returns node counts grouped by kind alongside running intent
+// and goal counts in one aggregate query (avoids fetching all node payloads).
+func (s *ExplorationStore) StatsWithCounts() (byKind map[string]int, inFlight int, goalsTotal int, goalsMet int, err error) {
+	rows, err := s.db.Query(`SELECT kind, COALESCE(state,''), COUNT(*) FROM exploration_nodes WHERE exploration_id=$1 GROUP BY kind, state`, s.expID)
+	if err != nil {
+		return nil, 0, 0, 0, err
+	}
+	defer rows.Close()
+	byKind = map[string]int{}
+	for rows.Next() {
+		var k, st string
+		var c int
+		if err := rows.Scan(&k, &st, &c); err != nil {
+			return nil, 0, 0, 0, err
+		}
+		byKind[k] += c
+		if k == KindIntent && st == "running" {
+			inFlight += c
+		} else if k == KindGoal {
+			goalsTotal += c
+			if st == "met" {
+				goalsMet += c
+			}
+		}
+	}
+	return byKind, inFlight, goalsTotal, goalsMet, rows.Err()
 }
 
 // --- activity (poll by global id cursor) ---

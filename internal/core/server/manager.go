@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -88,6 +89,7 @@ type Task struct {
 	// fired planning rounds since the last one consumed them. The debounce coalesces
 	// a burst into one round, so several may pile up before drainTriggers() clears them.
 	trigMu          sync.Mutex
+	mgr             atomic.Pointer[Manager]
 	pendingTriggers []agent.TriggerEvent
 }
 
@@ -146,6 +148,7 @@ func (t *Task) updateLifecycle(update func(*taskLifecycleState)) {
 	}
 	t.lifecycleMu.Lock()
 	state := t.lifecycleSnapshotLocked()
+	oldPinned := t.PinnedAt
 	update(&state)
 	t.Name = state.Name
 	t.PinnedAt = state.PinnedAt
@@ -162,6 +165,11 @@ func (t *Task) updateLifecycle(update func(*taskLifecycleState)) {
 	t.CategoryID = cloneInt64Ptr(state.CategoryID)
 	t.CategoryName = state.CategoryName
 	t.lifecycleMu.Unlock()
+	if state.PinnedAt != oldPinned {
+		if mgr := t.mgr.Load(); mgr != nil {
+			mgr.listGen.Add(1)
+		}
+	}
 }
 
 type taskLLMState struct {
@@ -255,9 +263,17 @@ type Manager struct {
 	mu          sync.RWMutex
 	tasks       map[string]*Task
 	active      string
-	trafficOn   bool   // 流量捕获开关（默认关；settings.traffic_capture）
-	runnerCA    string // RFC 0004：ランナーに見せる CA 証明書の写し（ランナーなしでは空）
-	llmRecOn    bool   // LLM 录制开关（默认关；settings.llm_record）
+	listGen     atomic.Uint64
+	listCacheMu sync.Mutex
+	listCached  struct {
+		valid  bool
+		gen    uint64
+		mapPtr uintptr
+		order  []*Task
+	}
+	trafficOn bool   // 流量捕获开关（默认关；settings.traffic_capture）
+	runnerCA  string // RFC 0004：ランナーに見せる CA 証明書の写し（ランナーなしでは空）
+	llmRecOn  bool   // LLM 录制开关（默认关；settings.llm_record）
 	// 联网搜索开关与来源（默认关；settings.web_search_*）。brave-free 需要 braveKey；tavily 需要 tavilyKey。
 	// webSearchProxy 是独立出口代理(http/https/socks5)，与记录流量的 MITM 代理无关。
 	webSearchOn      bool
@@ -1218,6 +1234,7 @@ func (m *Manager) SetOnForbidden(fn func(t *Task, tool, reason string)) {
 
 // watch connects a new task handle's guard to SetOnForbidden.
 func (m *Manager) watch(t *Task) *Task {
+	t.mgr.CompareAndSwap(nil, m)
 	if m.containment != nil {
 		t.Guard.SetOnJudgeDenial(func(tool string) {
 			id, err := strconv.ParseInt(t.ID, 10, 64)
@@ -1283,6 +1300,7 @@ func (m *Manager) CreateTaskWithOptions(description, goal string, opts pgdb.Task
 	m.mu.Lock()
 	m.tasks[t.ID] = t
 	m.active = t.ID
+	m.listGen.Add(1)
 	m.mu.Unlock()
 	return t, nil
 }
@@ -1499,6 +1517,7 @@ func (m *Manager) LoadExisting() []*Task {
 		}
 	}
 	if len(loaded) > 0 {
+		m.listGen.Add(1)
 		log.Printf("[manager] reloaded %d task(s) from PG", len(loaded))
 	}
 	return loaded
@@ -1908,6 +1927,7 @@ func rollbackTaskDelete(cause error, trafficStage *traffic.HostDeleteStage, file
 func (m *Manager) forgetTask(id string, numericID int64) {
 	m.mu.Lock()
 	delete(m.tasks, id)
+	m.listGen.Add(1)
 	for _, task := range m.tasks {
 		task.updateLifecycle(func(state *taskLifecycleState) {
 			kept := make([]int64, 0, len(state.SourceTaskIDs))
@@ -2117,8 +2137,26 @@ type taskListKey struct {
 
 func (m *Manager) List() []*Task {
 	m.mu.RLock()
-	keys := make([]taskListKey, 0, len(m.tasks))
+	n := len(m.tasks)
+	if n == 0 {
+		m.mu.RUnlock()
+		return []*Task{}
+	}
+	snapGen := m.listGen.Load()
+	mapPtr := reflect.ValueOf(m.tasks).Pointer()
+	m.listCacheMu.Lock()
+	if m.listCached.valid && m.listCached.gen == snapGen && m.listCached.mapPtr == mapPtr && len(m.listCached.order) == n {
+		out := make([]*Task, n)
+		copy(out, m.listCached.order)
+		m.listCacheMu.Unlock()
+		m.mu.RUnlock()
+		return out
+	}
+	m.listCacheMu.Unlock()
+
+	keys := make([]taskListKey, 0, n)
 	for _, t := range m.tasks {
+		t.mgr.CompareAndSwap(nil, m)
 		t.lifecycleMu.RLock()
 		pinnedAt := t.PinnedAt
 		t.lifecycleMu.RUnlock()
@@ -2139,10 +2177,20 @@ func (m *Manager) List() []*Task {
 		}
 		return a.id > b.id
 	})
-	out := make([]*Task, len(keys))
+	order := make([]*Task, len(keys))
 	for i := range keys {
-		out[i] = keys[i].task
+		order[i] = keys[i].task
 	}
+	m.listCacheMu.Lock()
+	if m.listGen.Load() == snapGen {
+		m.listCached.valid = true
+		m.listCached.gen = snapGen
+		m.listCached.mapPtr = mapPtr
+		m.listCached.order = order
+	}
+	out := make([]*Task, len(order))
+	copy(out, order)
+	m.listCacheMu.Unlock()
 	return out
 }
 

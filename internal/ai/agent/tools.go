@@ -435,15 +435,27 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	// now distinct node kinds. recent_facts surfaces fact summaries (esp.
 	// negative results) so the planner sees them in one call; full content
 	// via node_detail(id).
-	vulnNodes, _ := t.ts.ListByKind(db.KindFinding, 1000)
-	factNodes, _ := t.ts.ListByKind(db.KindFact, 1000) // newest first
-	out["findings_total"] = len(vulnNodes)             // 确认漏洞总数（目标判定看它）；明细见 finding_list（最新一窗）
-	out["facts"] = len(factNodes)                      // 探索事实/结论数（含否定结论）
+	const findingListCap = 10
+	const recentFactsCap = 20
+	if cnt, err := t.ts.CountByKind(db.KindFinding); err == nil {
+		out["findings_total"] = cnt
+	} else {
+		vulnAll, _ := t.ts.ListByKind(db.KindFinding, 1000)
+		out["findings_total"] = len(vulnAll)
+	}
+	vulnNodes, _ := t.ts.ListByKind(db.KindFinding, findingListCap)
+	if cnt, err := t.ts.CountByKind(db.KindFact); err == nil {
+		out["facts"] = cnt
+	} else {
+		factAll, _ := t.ts.ListByKind(db.KindFact, 1000)
+		out["facts"] = len(factAll)
+	}
+	factLimit := min(recentFactsCap+len(covered), 1000)
+	factNodes, _ := t.ts.ListByKind(db.KindFact, factLimit) // newest first
 	// findings 是任务里最高价值的产物 → 概览带最新一窗（≤10 条，vulnNodes 已按 id 降序即最新在前），
 	// 让 planner 每轮判目标时一眼看到最近确认的漏洞；全量/更早的用 list_findings 取。
 	// 每条只留 {id, summary, from_intent?}：from_intent 是产生本漏洞的意图。
 	// evidence/assets/vulnclass/severity/state 等仍可用 list_findings / node_detail(id) 取。
-	const findingListCap = 10
 	findingList := make([]map[string]any, 0, findingListCap)
 	for _, n := range vulnNodes {
 		if len(findingList) >= findingListCap {
@@ -461,7 +473,6 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	// recent_facts：非折叠事实里最新的一窗（≤N，factNodes 按 id 降序即最新在前）。已折进
 	// digest 且仍冷的（hidden）走 cold_digests，不在此重复。每条 {id, summary, from_intent?,
 	// confidence?}；evidence 等详情用 node_detail(id)。更早的用 list_facts 翻。
-	const recentFactsCap = 20
 	recentFacts := make([]map[string]any, 0, recentFactsCap)
 	for _, n := range factNodes {
 		if len(recentFacts) >= recentFactsCap {
