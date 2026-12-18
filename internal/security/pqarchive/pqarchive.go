@@ -204,11 +204,15 @@ func ParsePrivateKeyPEM(data []byte) (*PrivateKey, error) {
 	return &PrivateKey{Suite: suite, key: k}, nil
 }
 
+func stampChunkAAD(aad []byte, hdrLen int, index uint64, flags byte) {
+	binary.BigEndian.PutUint64(aad[hdrLen:], index)
+	aad[hdrLen+8] = flags
+}
+
 func makeChunkAAD(header []byte, index uint64, flags byte) []byte {
 	aad := make([]byte, len(header)+9)
 	copy(aad, header)
-	binary.BigEndian.PutUint64(aad[len(header):], index)
-	aad[len(header)+8] = flags
+	stampChunkAAD(aad, len(header), index, flags)
 	return aad
 }
 
@@ -250,6 +254,8 @@ func EncryptStream(dst io.Writer, src io.Reader, pub *PublicKey, chunkSize int) 
 	// Read up to chunkSize+1 bytes so we know whether more plaintext follows
 	// before sealing the current chunk (avoids a spurious trailing empty chunk).
 	buf := make([]byte, chunkSize+1)
+	aad := make([]byte, len(header)+9)
+	copy(aad, header)
 	var (
 		pending    int
 		chunkIndex uint64
@@ -279,7 +285,7 @@ func EncryptStream(dst io.Writer, src io.Reader, pub *PublicKey, chunkSize int) 
 			flags = flagFinal
 		}
 
-		aad := makeChunkAAD(header, chunkIndex, flags)
+		stampChunkAAD(aad, len(header), chunkIndex, flags)
 		ct, err := sender.Seal(aad, buf[:plainLen])
 		if err != nil {
 			return err
@@ -311,8 +317,8 @@ func DecryptStream(dst io.Writer, src io.Reader, priv *PrivateKey) error {
 	if priv == nil || priv.key == nil {
 		return ErrInvalidKey
 	}
-	fixed := make([]byte, headerFixedLen)
-	if _, err := io.ReadFull(src, fixed); err != nil {
+	var fixed [headerFixedLen]byte
+	if _, err := io.ReadFull(src, fixed[:]); err != nil {
 		return ErrInvalidFormat
 	}
 	if !bytes.Equal(fixed[0:8], magicHeader[:]) || fixed[8] != formatVersion {
@@ -331,7 +337,7 @@ func DecryptStream(dst io.Writer, src io.Reader, priv *PrivateKey) error {
 		return ErrInvalidFormat
 	}
 	header := make([]byte, headerFixedLen+encLen)
-	copy(header, fixed)
+	copy(header, fixed[:])
 	if _, err := io.ReadFull(src, header[headerFixedLen:]); err != nil {
 		return ErrInvalidFormat
 	}
@@ -351,6 +357,8 @@ func DecryptStream(dst io.Writer, src io.Reader, priv *PrivateKey) error {
 		maxCT      = chunkSize + aeadOverhead
 	)
 	ctBuf := make([]byte, maxCT)
+	aad := make([]byte, len(header)+9)
+	copy(aad, header)
 
 	for {
 		_, err := io.ReadFull(src, chunkHdr[:])
@@ -368,7 +376,7 @@ func DecryptStream(dst io.Writer, src io.Reader, priv *PrivateKey) error {
 		if _, err := io.ReadFull(src, ctBuf[:ctLen]); err != nil {
 			return ErrTruncated
 		}
-		aad := makeChunkAAD(header, chunkIndex, flags)
+		stampChunkAAD(aad, len(header), chunkIndex, flags)
 		plain, err := recipient.Open(aad, ctBuf[:ctLen])
 		if err != nil {
 			return ErrDecryptFailed

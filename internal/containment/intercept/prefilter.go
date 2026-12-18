@@ -109,7 +109,13 @@ func literalGroupsOf(re *syntax.Regexp) [][]string {
 		return nil
 	case syntax.OpConcat:
 		var out [][]string
-		for _, sub := range re.Sub {
+		for k := 0; k < len(re.Sub); k++ {
+			sub := re.Sub[k]
+			if k+1 < len(re.Sub) {
+				if merged := mergeLiteralWithNextPrefix(sub, re.Sub[k+1]); merged != nil {
+					out = append(out, merged)
+				}
+			}
 			if gs := literalGroupsOf(sub); len(gs) > 0 {
 				out = append(out, gs...)
 			}
@@ -157,7 +163,15 @@ func literalsOf(re *syntax.Regexp) []string {
 		return nil
 	case syntax.OpConcat:
 		var best []string
-		for _, sub := range re.Sub {
+		for k := 0; k < len(re.Sub); k++ {
+			sub := re.Sub[k]
+			if k+1 < len(re.Sub) {
+				if merged := mergeLiteralWithNextPrefix(sub, re.Sub[k+1]); merged != nil {
+					if moreSelective(merged, best) {
+						best = merged
+					}
+				}
+			}
 			if l := literalsOf(sub); l != nil && moreSelective(l, best) {
 				best = l
 			}
@@ -176,6 +190,35 @@ func literalsOf(re *syntax.Regexp) []string {
 	default:
 		return nil
 	}
+}
+
+func mergeLiteralWithNextPrefix(sub, next *syntax.Regexp) []string {
+	if sub.Op != syntax.OpLiteral || (next.Op == syntax.OpLiteral && hasCaseLetter(sub.Rune)) || !validConstrainedLiteralRunes(sub.Rune) {
+		return nil
+	}
+	alts := prefixLiteralsOf(next)
+	if len(alts) == 0 || len(alts) > maxRequiredLiterals {
+		return nil
+	}
+	p := foldText(string(sub.Rune))
+	merged := make([]string, len(alts))
+	for i, a := range alts {
+		merged[i] = p + a
+	}
+	return merged
+}
+
+// prefixLiteralsOf returns folded prefixes one of which every match of re starts with, or nil.
+func prefixLiteralsOf(re *syntax.Regexp) []string {
+	cs := prefixConstrainedOf(re)
+	if len(cs) == 0 {
+		return nil
+	}
+	out := make([]string, len(cs))
+	for i, c := range cs {
+		out[i] = c.lit
+	}
+	return out
 }
 
 // moreSelective reports whether literal set a filters better than b: a longer shortest literal,
@@ -267,14 +310,21 @@ var foldBufPool = sync.Pool{
 // copies, made on first use and shared by every rule. Pooled ASCII scratch buffers are released
 // when Match finishes via release().
 type judged struct {
-	forms  []string
-	folded []string
-	made   []bool
-	pooled []*[]byte
+	forms      []string
+	folded     []string
+	ascii      []bool
+	made       []bool
+	pooled     []*[]byte
+	formPooled []*[]byte
 }
 
 func newJudged(forms []string) *judged {
-	return &judged{forms: forms, folded: make([]string, len(forms)), made: make([]bool, len(forms))}
+	return &judged{
+		forms:  forms,
+		folded: make([]string, len(forms)),
+		ascii:  make([]bool, len(forms)),
+		made:   make([]bool, len(forms)),
+	}
 }
 
 func (j *judged) release() {
@@ -285,6 +335,10 @@ func (j *judged) release() {
 		}
 	}
 	j.pooled = nil
+	for _, bp := range j.formPooled {
+		putPooledBuf(bp)
+	}
+	j.formPooled = nil
 }
 
 func (j *judged) fold(i int) string {
@@ -292,6 +346,7 @@ func (j *judged) fold(i int) string {
 		s := j.forms[i]
 		if len(s) == 0 {
 			j.folded[i] = ""
+			j.ascii[i] = true
 			j.made[i] = true
 			return ""
 		}
@@ -304,15 +359,24 @@ func (j *judged) fold(i int) string {
 		if foldASCIIUpperDispatch(s, *bp) {
 			j.pooled = append(j.pooled, bp)
 			j.folded[i] = unsafe.String(unsafe.SliceData(*bp), len(s))
+			j.ascii[i] = true
 		} else {
 			// Non-ASCII input: return pooled buffer immediately and do full Unicode simple folding.
 			*bp = (*bp)[:0]
 			foldBufPool.Put(bp)
 			j.folded[i] = foldTextUnicode(s)
+			j.ascii[i] = false
 		}
 		j.made[i] = true
 	}
 	return j.folded[i]
+}
+
+func (j *judged) isASCII(i int) bool {
+	if !j.made[i] {
+		j.fold(i)
+	}
+	return j.ascii[i]
 }
 
 type packedLiteralGroup struct {
@@ -359,11 +423,46 @@ func packLiteralGroups(groups [][]string) []packedLiteralGroup {
 // mayMatchForm is false only when r cannot match in.forms[formIdx]: every required literal group
 // must have at least one literal present in the folded form.
 func (r compiledRule) mayMatchForm(in *judged, formIdx int) bool {
+	return r.mayMatchGroupsFrom(in, formIdx, 0)
+}
+
+func (r compiledRule) mayMatchExtraGroups(in *judged, formIdx int) bool {
+	return r.mayMatchGroupsFrom(in, formIdx, 1)
+}
+
+func (r compiledRule) mayMatchGroupsFrom(in *judged, formIdx, start int) bool {
 	if len(r.packedGroups) == 0 || r.MatchTarget != "tool_input" {
 		return true
 	}
 	f := in.fold(formIdx)
-	for i := range r.packedGroups {
+	if len(r.constrainedGroups) > 0 {
+		isASCII := in.isASCII(formIdx)
+		for gi := start; gi < len(r.constrainedGroups); gi++ {
+			grp := r.constrainedGroups[gi]
+			hasConstraint := false
+			if isASCII {
+				for li := range grp {
+					if grp[li].wordLeft || grp[li].wordRight || grp[li].hasFollow {
+						hasConstraint = true
+						break
+					}
+				}
+			}
+			if hasConstraint {
+				if !evalConstrainedGroup(f, true, grp) {
+					return false
+				}
+			} else if gi < len(r.packedGroups) {
+				if !containsAnyLiteralDispatch(f, &r.packedGroups[gi]) {
+					return false
+				}
+			} else if !evalConstrainedGroup(f, false, grp) {
+				return false
+			}
+		}
+		return true
+	}
+	for i := start; i < len(r.packedGroups); i++ {
 		if !containsAnyLiteralDispatch(f, &r.packedGroups[i]) {
 			return false
 		}

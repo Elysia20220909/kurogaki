@@ -201,17 +201,7 @@ func webFetchRunner(cfg Config) func(context.Context, json.RawMessage, *actool.T
 
 		var out string
 		if strings.Contains(strings.ToLower(resp.Header.Get("content-type")), "html") {
-			doc, perr := html.Parse(bytes.NewReader(body))
-			if perr != nil { // html.Parse is lenient; this is effectively unreachable
-				out = string(body)
-			} else {
-				out = htmlToMarkdown(doc)
-				if in.Extract {
-					if recon := extractRecon(doc); recon != "" {
-						out += "\n\n" + recon
-					}
-				}
-			}
+			out = parseHTMLAndRecon(body, in.Extract)
 		} else {
 			out = string(body)
 		}
