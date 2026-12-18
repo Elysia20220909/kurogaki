@@ -1,8 +1,8 @@
 # RFC 0012：Windows 端末を観測の対象に加える（第 1 段：おとりファイルと標準の監査ログ、観測のみ）
 
-- 状態：承認済み（2026-12-18。「決定事項」の 4 点を提案どおりに決定）。未実装です。この RFC は設計だけで、コード、設定の変更、インストールを含みません
+- 状態：承認済み（2026-12-18。「決定事項」の 4 点を提案どおりに決定）。第 1 段の変換（`liminwall sensor convert`）を実装しました。実機での確認（「進め方」の 2）と利用案内は、まだです
 - 作成：2026-12-18
-- 対象（予定）：イベントの変換（`internal/defense/winsensor/`、新設）、CLI（`cmd/liminwall/sensor.go`、新設）、利用案内（`docs/security/`）。サーバーの HTTP の入口、ICE、ランナーは変えません
+- 対象：イベントの変換（`internal/defense/winsensor/`）、CLI（`cmd/liminwall/sensor.go`）、利用案内（`docs/security/`、未着手）。サーバーの HTTP の入口、ICE、ランナーは変えません
 - 再利用する既存の仕組み：独立案件のファイル取り込み（[`investigation/parse.go`](../../internal/defense/investigation/parse.go)）、ログのルール評価（[`closedloop/evaluate.go`](../../internal/defense/closedloop/evaluate.go)）、検証できるカナリアトークン（[RFC 0009](0009-liminwall-ice.md)）
 - 関連：[RFC 0001（防御優先）](0001-defense-first.md)、[RFC 0003（防御専用ビルド）](0003-defense-only-build.md)、[RFC 0005（タスクの隔離、5d のプロセス観測）](0005-task-quarantine.md)、[RFC 0009（Liminwall ICE）](0009-liminwall-ice.md)
 
@@ -99,7 +99,7 @@ flowchart LR
 ```
 
 - **読み取りは、OS 標準の `wevtutil` を人が実行します。** 管理者権限が要るのは、この 1 か所です。Liminwall のコードは通りません。
-- **変換は、ファイルからファイルへの純粋な処理です。** 入力は XML のファイル、出力は JSONL です。ネットワーク、イベントログの API、レジストリ、プロセスの操作を使いません。Go の標準ライブラリーだけで書け、新しい依存は要りません（予定）。Windows の API に触れないので、Linux の CI でテストできます。
+- **変換は、ファイルからファイルへの純粋な処理です。** 入力は XML のファイル、出力は JSONL です。ネットワーク、イベントログの API、レジストリ、プロセスの操作を使いません。Go の標準ライブラリーだけで書いてあり、新しい依存はありません。Windows の API に触れないので、Linux の CI でテストできます。
 - **アップロードは、既存の画面です。** 新しい HTTP の入口と認証は作りません。
 - **既存の上限に合わせます。** 独立案件は合計 8 MiB、10000 行、2000 イベント、1 レコード 128 KiB です（`investigation/types.go`）。ログのルール評価は、改善用と評価用の合計で 2 MiB、データセットごとに 1000 イベントです（`closedloop/evaluate.go`）。超える分は黙って切らず、切った件数を報告して「不完全」にします。
 
@@ -149,9 +149,9 @@ flowchart LR
 
 ## テスト
 
-実装の前に、守るルールごとに、破ると失敗するテストを先に書きます（[AGENTS.md](../../AGENTS.md) の「大きな変更と危険な変更」）。テストの名前は予定です。
+守るルールごとに、破ると失敗するテストを先に書きました（[AGENTS.md](../../AGENTS.md) の「大きな変更と危険な変更」）。失敗を確かめた方法は「実装の記録」に書きます。
 
-| 守るルール | 失敗するテスト（予定） |
+| 守るルール | 失敗するテスト |
 |---|---|
 | 一覧にないパスのイベントは通さない | `TestConvertKeepsOnlyListedCanaries` |
 | 許可リストにない項目は出さない（コマンドラインを含む） | `TestConvertEmitsOnlyAllowlistedFields` |
@@ -159,11 +159,15 @@ flowchart LR
 | アカウント名と SID を出さない | `TestConvertOmitsAccountIdentity` |
 | 今回の自己確認イベントがなければ、不完全にする | `TestConvertIncompleteWithoutSelfCheck` |
 | 前回の自己確認イベントがなければ、不完全にする | `TestConvertIncompleteWhenPreviousSelfCheckMissing` |
-| 上限で切ったら、件数を報告して不完全にする | `TestConvertReportsTruncation` |
-| 壊れた入力、大きすぎる入力で、部分的な出力を作らない | `TestConvertRejectsMalformedOrOversizeInput` |
+| 上限で切ったら、件数を報告して不完全にする | `TestConvertReportsTruncation`、`TestConvertTruncatesAtByteLimit` |
+| 壊れた入力、大きすぎる入力で、部分的な出力を作らない | `TestConvertRejectsMalformedOrOversizeInput`、`TestSensorConvertWritesNothingOnBadInput` |
 | 変換のパッケージは、ネットワーク、外部コマンド、Windows の API を使わない | `TestWinsensorHasNoNetworkExecOrSyscallImports` |
 | 出力を、既存の独立案件の取り込みがそのまま受け取る | `TestOutputAcceptedByInvestigationParseFiles` |
-| エージェントの道具と MCP から、変換を呼べない | `TestSensorNotExposedToAgentTools` |
+| エージェントの道具、MCP、HTTP サーバーから、変換を呼べない | `TestSensorNotExposedToAgentToolsOrServer` |
+| 読めないおとりのイベントを、黙って捨てない | `TestConvertMarksInvalidCanaryEventsIncomplete` |
+| ファイル名に何が入っていても、1 イベントは 1 行のまま | `TestConvertKeepsOneRowPerEventForHostileNames` |
+| 前の取り出しの出力を上書きしない | `TestSensorConvertRefusesToOverwrite` |
+| 読めない状態ファイルを、初回として扱わない | `TestSensorConvertRejectsUnreadableState` |
 
 テストの入力は、合成した XML だけにします。実機のログは、リポジトリーに入れません。
 
@@ -178,9 +182,9 @@ flowchart LR
 - おとりは 5〜10 個。
 - 4663 の件数は、誤検知の出所しだいで 1 日に 0〜数百件。
 - 変換の入力の上限は 16 MiB（目標）。
-- 追加するコードは、変換とテストで数百行。
+- 追加したコードは、変換と CLI で約 860 行、テストで約 990 行です（実測）。
 
-どれも測っていません。
+コードの行数のほかは、測っていません。
 
 ## 互換性
 
@@ -198,7 +202,7 @@ flowchart LR
 
 ## 確かめていないこと
 
-- 独立案件の取り込みは、Web のリクエスト向けの項目（対象、パス、送信元 IP、利用者、セッション）で作られています。端末に固有の項目（`process_image` など）が、タイムラインと AI 調査でどう扱われるかは、確かめていません。足りなければ、取り込みの側の変更を別に提案します。
+- 独立案件の取り込みは、Web のリクエスト向けの項目（対象、パス、送信元 IP、利用者、セッション）で作られています。変換の出力を取り込みがそのまま受け取ること、端末に固有の項目（`process_image` など）が保存される行の原文に残ることは、テストで確かめました（`TestOutputAcceptedByInvestigationParseFiles`）。その項目がタイムラインの画面と AI 調査でどう見えるかは、確かめていません。足りなければ、取り込みの側の変更を別に提案します。
 - アップロードしたログが AI 調査へ渡るときに、非信頼データの枠（`untrusted/frame.go`）で包まれるかは、確かめていません。
 - 組み込みの Sysmon が、Windows 11 のどのエディションで使えるか。Microsoft の資料は「Windows 11 と Windows Server 2025」とだけ書いており、Home については書いていません。
 - ログが消されたことを示すイベントの番号と条件は、一次資料で確かめていません。
@@ -228,9 +232,75 @@ flowchart LR
 
 1. この RFC の承認（2026-12-18 に済み）。
 2. 実機 1 台での確認。人が管理者権限で監査を有効にし、おとりに SACL を付け、数日のあいだ、どのプログラムが 4663 を出すかを見ます。設定の変更なので、実施の前に承認を得ます。入れ方と戻し方は、ここで確かめてから利用案内に書きます。
-3. 失敗するテストを先に書き、変換を実装します。
+3. 失敗するテストを先に書き、変換を実装します（済み。「実装の記録」）。
 4. 利用案内（`docs/security/`）に、手順、戻し方、限界を書きます。
 5. 第 2 段は、第 1 段の誤検知の数字を見てから、この RFC の改訂として提案します。
+
+## 実装の記録（第 1 段の変換）
+
+### 使い方
+
+```text
+liminwall sensor convert -in <events.xml> -canaries <canaries.json> -target <呼び名> -out <events.jsonl> [-report <report.json>] [-state <state.json>]
+```
+
+- `-in`：人が取り出した XML です。
+- `-canaries`：おとりの一覧です。ちょうど 1 個に `self_check` を付けます。一覧にない項目名は、エラーにします。
+- `-target`：取り込みで使う端末の呼び名です（例：`workstation.example`）。
+- `-out`、`-report`：すでにあるファイルは上書きしません。
+- `-state`：前回の自己確認イベントを覚えておくファイルです。自己確認イベントが今回の取り出しにあるときだけ、書き換えます。
+
+おとりの一覧の例です。パスは例で、実在のものではありません。
+
+```json
+{
+  "canaries": [
+    { "name": "docs-passwords", "path": "C:\\Users\\me\\Documents\\passwords.txt" },
+    { "name": "self-check", "path": "C:\\ProgramData\\liminwall-canary\\self-check.txt", "self_check": true }
+  ]
+}
+```
+
+終了コードは 4 つです。
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | 完全。自己確認が前回から今回までつながった |
+| 3 | 書き出したが、不完全。アップロードのときに、ログの範囲の確認にチェックを入れない |
+| 1 | エラー。何も書き出していない。状態ファイルも変えていない |
+| 2 | 引数の誤り |
+
+不完全の理由は、報告と標準出力に出します。
+
+| 理由 | 意味 |
+|---|---|
+| `no_self_check` | 自己確認イベントがない。監査が動いていなかったかもしれない |
+| `no_previous_state` | 前回の記録がない。初回か、`-state` を付けていない |
+| `previous_self_check_missing` | 前回の自己確認イベントが、今回の取り出しにない。ログが上書きされたか、消された |
+| `no_new_self_check` | 前回より新しい自己確認イベントがない |
+| `truncated` | 上限（2000 イベント、8 MiB）で切った |
+| `invalid_events` | おとりのイベントのうち、読めないものがあった |
+
+### 設計から変えた点、足した点
+
+- **パスの照合は、ボリュームを比べません。** イベントは、同じファイルをドライブ文字（`C:\...`）でもデバイス名（`\Device\HarddiskVolume3\...`）でも書きえます。そこで、ボリュームより後ろを、大文字と小文字を区別せずに比べます。別のドライブの同じパスは区別できないので、一覧に両方を書くとエラーにします。実際のイベントがどちらの形で出るかは、確かめていません。
+- **`account_class` に `other` を足しました。** `system`、`service`、`user` のどれでもない SID のためです。
+- **おとりに付けた SACL が求めていない種類のアクセスは、出力せず、件数だけ報告します。**
+- **入力の文字コードは、UTF-8 と、BOM の付いた UTF-16 だけを受け付けます。** ほかの文字コードは、推測せずにエラーにします。
+- **入力の XML は厳密に読みます。** 途中で切れたファイル、イベントの外の文字、DOCTYPE、イベント以外の要素は、入力全体のエラーにします。壊れた取り出しが、短い取り出しとして通らないようにするためです。
+
+### 失敗を確かめた方法
+
+- 最初に、絞り込み、伏せ字、欠落の判定、上限のどれも入れていない仮の実装を書き、ルールのテスト 19 本がすべて失敗することを確かめました。そのあと守りを入れ、通しました。
+- 仮の実装でも通ってしまう 3 本（import の許可リスト、呼び出し元の制限、上限値の一致）と、あとから足した 1 本（1 行の長さの上限）は、故障を仕込んで失敗を確かめ、戻しました。
+- CLI のテストは、守りを 4 か所外して（上書きを許す、読めない状態を初回として扱う、自己確認がないのに状態を書く、検証の前に書き出す）、対応するテストが失敗することを確かめ、戻しました。
+
+### 実機で確かめたこと、確かめていないこと
+
+Windows 11 Home の端末 1 台で、2026-12-18 に確かめました。管理者権限は使っていません。
+
+- 確かめたこと：`wevtutil qe <ログ> /f:xml` の出力は、ルートの要素がなく、イベントが改行なしで続きます。`/e:<名前>` でルートの要素が付き、`/uni:true` で BOM の付いた UTF-16 になります。`Get-WinEvent` の `ToXml()` を UTF-8 で保存すると、1 行に 1 イベントです。この 4 つの形を、変換はどれも読めました。確かめたのはアプリケーションログで、セキュリティログではありません。
+- 確かめていないこと（`UNTESTED`）：実際の 4663 の中身、取り出しの手順、SACL の入れ方と戻し方。「進め方」の 2 で確かめます。4663 のテストの入力は、Microsoft の資料にある見本に合わせて合成したものです。
 
 ## 参考
 
