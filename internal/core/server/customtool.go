@@ -534,22 +534,6 @@ func proxyAddrUnusable(raw string) bool {
 	return err != nil || u.Host == ""
 }
 
-// httpToolProxyInvalid reports whether an http tool's exec names a proxy that is not a valid
-// proxy URL (traffic.ValidateProxyURL), for the editor to refuse before saving. An empty proxy
-// (direct) and the other kinds pass.
-func httpToolProxyInvalid(kind string, execRaw json.RawMessage) bool {
-	if kind != "http" {
-		return false
-	}
-	var spec httpExec
-	_ = json.Unmarshal(execRaw, &spec)
-	if strings.TrimSpace(spec.Proxy) == "" {
-		return false
-	}
-	_, err := traffic.ValidateProxyURL(spec.Proxy)
-	return err != nil
-}
-
 // directHTTPToolTransport is the transport of an HTTP tool that has no proxy of its own. The
 // request leaves from the server process, so the address is checked when the connection is made
 // (after name resolution, on redirects too): loopback and link-local hold liminwall's own API, the
@@ -623,7 +607,7 @@ func (s *Server) runHTTPTool(ctx context.Context, execRaw json.RawMessage, param
 	}
 	// 道具のプロキシを解析できないときは送らない。httpProxyTransport は、解析できないと nil
 	// （直接の接続）を返すので、プロキシを通すつもりの要求が、黙ってこの機械から出ていく（#234）。
-	// 画面からの保存では断る（httpToolProxyInvalid）が、以前の版で保存した値と、エージェントが作った道具がある。
+	// 画面からの保存では断る（prepareCustomToolExecSave）が、以前の版で保存した値と、エージェントが作った道具がある。
 	if p := strings.TrimSpace(spec.Proxy); p != "" && proxyAddrUnusable(p) { // httpProxyTransport trims it too
 		return actool.Errorf("the HTTP tool's proxy address cannot be parsed, so the request was not sent." + httpToolNoRetry), nil
 	}
