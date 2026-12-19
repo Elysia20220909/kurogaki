@@ -35,10 +35,12 @@ var canaryName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
 // ParseManifest reads and validates the canary list. Unknown fields are refused:
 // a manifest is security configuration, and a misspelt key should not be ignored.
+// One leading UTF-8 byte-order mark is skipped, because Windows editors add it.
 func ParseManifest(raw []byte) (Manifest, error) {
 	if len(raw) > maxManifestBytes {
 		return Manifest{}, invalid("canary list is larger than %d bytes", maxManifestBytes)
 	}
+	raw = bytes.TrimPrefix(raw, utf8BOM)
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
 	var m Manifest
@@ -121,11 +123,11 @@ func isLetter(b byte) bool { return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
 const devicePrefix = `\device\harddiskvolume`
 
 // volumePrefixLen returns how many leading bytes of p name the volume: "C:",
-// "\Device\HarddiskVolume3", each optionally behind "\\?\". It returns -1 for any
-// other form (UNC, relative), which this package does not match or rewrite.
+// "\Device\HarddiskVolume3", each optionally behind "\\?\" or "\??\". It returns
+// -1 for any other form (UNC, relative), which this package does not match or rewrite.
 func volumePrefixLen(p string) int {
 	skip := 0
-	if strings.HasPrefix(p, `\\?\`) {
+	if strings.HasPrefix(p, `\\?\`) || strings.HasPrefix(p, `\??\`) {
 		skip = 4
 		p = p[4:]
 	}

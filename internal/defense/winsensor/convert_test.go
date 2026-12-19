@@ -109,8 +109,8 @@ func selfCheck(record uint64, minutes int) fixtureEvent {
 	return fixtureEvent{record: record, at: at(minutes), object: selfCheckPath, image: `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`}
 }
 
-func mark(e fixtureEvent) *SelfCheckMark {
-	return &SelfCheckMark{RecordID: e.record, Time: e.at.UTC()}
+func mark(e fixtureEvent) *Mark {
+	return &Mark{RecordID: e.record, Time: e.at.UTC()}
 }
 
 func export(events ...fixtureEvent) []byte {
@@ -139,7 +139,7 @@ func lines(t *testing.T, raw []byte) []line {
 	return out
 }
 
-func convert(t *testing.T, input []byte, previous *SelfCheckMark) Result {
+func convert(t *testing.T, input []byte, previous *Mark) Result {
 	t.Helper()
 	res, err := Convert(input, Options{Target: testTarget, Manifest: testManifest(t), Previous: previous})
 	if err != nil {
@@ -246,6 +246,7 @@ func TestConvertMasksUserProfile(t *testing.T) {
 		{`C:\Users\alice\Documents\passwords.txt`, `C:\Users\alice\AppData\Local\Temp\a.exe`, `%USERPROFILE%\Documents\passwords.txt`, `%USERPROFILE%\AppData\Local\Temp\a.exe`},
 		{`\Device\HarddiskVolume3\Users\alice\Documents\passwords.txt`, `D:\USERS\Alice\tool.exe`, `%USERPROFILE%\Documents\passwords.txt`, `%USERPROFILE%\tool.exe`},
 		{`\\?\C:\Users\alice\.ssh\id_backup`, `C:\Users\Public\shared.exe`, `%USERPROFILE%\.ssh\id_backup`, `C:\Users\Public\shared.exe`},
+		{`\??\C:\Users\alice\.ssh\id_backup`, `\??\C:\Users\alice\Downloads\b.exe`, `%USERPROFILE%\.ssh\id_backup`, `%USERPROFILE%\Downloads\b.exe`},
 		{`C:\Users\alice\.ssh\id_backup`, `C:\Windows\System32\notepad.exe`, `%USERPROFILE%\.ssh\id_backup`, `C:\Windows\System32\notepad.exe`},
 	}
 	events := []fixtureEvent{prev}
@@ -328,7 +329,7 @@ func TestConvertMapsAccessMaskToAction(t *testing.T) {
 
 func TestConvertIncompleteWithoutSelfCheck(t *testing.T) {
 	hit := fixtureEvent{record: 4, at: at(10), object: docsCanary}
-	res := convert(t, export(hit), &SelfCheckMark{RecordID: 1, Time: at(0)})
+	res := convert(t, export(hit), &Mark{RecordID: 1, Time: at(0)})
 	if res.Report.Complete || !hasReason(res.Report, ReasonNoSelfCheck) {
 		t.Fatalf("an export without a self-check event must be incomplete: %+v", res.Report)
 	}
@@ -338,20 +339,23 @@ func TestConvertIncompleteWithoutSelfCheck(t *testing.T) {
 	if got := lines(t, res.JSONL); len(got) != 1 || got[0]["canary"] != "docs-passwords" {
 		t.Fatalf("the observed canary event must still be emitted: %v", got)
 	}
+	if res.Report.LastRow == nil || res.Report.LastRow.RecordID != 4 {
+		t.Fatalf("the last written row must be reported so the next export does not repeat it: %+v", res.Report.LastRow)
+	}
 
 	// Zero matching events is the same question: nobody touched it, or nothing was recording.
 	empty := convert(t, nil, nil)
-	if empty.Report.Complete || !hasReason(empty.Report, ReasonNoSelfCheck) || len(empty.JSONL) != 0 {
+	if empty.Report.Complete || !hasReason(empty.Report, ReasonNoSelfCheck) || len(empty.JSONL) != 0 || empty.Report.LastRow != nil {
 		t.Fatalf("an empty export must be incomplete, not a clean result: %+v", empty.Report)
 	}
 }
 
-func TestConvertIncompleteWhenPreviousSelfCheckMissing(t *testing.T) {
+func TestConvertIncompleteWhenPreviousRowMissing(t *testing.T) {
 	prev, now := selfCheck(100, 0), selfCheck(140, 60)
 
 	t.Run("previous mark not in the export", func(t *testing.T) {
 		res := convert(t, export(now), mark(prev))
-		if res.Report.Complete || !hasReason(res.Report, ReasonPreviousSelfCheckMissing) {
+		if res.Report.Complete || !hasReason(res.Report, ReasonPreviousRowMissing) {
 			t.Fatalf("a wrapped or cleared log must be incomplete: %+v", res.Report)
 		}
 		if res.Report.CoverageStart != "" {
@@ -361,7 +365,7 @@ func TestConvertIncompleteWhenPreviousSelfCheckMissing(t *testing.T) {
 	t.Run("record id reused after the log was cleared", func(t *testing.T) {
 		reused := selfCheck(100, 45)
 		res := convert(t, export(reused, now), mark(prev))
-		if res.Report.Complete || !hasReason(res.Report, ReasonPreviousSelfCheckMissing) {
+		if res.Report.Complete || !hasReason(res.Report, ReasonPreviousRowMissing) {
 			t.Fatalf("same record id at another time is not the previous mark: %+v", res.Report)
 		}
 	})
@@ -380,6 +384,148 @@ func TestConvertIncompleteWhenPreviousSelfCheckMissing(t *testing.T) {
 			t.Fatalf("this export proved nothing new: %+v", res.Report)
 		}
 	})
+}
+
+func outputIDs(t *testing.T, res Result) string {
+	t.Helper()
+	var ids []string
+	for _, l := range lines(t, res.JSONL) {
+		ids = append(ids, strings.TrimPrefix(fmt.Sprint(l["id"]), "win-security-"))
+	}
+	return strings.Join(ids, ",")
+}
+
+// An export normally holds the whole log, so it repeats what earlier exports
+// already wrote. Rows older than the previous self-check are counted, not
+// written again; the previous self-check itself stays as the first row.
+func TestConvertStartsAtPreviousRow(t *testing.T) {
+	olderCheck := selfCheck(80, -60)
+	old := fixtureEvent{record: 90, at: at(-30), object: docsCanary}
+	prev, now := selfCheck(100, 0), selfCheck(140, 60)
+	hit := fixtureEvent{record: 120, at: at(30), object: sshCanary}
+
+	res := convert(t, export(olderCheck, old, prev, hit, now), mark(prev))
+	if got := outputIDs(t, res); got != "100,120,140" {
+		t.Fatalf("rows = %s, want 100,120,140", got)
+	}
+	if c := res.Report.Counts; c.BeforePrevious != 2 || c.Emitted != 3 || !res.Report.Complete {
+		t.Fatalf("counts = %+v complete=%v reasons=%v", c, res.Report.Complete, res.Report.Reasons)
+	}
+
+	t.Run("a row written later but stamped earlier is still new", func(t *testing.T) {
+		late := fixtureEvent{record: 130, at: at(-5), object: docsCanary}
+		res := convert(t, export(prev, late, now), mark(prev))
+		if got := outputIDs(t, res); got != "100,130,140" || res.Report.Counts.BeforePrevious != 0 || !res.Report.Complete {
+			t.Fatalf("rows = %s before_previous=%d; rows follow the log's own order, so the clock moving back neither hides nor reorders a new row", got, res.Report.Counts.BeforePrevious)
+		}
+	})
+	t.Run("previous self-check not in the export", func(t *testing.T) {
+		res := convert(t, export(olderCheck, old, hit, now), mark(prev))
+		if got := outputIDs(t, res); got != "80,90,120,140" || res.Report.Counts.BeforePrevious != 0 {
+			t.Fatalf("rows = %s before_previous=%d; nothing may be dropped when continuity is unproven", got, res.Report.Counts.BeforePrevious)
+		}
+	})
+	t.Run("no earlier state", func(t *testing.T) {
+		res := convert(t, export(olderCheck, old, prev, hit, now), nil)
+		if got := outputIDs(t, res); got != "80,90,100,120,140" || res.Report.Counts.BeforePrevious != 0 {
+			t.Fatalf("rows = %s before_previous=%d", got, res.Report.Counts.BeforePrevious)
+		}
+	})
+}
+
+// The limit keeps the oldest rows. Rows from earlier exports must not use it up,
+// or a log with enough history would cut every new row.
+func TestConvertOldRowsDoNotCrowdOutNewOnes(t *testing.T) {
+	var events []fixtureEvent
+	for i := 0; i < MaxEvents; i++ {
+		events = append(events, fixtureEvent{record: uint64(10 + i), at: base.Add(time.Duration(i-2*MaxEvents) * time.Second), object: docsCanary})
+	}
+	prev, now := selfCheck(5000, 0), selfCheck(5002, 60)
+	hit := fixtureEvent{record: 5001, at: at(30), object: sshCanary}
+	res := convert(t, export(append(events, prev, hit, now)...), mark(prev))
+	if got := outputIDs(t, res); got != "5000,5001,5002" {
+		t.Fatalf("rows = %.80s, want 5000,5001,5002", got)
+	}
+	if c := res.Report.Counts; c.Truncated != 0 || c.BeforePrevious != MaxEvents || !res.Report.Complete {
+		t.Fatalf("counts = %+v complete=%v reasons=%v", c, res.Report.Complete, res.Report.Reasons)
+	}
+}
+
+// A cut export must lose nothing: the next conversion starts at the last row
+// that was written, so the cut rows come out then. Converting the same export
+// again is enough to drain it.
+func TestConvertResumesAfterTruncation(t *testing.T) {
+	prev, now := selfCheck(1, 0), selfCheck(9000, 600)
+	events := []fixtureEvent{prev}
+	for i := 0; i < MaxEvents+5; i++ {
+		events = append(events, fixtureEvent{record: uint64(10 + i), at: base.Add(time.Duration(60+i) * time.Second), object: docsCanary})
+	}
+	intrusion := fixtureEvent{record: 8000, at: at(590), object: sshCanary}
+	input := export(append(events, intrusion, now)...)
+
+	first := convert(t, input, mark(prev))
+	lastWritten := uint64(10 + MaxEvents - 2) // the previous row plus MaxEvents-1 hits
+	if first.Report.Complete || !hasReason(first.Report, ReasonTruncated) || first.Report.Counts.Truncated != 8 {
+		t.Fatalf("first conversion: %+v", first.Report)
+	}
+	if first.Report.LastRow == nil || first.Report.LastRow.RecordID != lastWritten {
+		t.Fatalf("last row = %+v, want record %d: the state must not move past what was written", first.Report.LastRow, lastWritten)
+	}
+	if want := base.Add(time.Duration(60+MaxEvents-2) * time.Second).Format(time.RFC3339Nano); first.Report.CoverageEnd != want {
+		t.Fatalf("coverage end = %q, want %q: it must not cover rows that were cut", first.Report.CoverageEnd, want)
+	}
+
+	second := convert(t, input, first.Report.LastRow)
+	if got := outputIDs(t, second); got != fmt.Sprintf("%d,%d,%d,%d,%d,%d,%d,8000,9000", lastWritten, lastWritten+1, lastWritten+2, lastWritten+3, lastWritten+4, lastWritten+5, lastWritten+6) {
+		t.Fatalf("second conversion rows = %s; the cut rows, with the real hit among them, must come out now", got)
+	}
+	if !second.Report.Complete || second.Report.Counts.BeforePrevious != MaxEvents-1 {
+		t.Fatalf("second conversion: %+v", second.Report)
+	}
+}
+
+// Rows written after the last self-check belong to this export. The next one
+// starts at the last row written, so they are not uploaded twice.
+func TestConvertWritesRowsAfterTheLastSelfCheckOnce(t *testing.T) {
+	prev, now := selfCheck(100, 0), selfCheck(140, 60)
+	late := fixtureEvent{record: 150, at: at(61), object: docsCanary}
+	first := convert(t, export(prev, now, late), mark(prev))
+	if got := outputIDs(t, first); got != "100,140,150" || !first.Report.Complete {
+		t.Fatalf("first export rows = %s report = %+v", got, first.Report)
+	}
+	if first.Report.LastRow == nil || first.Report.LastRow.RecordID != 150 || first.Report.CoverageEnd != "2026-12-18T04:01:00Z" {
+		t.Fatalf("last row = %+v coverage end = %q", first.Report.LastRow, first.Report.CoverageEnd)
+	}
+	if first.Report.SelfCheck == nil || first.Report.SelfCheck.RecordID != 140 {
+		t.Fatalf("latest self-check = %+v", first.Report.SelfCheck)
+	}
+
+	next := selfCheck(200, 120)
+	second := convert(t, export(prev, now, late, next), first.Report.LastRow)
+	if got := outputIDs(t, second); got != "150,200" || !second.Report.Complete || second.Report.CoverageStart != "2026-12-18T04:01:00Z" {
+		t.Fatalf("second export rows = %s report = %+v", got, second.Report)
+	}
+
+	// The previous row is not a self-check here, and nothing newer was read.
+	stale := convert(t, export(prev, now, late), first.Report.LastRow)
+	if stale.Report.Complete || !hasReason(stale.Report, ReasonNoNewSelfCheck) {
+		t.Fatalf("no self-check after the previous row: %+v", stale.Report)
+	}
+}
+
+// Rows follow record numbers, so a clock set back can leave the span ending
+// before it starts. Such a span cannot be confirmed against a time window.
+func TestConvertIncompleteWhenClockMovedBack(t *testing.T) {
+	prev := fixtureEvent{record: 100, at: at(60), object: selfCheckPath}
+	now := fixtureEvent{record: 110, at: at(0), object: selfCheckPath}
+	res := convert(t, export(prev, now), mark(prev))
+	if res.Report.Complete || !hasReason(res.Report, ReasonClockMovedBack) {
+		t.Fatalf("a span that ends before it starts was reported complete: %+v", res.Report)
+	}
+	// Record 110 was written after record 100: it is a new self-check, whatever its timestamp says.
+	if hasReason(res.Report, ReasonNoNewSelfCheck) || outputIDs(t, res) != "100,110" {
+		t.Fatalf("rows = %s reasons = %v", outputIDs(t, res), res.Report.Reasons)
+	}
 }
 
 func TestConvertReportsTruncation(t *testing.T) {
@@ -426,6 +572,9 @@ func TestConvertRejectsMalformedOrOversizeInput(t *testing.T) {
 		"second event cut off":      append(append([]byte{}, good...), []byte("<Event><System><EventID>4663")...),
 		"text between events":       append(append([]byte{}, good...), []byte("Access is denied.")...),
 		"element that is no event":  []byte("<Events><Other/></Events>"),
+		"two root elements":         []byte("<Events>" + string(good) + "</Events><Events>" + string(good) + "</Events>"),
+		"event before the root":     []byte(string(good) + "<Events>" + string(good) + "</Events>"),
+		"event after the root":      []byte("<Events>" + string(good) + "</Events>" + string(good)),
 		"doctype":                   append([]byte(`<!DOCTYPE x [<!ENTITY a "aaaa">]>`), good...),
 		"legacy code page bytes":    append(append([]byte{}, good...), 0x83, 0x70, 0x83, 0x58),
 		"nul byte":                  append(append([]byte{}, good...), 0),
@@ -475,6 +624,20 @@ func TestConvertMarksInvalidCanaryEventsIncomplete(t *testing.T) {
 	if got := len(lines(t, res.JSONL)); got != 2 {
 		t.Fatalf("emitted %d rows, want only the 2 self-checks", got)
 	}
+
+	// An unreadable event from before the previous export's span was reported
+	// then. Counting it again would keep every later export incomplete for as
+	// long as the log holds it.
+	early := fixtureEvent{record: 0, at: at(-10), object: docsCanary, mask: "read"}
+	later := convert(t, export(early, prev, now), mark(prev))
+	if c := later.Report.Counts; c.Invalid != 0 || c.BeforePrevious != 1 || !later.Report.Complete {
+		t.Fatalf("an old unreadable event made a later export incomplete: %+v reasons=%v", c, later.Report.Reasons)
+	}
+	// Without a readable record number its place in the log is unknown.
+	noNumber := bytes.Replace(export(early, prev, now), []byte("<EventRecordID>0</EventRecordID>"), []byte("<EventRecordID>none</EventRecordID>"), 1)
+	if unknown := convert(t, noNumber, mark(prev)); unknown.Report.Counts.Invalid != 1 || unknown.Report.Complete {
+		t.Fatalf("an event with no record number must stay counted as unreadable: %+v", unknown.Report)
+	}
 }
 
 func TestConvertSkipsOtherEventsAndDuplicates(t *testing.T) {
@@ -493,7 +656,7 @@ func TestConvertSkipsOtherEventsAndDuplicates(t *testing.T) {
 	}
 }
 
-func TestConvertSortsByTimeAndIsDeterministic(t *testing.T) {
+func TestConvertSortsInLogOrderAndIsDeterministic(t *testing.T) {
 	prev, now := selfCheck(1, 0), selfCheck(9, 60)
 	a := fixtureEvent{record: 4, at: at(10), object: docsCanary}
 	b := fixtureEvent{record: 5, at: at(20), object: sshCanary}

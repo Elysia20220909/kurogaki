@@ -77,19 +77,24 @@ func TestSensorConvertTracksSelfCheckAcrossExports(t *testing.T) {
 	if bytes.Contains(rows, []byte("alice")) || bytes.Contains(rows, []byte("S-1-5-21")) {
 		t.Fatalf("identity reached the output file:\n%s", rows)
 	}
+	// The state remembers the last row written, not the self-check before it.
 	saved, err := os.ReadFile(first.state)
-	if err != nil || !bytes.Contains(saved, []byte(`"record_id": 100`)) {
+	if err != nil || !bytes.Contains(saved, []byte(`"last_row"`)) || !bytes.Contains(saved, []byte(`"record_id": 101`)) {
 		t.Fatalf("state after first export: err=%v %s", err, saved)
 	}
 
-	// The next export still holds the previous self-check and adds a new one.
+	// The next export still holds everything the first one wrote and adds a new self-check.
 	second := newSensorFiles(t,
 		sensorEvent(100, "2026-12-18T03:00:00.0000000Z", sensorSelfCheck),
+		sensorEvent(101, "2026-12-18T03:05:00.0000000Z", sensorDecoy),
 		sensorEvent(140, "2026-12-18T04:00:00.0000000Z", sensorSelfCheck))
 	mustWrite(t, second.state, saved)
 	code, stdout, stderr = second.run("-state", second.state, "-report", second.report)
-	if code != 0 || !strings.Contains(stdout, "complete=true") || !strings.Contains(stdout, "coverage_start=2026-12-18T03:00:00Z coverage_end=2026-12-18T04:00:00Z") {
+	if code != 0 || !strings.Contains(stdout, "complete=true") || !strings.Contains(stdout, "coverage_start=2026-12-18T03:05:00Z coverage_end=2026-12-18T04:00:00Z") {
 		t.Fatalf("second export: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	if rows, _ = os.ReadFile(second.out); !strings.Contains(stdout, "before_previous=1") || bytes.Contains(rows, []byte("win-security-100")) || bytes.Count(rows, []byte("\n")) != 2 {
+		t.Fatalf("a row the first export already wrote was written again: stdout=%q\n%s", stdout, rows)
 	}
 	var report struct {
 		Complete bool     `json:"complete"`
@@ -130,7 +135,7 @@ func TestSensorConvertRefusesToOverwrite(t *testing.T) {
 func TestSensorConvertWritesNothingOnBadInput(t *testing.T) {
 	good := sensorEvent(100, "2026-12-18T03:00:00.0000000Z", sensorSelfCheck)
 	f := newSensorFiles(t, good, good[:len(good)-30])
-	earlier := []byte(`{"last_self_check":{"record_id":7,"time":"2026-12-17T00:00:00Z"}}`)
+	earlier := []byte(`{"last_row":{"record_id":7,"time":"2026-12-17T00:00:00Z"}}`)
 	mustWrite(t, f.state, earlier)
 	code, stdout, stderr := f.run("-report", f.report, "-state", f.state)
 	if code != 1 || stdout != "" || !strings.Contains(stderr, "XML") {
@@ -147,8 +152,9 @@ func TestSensorConvertWritesNothingOnBadInput(t *testing.T) {
 func TestSensorConvertRejectsUnreadableState(t *testing.T) {
 	cases := map[string]string{
 		"not json":      "last self check: 7",
-		"unknown field": `{"last_self_check":null,"note":"x"}`,
-		"no time":       `{"last_self_check":{"record_id":7}}`,
+		"unknown field": `{"last_row":null,"note":"x"}`,
+		"no time":       `{"last_row":{"record_id":7}}`,
+		"second object": `{"last_row":{"record_id":7,"time":"2026-12-17T00:00:00Z"}} {"last_row":null}`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -165,19 +171,112 @@ func TestSensorConvertRejectsUnreadableState(t *testing.T) {
 	}
 }
 
-func TestSensorConvertKeepsStateWithoutSelfCheck(t *testing.T) {
-	f := newSensorFiles(t, sensorEvent(101, "2026-12-18T03:05:00.0000000Z", sensorDecoy))
-	earlier := []byte(`{"last_self_check":{"record_id":7,"time":"2026-12-17T00:00:00Z"}}`)
-	mustWrite(t, f.state, earlier)
-	code, stdout, _ := f.run("-state", f.state)
-	if code != sensorExitIncomplete || !strings.Contains(stdout, "reasons=no_self_check") {
-		t.Fatalf("exit=%d stdout=%q", code, stdout)
+// Two flags naming one file would let one write replace another: the state is
+// written by rename, which replaces whatever is there.
+func TestSensorConvertRejectsSharedPaths(t *testing.T) {
+	event := sensorEvent(100, "2026-12-18T03:00:00.0000000Z", sensorSelfCheck)
+	cases := map[string]func(f sensorFiles) []string{
+		"state is the output":      func(f sensorFiles) []string { return []string{"-state", f.out} },
+		"state is the report":      func(f sensorFiles) []string { return []string{"-report", f.report, "-state", f.report} },
+		"report is the output":     func(f sensorFiles) []string { return []string{"-report", f.out} },
+		"state is the input":       func(f sensorFiles) []string { return []string{"-state", f.in} },
+		"state is the canary list": func(f sensorFiles) []string { return []string{"-state", f.canaries} },
+		"same file, other spelling": func(f sensorFiles) []string {
+			return []string{"-state", filepath.Join(f.dir, "sub", "..", "EVENTS.JSONL")}
+		},
 	}
-	if got, _ := os.ReadFile(f.state); !bytes.Equal(got, earlier) {
-		t.Fatalf("state changed without a new self-check: %s", got)
+	for name, extra := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newSensorFiles(t, event)
+			code, stdout, stderr := f.run(extra(f)...)
+			if code != 2 || stdout != "" || !strings.Contains(stderr, "different files") {
+				t.Fatalf("exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+			}
+			if exists(f.out) || exists(f.report) || exists(f.state) {
+				t.Fatal("a refused run still wrote a file")
+			}
+			if got, _ := os.ReadFile(f.in); string(got) != event {
+				t.Fatalf("the input was changed: %s", got)
+			}
+			if got, _ := os.ReadFile(f.canaries); !bytes.Contains(got, []byte(`"self_check":true`)) {
+				t.Fatalf("the canary list was changed: %s", got)
+			}
+		})
 	}
-	if !exists(f.out) {
-		t.Fatal("the observed canary event must still be written")
+}
+
+// The state follows what was written. It moves to the last row even when the
+// export is incomplete, so the next one does not repeat or skip rows; it stays
+// put when nothing was written.
+func TestSensorConvertMovesStateOnlyToWrittenRows(t *testing.T) {
+	earlier := []byte(`{"last_row":{"record_id":7,"time":"2026-12-17T00:00:00Z"}}`)
+
+	t.Run("nothing written", func(t *testing.T) {
+		f := newSensorFiles(t, sensorEvent(101, "2026-12-18T03:05:00.0000000Z", `C:\Users\alice\Documents\unlisted.txt`))
+		mustWrite(t, f.state, earlier)
+		code, stdout, _ := f.run("-state", f.state)
+		if code != sensorExitIncomplete || !strings.Contains(stdout, "emitted=0") || !strings.Contains(stdout, "no_self_check") {
+			t.Fatalf("exit=%d stdout=%q", code, stdout)
+		}
+		if got, _ := os.ReadFile(f.state); !bytes.Equal(got, earlier) {
+			t.Fatalf("state changed although nothing was written: %s", got)
+		}
+	})
+	t.Run("rows written without a self-check", func(t *testing.T) {
+		f := newSensorFiles(t,
+			sensorEvent(7, "2026-12-17T00:00:00.0000000Z", sensorDecoy),
+			sensorEvent(101, "2026-12-18T03:05:00.0000000Z", sensorDecoy))
+		mustWrite(t, f.state, earlier)
+		code, stdout, _ := f.run("-state", f.state)
+		if code != sensorExitIncomplete || !strings.Contains(stdout, "no_new_self_check") || !exists(f.out) {
+			t.Fatalf("the observed canary event must be written and reported incomplete: exit=%d stdout=%q", code, stdout)
+		}
+		if got, _ := os.ReadFile(f.state); !bytes.Contains(got, []byte(`"record_id": 101`)) {
+			t.Fatalf("state did not move to the written row: %s", got)
+		}
+	})
+}
+
+// When the previous row is not in the export, the rows between it and this
+// export were never written. Moving the state on would make every later export
+// drop them as already covered, and report complete. The break stays on record
+// until a person accepts it.
+func TestSensorConvertKeepsStateAcrossAGapUntilAccepted(t *testing.T) {
+	earlier := []byte(`{"last_row":{"record_id":100,"time":"2026-12-18T03:00:00Z"}}`)
+	previous := sensorEvent(100, "2026-12-18T03:00:00.0000000Z", sensorSelfCheck)
+	between := sensorEvent(110, "2026-12-18T03:10:00.0000000Z", sensorDecoy)
+	partial := []string{
+		sensorEvent(120, "2026-12-18T03:20:00.0000000Z", sensorDecoy),
+		sensorEvent(130, "2026-12-18T03:30:00.0000000Z", sensorSelfCheck),
+	}
+
+	narrow := newSensorFiles(t, partial...)
+	mustWrite(t, narrow.state, earlier)
+	code, stdout, stderr := narrow.run("-state", narrow.state)
+	if code != sensorExitIncomplete || !strings.Contains(stdout, "previous_row_missing") || !strings.Contains(stderr, "-accept-gap") {
+		t.Fatalf("narrow export: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	if got, _ := os.ReadFile(narrow.state); !bytes.Equal(got, earlier) {
+		t.Fatalf("the state moved past rows that were never written: %s", got)
+	}
+
+	// A later export of the whole log still starts at the remembered row, so the row in between comes out.
+	whole := newSensorFiles(t, append([]string{previous, between}, append(partial, sensorEvent(140, "2026-12-18T03:40:00.0000000Z", sensorSelfCheck))...)...)
+	mustWrite(t, whole.state, earlier)
+	code, stdout, _ = whole.run("-state", whole.state)
+	rows, _ := os.ReadFile(whole.out)
+	if code != 0 || !bytes.Contains(rows, []byte("win-security-110")) || bytes.Count(rows, []byte("\n")) != 5 {
+		t.Fatalf("whole export: exit=%d stdout=%q\n%s", code, stdout, rows)
+	}
+
+	accepted := newSensorFiles(t, partial...)
+	mustWrite(t, accepted.state, earlier)
+	code, stdout, stderr = accepted.run("-state", accepted.state, "-accept-gap")
+	if code != sensorExitIncomplete || !strings.Contains(stdout, "previous_row_missing") || strings.Contains(stderr, "-accept-gap") {
+		t.Fatalf("accepted gap: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	if got, _ := os.ReadFile(accepted.state); !bytes.Contains(got, []byte(`"record_id": 130`)) {
+		t.Fatalf("an accepted gap must move the state on: %s", got)
 	}
 }
 

@@ -27,6 +27,18 @@ func TestParseManifestAcceptsValidList(t *testing.T) {
 	}
 }
 
+// Windows editors and Windows PowerShell 5.1 save UTF-8 with a byte-order mark.
+func TestParseManifestAcceptsByteOrderMark(t *testing.T) {
+	raw := append([]byte{0xEF, 0xBB, 0xBF}, manifestJSON(entry("self-check", selfCheckPath, true))...)
+	m, err := ParseManifest(raw)
+	if err != nil || len(m.Canaries) != 1 {
+		t.Fatalf("a canary list saved as UTF-8 with BOM was refused: %v", err)
+	}
+	if _, err := ParseManifest(append([]byte{0xEF, 0xBB, 0xBF, 0xEF, 0xBB, 0xBF}, manifestJSON(entry("self-check", selfCheckPath, true))...)); err == nil {
+		t.Fatal("only one leading byte-order mark is skipped")
+	}
+}
+
 func TestParseManifestRejectsInvalidLists(t *testing.T) {
 	self := entry("self-check", selfCheckPath, true)
 	var tooMany []string

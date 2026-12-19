@@ -41,15 +41,18 @@ const (
 // Reasons an export is reported as incomplete. An incomplete export still carries
 // the events that were observed; it only withholds the claim that nothing else happened.
 const (
-	ReasonNoSelfCheck              = "no_self_check"
-	ReasonNoNewSelfCheck           = "no_new_self_check"
-	ReasonNoPreviousState          = "no_previous_state"
-	ReasonPreviousSelfCheckMissing = "previous_self_check_missing"
-	ReasonTruncated                = "truncated"
-	ReasonInvalidEvents            = "invalid_events"
+	ReasonNoSelfCheck        = "no_self_check"
+	ReasonNoNewSelfCheck     = "no_new_self_check"
+	ReasonNoPreviousState    = "no_previous_state"
+	ReasonPreviousRowMissing = "previous_row_missing"
+	ReasonClockMovedBack     = "clock_moved_back"
+	ReasonTruncated          = "truncated"
+	ReasonInvalidEvents      = "invalid_events"
 )
 
 const securityProvider = "Microsoft-Windows-Security-Auditing"
+
+var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
 // File-system access rights from Microsoft's event 4663 reference.
 const (
@@ -67,10 +70,8 @@ func invalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, args...))
 }
 
-// SelfCheckMark identifies one self-check event. The operator's export step reads
-// the self-check canary each time; the mark of the latest read is kept between
-// exports so the next one can show the log was not cleared or overwritten since.
-type SelfCheckMark struct {
+// Mark identifies one event in the log by record number and time.
+type Mark struct {
 	RecordID uint64    `json:"record_id"`
 	Time     time.Time `json:"time"`
 }
@@ -80,9 +81,10 @@ type Options struct {
 	// operator-chosen name, not the machine's real host name.
 	Target   string
 	Manifest Manifest
-	// Previous is the latest self-check of the preceding export, or nil when
-	// there is none on record.
-	Previous *SelfCheckMark
+	// Previous is the last row the preceding export wrote (its Report.LastRow),
+	// or nil when there is none on record. Finding that event in this export
+	// shows the log was not cleared or overwritten in between.
+	Previous *Mark
 }
 
 type Counts struct {
@@ -92,19 +94,30 @@ type Counts struct {
 	NotCanary   int `json:"not_canary"`
 	OtherAccess int `json:"other_access"`
 	Duplicates  int `json:"duplicates"`
-	Invalid     int `json:"invalid"`
-	Truncated   int `json:"truncated"`
+	// BeforePrevious counts canary events older than the previous export's last
+	// row. That export already wrote or reported them, so they are left out here.
+	BeforePrevious int `json:"before_previous"`
+	Invalid        int `json:"invalid"`
+	Truncated      int `json:"truncated"`
 }
 
 type Report struct {
 	Complete bool     `json:"complete"`
 	Reasons  []string `json:"reasons"`
-	// Coverage is the span the self-checks vouch for: from the previous export's
-	// self-check to this export's latest one. Either end is empty when unproven.
-	CoverageStart string         `json:"coverage_start,omitempty"`
-	CoverageEnd   string         `json:"coverage_end,omitempty"`
-	SelfCheck     *SelfCheckMark `json:"self_check,omitempty"`
-	Counts        Counts         `json:"counts"`
+	// Coverage is the span this export vouches for: from the previous export's
+	// last row to this export's last row. Either end is empty when unproven.
+	// When both are set, the rows are exactly the canary events in that span.
+	CoverageStart string `json:"coverage_start,omitempty"`
+	CoverageEnd   string `json:"coverage_end,omitempty"`
+	// SelfCheck is the latest self-check event in the export. A self-check newer
+	// than the previous row is what tells "nobody touched a canary" apart from
+	// "nothing was recording".
+	SelfCheck *Mark `json:"self_check,omitempty"`
+	// LastRow is the last row written. The caller keeps it for the next export,
+	// which starts there: rows are neither repeated nor skipped, also after a
+	// cut at the upload limit.
+	LastRow *Mark  `json:"last_row,omitempty"`
+	Counts  Counts `json:"counts"`
 }
 
 type Result struct {
@@ -153,6 +166,21 @@ type candidate struct {
 	row       record
 }
 
+// eventKey identifies one log record. The record number alone does not: it can
+// repeat after the log is cleared, so the time is part of the identity.
+type eventKey struct {
+	recordID uint64
+	sec      int64
+	nsec     int
+}
+
+func keyOf(recordID uint64, at time.Time) eventKey {
+	return eventKey{recordID: recordID, sec: at.Unix(), nsec: at.Nanosecond()}
+}
+
+func (c candidate) key() eventKey { return keyOf(c.recordID, c.at) }
+func (m Mark) key() eventKey      { return keyOf(m.RecordID, m.Time) }
+
 var targetLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$`)
 
 // Convert filters and minimizes one export. An error means nothing was produced.
@@ -175,10 +203,45 @@ func Convert(input []byte, opt Options) (Result, error) {
 		return Result{}, err
 	}
 
-	var counts Counts
-	counts.InputEvents = len(events)
-	seen := map[SelfCheckMark]bool{}
+	kept, unreadable, counts := selectCanaryEvents(events, index, opt.Target)
+	previousSeen := opt.Previous != nil && holds(kept, opt.Previous.key())
+	if previousSeen {
+		kept, unreadable, counts.BeforePrevious = dropOlderRecords(kept, unreadable, opt.Previous.RecordID)
+	}
+	counts.Invalid = len(unreadable)
+	jsonl, emitted, err := encodeRows(kept)
+	if err != nil {
+		return Result{}, err
+	}
+	counts.Emitted, counts.Truncated = emitted, len(kept)-emitted
+
+	report := Report{Reasons: []string{}, Counts: counts}
+	assessCoverage(&report, kept, emitted, opt.Previous, previousSeen)
+	if counts.Truncated > 0 {
+		report.Reasons = append(report.Reasons, ReasonTruncated)
+	}
+	if counts.Invalid > 0 {
+		report.Reasons = append(report.Reasons, ReasonInvalidEvents)
+	}
+	report.Complete = len(report.Reasons) == 0
+	return Result{JSONL: jsonl, Report: report}, nil
+}
+
+// unreadableEvent is a canary event whose fields could not be read. recordID is
+// set when at least the record number could.
+type unreadableEvent struct {
+	recordID    uint64
+	hasRecordID bool
+}
+
+// selectCanaryEvents keeps the readable 4663 events on listed canaries, once
+// each, in log order. Everything it leaves out is counted, except unreadable
+// canary events, which are returned so the caller can place them in the log.
+func selectCanaryEvents(events []xmlEvent, index map[string]Canary, target string) ([]candidate, []unreadableEvent, Counts) {
+	counts := Counts{InputEvents: len(events)}
+	seen := map[eventKey]bool{}
 	var kept []candidate
+	var unreadable []unreadableEvent
 	for _, e := range events {
 		data := map[string]string{}
 		for _, d := range e.EventData.Data {
@@ -196,96 +259,139 @@ func Convert(input []byte, opt Options) (Result, error) {
 			counts.NotCanary++
 			continue
 		}
-		c, ok := buildCandidate(e, data, canary, opt.Target)
+		c, ok := buildCandidate(e, data, canary, target)
 		if !ok {
-			counts.Invalid++
+			recordID, err := recordIDOf(e)
+			unreadable = append(unreadable, unreadableEvent{recordID: recordID, hasRecordID: err == nil})
 			continue
 		}
 		if c.row.Action == "" {
 			counts.OtherAccess++
 			continue
 		}
-		id := SelfCheckMark{RecordID: c.recordID, Time: c.at}
-		if seen[id] {
+		if seen[c.key()] {
 			counts.Duplicates++
 			continue
 		}
-		seen[id] = true
+		seen[c.key()] = true
 		kept = append(kept, c)
 	}
+	// Record numbers are the order the log was written in. Timestamps are not:
+	// the clock can be set back. Everything downstream (what is new, where a cut
+	// falls, where the next export resumes) follows this order.
 	sort.SliceStable(kept, func(i, j int) bool {
-		if !kept[i].at.Equal(kept[j].at) {
-			return kept[i].at.Before(kept[j].at)
+		if kept[i].recordID != kept[j].recordID {
+			return kept[i].recordID < kept[j].recordID
 		}
-		return kept[i].recordID < kept[j].recordID
+		return kept[i].at.Before(kept[j].at)
 	})
+	return kept, unreadable, counts
+}
 
+func holds(kept []candidate, key eventKey) bool {
+	for _, c := range kept {
+		if c.key() == key {
+			return true
+		}
+	}
+	return false
+}
+
+// dropOlderRecords removes what was written to the log before the previous
+// export's last row, and returns how many events that was. An export usually
+// holds the whole log; without this every export would repeat the earlier ones,
+// and the oldest-first limit would be spent on rows that were already written.
+//
+// It is only called when that row is itself in the export, which shows the log
+// was not cleared since. Record numbers then follow write order, so they are
+// compared instead of timestamps: a clock set back cannot hide a new row. The
+// previous row stays as the first row of the span. An unreadable event without
+// a record number cannot be placed, so it is kept.
+func dropOlderRecords(kept []candidate, unreadable []unreadableEvent, previousRecordID uint64) ([]candidate, []unreadableEvent, int) {
+	fresh := kept[:0]
+	for _, c := range kept {
+		if c.recordID >= previousRecordID {
+			fresh = append(fresh, c)
+		}
+	}
+	stillUnreadable := unreadable[:0]
+	for _, u := range unreadable {
+		if !u.hasRecordID || u.recordID >= previousRecordID {
+			stillUnreadable = append(stillUnreadable, u)
+		}
+	}
+	dropped := len(kept) - len(fresh) + len(unreadable) - len(stillUnreadable)
+	return fresh, stillUnreadable, dropped
+}
+
+// encodeRows writes the rows in order until an upload limit is reached, and
+// returns how many it wrote.
+func encodeRows(kept []candidate) ([]byte, int, error) {
 	var out bytes.Buffer
 	for i, c := range kept {
 		line, err := json.Marshal(c.row)
 		if err != nil {
-			return Result{}, fmt.Errorf("winsensor: encode row: %w", err)
+			return nil, 0, fmt.Errorf("winsensor: encode row: %w", err)
 		}
-		if counts.Emitted >= MaxEvents || out.Len()+len(line)+1 > MaxOutputBytes {
-			counts.Truncated = len(kept) - i
-			break
+		if i >= MaxEvents || out.Len()+len(line)+1 > MaxOutputBytes {
+			return out.Bytes(), i, nil
 		}
 		out.Write(line)
 		out.WriteByte('\n')
-		counts.Emitted++
 	}
-
-	report := Report{Reasons: []string{}, Counts: counts}
-	assessCoverage(&report, kept, opt.Previous)
-	if counts.Truncated > 0 {
-		report.Reasons = append(report.Reasons, ReasonTruncated)
-	}
-	if counts.Invalid > 0 {
-		report.Reasons = append(report.Reasons, ReasonInvalidEvents)
-	}
-	report.Complete = len(report.Reasons) == 0
-	return Result{JSONL: out.Bytes(), Report: report}, nil
+	return out.Bytes(), len(kept), nil
 }
 
-// assessCoverage decides what the self-check events prove. Zero canary events
-// means either nobody touched a canary or nothing was recording; only a
-// self-check event tells the two apart.
-func assessCoverage(report *Report, kept []candidate, previous *SelfCheckMark) {
+// assessCoverage decides what the export proves. Zero canary events means
+// either nobody touched a canary or nothing was recording; only a self-check
+// event tells the two apart. kept[:emitted] are the rows that were written.
+func assessCoverage(report *Report, kept []candidate, emitted int, previous *Mark, previousSeen bool) {
+	if emitted > 0 {
+		last := kept[emitted-1]
+		report.LastRow = &Mark{RecordID: last.recordID, Time: last.at}
+	}
 	var latest *candidate
-	previousSeen := false
 	for i := range kept {
-		c := &kept[i]
-		if !c.selfCheck {
-			continue
-		}
-		latest = c
-		if previous != nil && c.recordID == previous.RecordID && c.at.Equal(previous.Time) {
-			previousSeen = true
+		if kept[i].selfCheck {
+			latest = &kept[i]
 		}
 	}
-	if latest == nil {
+	if latest != nil {
+		report.SelfCheck = &Mark{RecordID: latest.recordID, Time: latest.at}
+	}
+	if latest == nil && !previousSeen {
+		// Nothing ties this export to a working audit: no coverage is claimed.
 		report.Reasons = append(report.Reasons, ReasonNoSelfCheck)
 		return
 	}
-	report.SelfCheck = &SelfCheckMark{RecordID: latest.recordID, Time: latest.at}
-	report.CoverageEnd = latest.row.Timestamp
+	// A self-check or the previous row is among the kept rows, so one was written.
+	report.CoverageEnd = kept[emitted-1].row.Timestamp
 	switch {
 	case previous == nil:
 		report.Reasons = append(report.Reasons, ReasonNoPreviousState)
 	case !previousSeen:
-		report.Reasons = append(report.Reasons, ReasonPreviousSelfCheckMissing)
-	case latest.recordID == previous.RecordID && latest.at.Equal(previous.Time):
+		report.Reasons = append(report.Reasons, ReasonPreviousRowMissing)
+	case latest == nil || latest.recordID <= previous.RecordID:
 		report.CoverageStart = previous.Time.UTC().Format(time.RFC3339Nano)
 		report.Reasons = append(report.Reasons, ReasonNoNewSelfCheck)
 	default:
 		report.CoverageStart = previous.Time.UTC().Format(time.RFC3339Nano)
 	}
+	// The span follows record numbers. If the clock was set back it can end
+	// before it starts, and then it cannot be confirmed against a time window.
+	if report.CoverageStart != "" && kept[emitted-1].at.Before(previous.Time) {
+		report.Reasons = append(report.Reasons, ReasonClockMovedBack)
+	}
+}
+
+func recordIDOf(e xmlEvent) (uint64, error) {
+	return strconv.ParseUint(strings.TrimSpace(e.System.EventRecordID), 10, 64)
 }
 
 // buildCandidate reads the few fields the output needs. ok is false when a canary
 // event cannot be read, so the caller counts it instead of dropping it silently.
 func buildCandidate(e xmlEvent, data map[string]string, canary Canary, target string) (candidate, bool) {
-	recordID, err := strconv.ParseUint(strings.TrimSpace(e.System.EventRecordID), 10, 64)
+	recordID, err := recordIDOf(e)
 	if err != nil {
 		return candidate{}, false
 	}
@@ -354,12 +460,12 @@ func accountClass(sid string) string {
 // page from a plain console redirect, is refused instead of being guessed at.
 func decodeText(input []byte) ([]byte, error) {
 	if len(input) > MaxInputBytes {
-		return nil, invalid("input is larger than %d bytes; export a shorter time range", MaxInputBytes)
+		return nil, invalid("input is larger than %d bytes; export a shorter time range that still includes the last row of the previous export", MaxInputBytes)
 	}
 	var order binary.ByteOrder
 	switch {
-	case bytes.HasPrefix(input, []byte{0xEF, 0xBB, 0xBF}):
-		input = input[3:]
+	case bytes.HasPrefix(input, utf8BOM):
+		input = input[len(utf8BOM):]
 	case bytes.HasPrefix(input, []byte{0xFF, 0xFE}):
 		order = binary.LittleEndian
 	case bytes.HasPrefix(input, []byte{0xFE, 0xFF}):
@@ -385,9 +491,10 @@ func decodeText(input []byte) ([]byte, error) {
 	return input, nil
 }
 
-// parseEvents reads a sequence of Event elements, bare or inside one root
-// element. It is strict: a cut-off file, stray text, a DTD, or any other element
-// is an error for the whole input, so a damaged export cannot pass as a short one.
+// parseEvents reads a sequence of Event elements, either bare or inside one
+// root element. It is strict: a cut-off file, stray text, a DTD, any other
+// element, or a second root is an error for the whole input, so a damaged or
+// stitched-together export cannot pass as one clean export.
 func parseEvents(text []byte) ([]xmlEvent, error) {
 	d := xml.NewDecoder(bytes.NewReader(text))
 	d.Strict = true
@@ -400,7 +507,7 @@ func parseEvents(text []byte) ([]xmlEvent, error) {
 		return nil, fmt.Errorf("unsupported encoding %q", label)
 	}
 	var events []xmlEvent
-	depth := 0
+	inRoot, rootSeen, bareSeen := false, false, false
 	for {
 		tok, err := d.Token()
 		if err == io.EOF {
@@ -412,6 +519,10 @@ func parseEvents(text []byte) ([]xmlEvent, error) {
 		switch t := tok.(type) {
 		case xml.StartElement:
 			if t.Name.Local == "Event" {
+				if rootSeen && !inRoot || bareSeen && inRoot {
+					return nil, invalid("XML: events both inside and outside the root element")
+				}
+				bareSeen = bareSeen || !inRoot
 				var e xmlEvent
 				if err := d.DecodeElement(&e, &t); err != nil {
 					return nil, invalid("XML: %v", err)
@@ -419,12 +530,15 @@ func parseEvents(text []byte) ([]xmlEvent, error) {
 				events = append(events, e)
 				continue
 			}
-			if depth > 0 {
+			if inRoot {
 				return nil, invalid("XML: unexpected element <%s>", t.Name.Local)
 			}
-			depth++
+			if rootSeen || bareSeen {
+				return nil, invalid("XML: more than one root element")
+			}
+			inRoot, rootSeen = true, true
 		case xml.EndElement:
-			depth--
+			inRoot = false
 		case xml.CharData:
 			if len(bytes.TrimSpace(t)) > 0 {
 				return nil, invalid("XML: unexpected text outside an Event element")

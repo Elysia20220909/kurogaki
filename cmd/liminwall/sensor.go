@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Elysia20220909/liminwall/internal/defense/winsensor"
@@ -38,37 +39,86 @@ func sensorMain(args []string, stdout, stderr io.Writer) int {
 }
 
 func sensorUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: liminwall sensor convert -in <events.xml> -canaries <canaries.json> -target <label> -out <events.jsonl> [-report <report.json>] [-state <state.json>]")
+	fmt.Fprintln(w, "Usage: liminwall sensor convert -in <events.xml> -canaries <canaries.json> -target <label> -out <events.jsonl> [-report <report.json>] [-state <state.json> [-accept-gap]]")
 	fmt.Fprintln(w, "  -in        Security-log export in XML (event 4663), UTF-8 or UTF-16 with BOM")
 	fmt.Fprintln(w, "  -canaries  JSON list of canary files; exactly one is marked self_check")
 	fmt.Fprintln(w, "  -target    label to file the events under, e.g. workstation.example (not the real host name)")
 	fmt.Fprintln(w, "  -out       minimized JSONL to upload; must not exist yet")
 	fmt.Fprintln(w, "  -report    optional JSON completeness report; must not exist yet")
-	fmt.Fprintln(w, "  -state     optional file remembering the last self-check between exports")
+	fmt.Fprintln(w, "  -state     optional file remembering the last row written, so the next export continues from it")
+	fmt.Fprintln(w, "  -accept-gap  move the state on although the remembered row is not in this export; rows in between are given up")
 	fmt.Fprintln(w, "Exit status: 0 complete, 3 written but incomplete, 1 error (nothing written), 2 usage")
 }
 
 type sensorState struct {
-	LastSelfCheck *winsensor.SelfCheckMark `json:"last_self_check"`
+	LastRow *winsensor.Mark `json:"last_row"`
+}
+
+// sensorConvertArgs holds the files of one conversion. report and state are optional.
+type sensorConvertArgs struct {
+	in, canaries, target, out, report, state string
+	acceptGap                                bool
+}
+
+// holdsState reports whether the state must stay where it is. When the
+// remembered row is not in the export, the rows between it and this export were
+// never written. Moving on would make every later export drop them as already
+// covered and report complete, so the break stays on record until it is accepted.
+func (a sensorConvertArgs) holdsState(r winsensor.Report) bool {
+	return a.state != "" && !a.acceptGap && slices.Contains(r.Reasons, winsensor.ReasonPreviousRowMissing)
+}
+
+// checkDistinct refuses two flags that name one file. The state is written by
+// rename, which replaces whatever is there, so -state equal to -out would
+// silently swap the rows for the state.
+//
+// Only the spelling is compared, after making it absolute and ignoring case as
+// Windows does. Links and short names are not resolved.
+func (a sensorConvertArgs) checkDistinct() error {
+	flags := []struct{ name, path string }{
+		{"-in", a.in}, {"-canaries", a.canaries}, {"-out", a.out}, {"-report", a.report}, {"-state", a.state},
+	}
+	seen := map[string]string{}
+	for _, f := range flags {
+		if f.path == "" {
+			continue
+		}
+		abs, err := filepath.Abs(f.path)
+		if err != nil {
+			return err
+		}
+		key := strings.ToLower(abs)
+		if other, dup := seen[key]; dup {
+			return fmt.Errorf("%s and %s must name different files", other, f.name)
+		}
+		seen[key] = f.name
+	}
+	return nil
 }
 
 func runSensorConvert(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("sensor convert", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	in := fs.String("in", "", "Security-log export in XML")
-	canaries := fs.String("canaries", "", "JSON list of canary files")
-	target := fs.String("target", "", "label to file the events under")
-	out := fs.String("out", "", "minimized JSONL to write")
-	report := fs.String("report", "", "JSON completeness report to write")
-	state := fs.String("state", "", "file remembering the last self-check")
+	var a sensorConvertArgs
+	fs.StringVar(&a.in, "in", "", "Security-log export in XML")
+	fs.StringVar(&a.canaries, "canaries", "", "JSON list of canary files")
+	fs.StringVar(&a.target, "target", "", "label to file the events under")
+	fs.StringVar(&a.out, "out", "", "minimized JSONL to write")
+	fs.StringVar(&a.report, "report", "", "JSON completeness report to write")
+	fs.StringVar(&a.state, "state", "", "file remembering the last row written")
+	fs.BoolVar(&a.acceptGap, "accept-gap", false, "move the state on although the remembered row is not in this export")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if *in == "" || *canaries == "" || *target == "" || *out == "" || fs.NArg() != 0 {
+	if a.in == "" || a.canaries == "" || a.target == "" || a.out == "" || fs.NArg() != 0 {
 		sensorUsage(stderr)
 		return 2
 	}
-	res, err := convertSensorExport(*in, *canaries, *target, *out, *report, *state)
+	if err := a.checkDistinct(); err != nil {
+		fmt.Fprintf(stderr, "sensor convert: %v\n", err)
+		return 2
+	}
+	res, err := convertSensorExport(a)
 	if err != nil {
 		fmt.Fprintf(stderr, "sensor convert: %v\n", err)
 		return 1
@@ -78,8 +128,11 @@ func runSensorConvert(args []string, stdout, stderr io.Writer) int {
 	if len(r.Reasons) > 0 {
 		reasons = strings.Join(r.Reasons, ",")
 	}
-	fmt.Fprintf(stdout, "complete=%t emitted=%d truncated=%d invalid=%d not_canary=%d coverage_start=%s coverage_end=%s reasons=%s out=%s\n",
-		r.Complete, r.Counts.Emitted, r.Counts.Truncated, r.Counts.Invalid, r.Counts.NotCanary, orDash(r.CoverageStart), orDash(r.CoverageEnd), reasons, *out)
+	fmt.Fprintf(stdout, "complete=%t emitted=%d truncated=%d invalid=%d not_canary=%d before_previous=%d coverage_start=%s coverage_end=%s reasons=%s out=%s\n",
+		r.Complete, r.Counts.Emitted, r.Counts.Truncated, r.Counts.Invalid, r.Counts.NotCanary, r.Counts.BeforePrevious, orDash(r.CoverageStart), orDash(r.CoverageEnd), reasons, a.out)
+	if a.holdsState(r) {
+		fmt.Fprintln(stderr, "sensor convert: the remembered row is not in this export, so the state file was left unchanged; export a range that includes it, or pass -accept-gap to continue from this export and give up the rows in between")
+	}
 	if !r.Complete {
 		fmt.Fprintln(stderr, "sensor convert: the export is incomplete; do not confirm log coverage when uploading it")
 		return sensorExitIncomplete
@@ -96,8 +149,8 @@ func orDash(s string) string {
 
 // convertSensorExport writes either every requested file or none of them: a
 // failure part-way removes what this run created and leaves the state untouched.
-func convertSensorExport(in, canaries, target, out, report, state string) (winsensor.Result, error) {
-	for _, p := range []string{out, report} {
+func convertSensorExport(a sensorConvertArgs) (winsensor.Result, error) {
+	for _, p := range []string{a.out, a.report} {
 		if p == "" {
 			continue
 		}
@@ -107,7 +160,7 @@ func convertSensorExport(in, canaries, target, out, report, state string) (winse
 			return winsensor.Result{}, err
 		}
 	}
-	manifestRaw, err := readLimited(canaries, maxSensorSideFileBytes)
+	manifestRaw, err := readLimited(a.canaries, maxSensorSideFileBytes)
 	if err != nil {
 		return winsensor.Result{}, err
 	}
@@ -115,15 +168,15 @@ func convertSensorExport(in, canaries, target, out, report, state string) (winse
 	if err != nil {
 		return winsensor.Result{}, err
 	}
-	previous, err := readSensorState(state)
+	previous, err := readSensorState(a.state)
 	if err != nil {
 		return winsensor.Result{}, err
 	}
-	input, err := readLimited(in, winsensor.MaxInputBytes)
+	input, err := readLimited(a.in, winsensor.MaxInputBytes)
 	if err != nil {
 		return winsensor.Result{}, err
 	}
-	res, err := winsensor.Convert(input, winsensor.Options{Target: target, Manifest: manifest, Previous: previous})
+	res, err := winsensor.Convert(input, winsensor.Options{Target: a.target, Manifest: manifest, Previous: previous})
 	if err != nil {
 		return winsensor.Result{}, err
 	}
@@ -134,24 +187,25 @@ func convertSensorExport(in, canaries, target, out, report, state string) (winse
 			_ = os.Remove(p)
 		}
 	}
-	if err := writeNew(out, res.JSONL); err != nil {
+	if err := writeNew(a.out, res.JSONL); err != nil {
 		return winsensor.Result{}, err
 	}
-	created = append(created, out)
-	if report != "" {
+	created = append(created, a.out)
+	if a.report != "" {
 		body, err := json.MarshalIndent(res.Report, "", "  ")
 		if err == nil {
-			err = writeNew(report, append(body, '\n'))
+			err = writeNew(a.report, append(body, '\n'))
 		}
 		if err != nil {
 			undo()
 			return winsensor.Result{}, err
 		}
-		created = append(created, report)
+		created = append(created, a.report)
 	}
-	// Without a self-check in this export there is nothing newer to remember.
-	if state != "" && res.Report.SelfCheck != nil {
-		if err := writeSensorState(state, res.Report.SelfCheck); err != nil {
+	// The state follows the rows: it moves to the last one written, also when
+	// the export is incomplete, and stays put when nothing was written.
+	if a.state != "" && res.Report.LastRow != nil && !a.holdsState(res.Report) {
+		if err := writeSensorState(a.state, res.Report.LastRow); err != nil {
 			undo()
 			return winsensor.Result{}, err
 		}
@@ -197,7 +251,7 @@ func writeNew(path string, body []byte) error {
 // readSensorState returns nil when no state is kept or the file does not exist
 // yet. A file that exists but cannot be read is an error: treating it as a first
 // run would quietly drop the continuity check.
-func readSensorState(path string) (*winsensor.SelfCheckMark, error) {
+func readSensorState(path string) (*winsensor.Mark, error) {
 	if path == "" {
 		return nil, nil
 	}
@@ -214,14 +268,17 @@ func readSensorState(path string) (*winsensor.SelfCheckMark, error) {
 	if err := d.Decode(&s); err != nil {
 		return nil, fmt.Errorf("state file %s is not readable: %w", path, err)
 	}
-	if s.LastSelfCheck != nil && s.LastSelfCheck.Time.IsZero() {
-		return nil, fmt.Errorf("state file %s has a self-check without a time", path)
+	if _, err := d.Token(); err != io.EOF {
+		return nil, fmt.Errorf("state file %s has data after the JSON object", path)
 	}
-	return s.LastSelfCheck, nil
+	if s.LastRow != nil && s.LastRow.Time.IsZero() {
+		return nil, fmt.Errorf("state file %s has a row without a time", path)
+	}
+	return s.LastRow, nil
 }
 
-func writeSensorState(path string, mark *winsensor.SelfCheckMark) error {
-	body, err := json.MarshalIndent(sensorState{LastSelfCheck: mark}, "", "  ")
+func writeSensorState(path string, mark *winsensor.Mark) error {
+	body, err := json.MarshalIndent(sensorState{LastRow: mark}, "", "  ")
 	if err != nil {
 		return err
 	}
