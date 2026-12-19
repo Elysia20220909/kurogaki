@@ -62,7 +62,6 @@ func TestPBT178ProxyFailureNeverFallsBackToDirect(t *testing.T) {
 	}
 	t.Cleanup(func() { garbledLn.Close() })
 	go func() {
-		buf := make([]byte, 1024)
 		for {
 			c, err := garbledLn.Accept()
 			if err != nil {
@@ -70,6 +69,7 @@ func TestPBT178ProxyFailureNeverFallsBackToDirect(t *testing.T) {
 			}
 			go func(conn net.Conn) {
 				defer conn.Close()
+				buf := make([]byte, 1024)
 				n, _ := conn.Read(buf)
 				if n > 0 && strings.HasPrefix(string(buf[:n]), "CONNECT ") {
 					_, _ = conn.Write([]byte("HTTP/1.1 200 Connection Established\r\n\r\nPRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"))

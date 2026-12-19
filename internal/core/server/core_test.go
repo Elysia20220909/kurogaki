@@ -94,6 +94,17 @@ func TestCoreTaskLifecyclePG(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("list tasks: %d", code)
 	}
+	tasks, _ := out["tasks"].([]any)
+	listed := false
+	for _, v := range tasks {
+		if task, _ := v.(map[string]any); task["id"] == id {
+			listed = true
+			break
+		}
+	}
+	if !listed {
+		t.Fatalf("created task %s is missing from the task list (%d tasks)", id, len(tasks))
+	}
 
 	// The task detail header consumes the top-level engine mode while some clients
 	// read the active-task snapshot. Keep both representations in sync.

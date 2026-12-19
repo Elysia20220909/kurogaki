@@ -52,13 +52,6 @@ type landlockRulesetAttr struct {
 	HandledAccessFS uint64
 }
 
-// landlockPathBeneathAttr matches the kernel's packed struct
-// landlock_path_beneath_attr (__u64 allowed_access; __s32 parent_fd;).
-type landlockPathBeneathAttr struct {
-	AllowedAccess uint64
-	ParentFD      int32
-}
-
 // LandlockABI returns the kernel's supported Landlock ABI version, or 0 if
 // Landlock is unavailable or blocked by seccomp.
 func LandlockABI() int {

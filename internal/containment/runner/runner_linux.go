@@ -566,10 +566,6 @@ func ServeWithOptions(ln net.Listener, dataDir string, opts ServeOptions) error 
 	}
 }
 
-func handle(conn net.Conn, dataDir string, st *runnerState) {
-	handleWithOptions(nil, conn, dataDir, st, nil, nil, ServeOptions{})
-}
-
 func handleWithOptions(stopObs <-chan struct{}, conn net.Conn, dataDir string, st *runnerState, hub *eventHub, dedup *ObserveDeduper, opts ServeOptions) {
 	defer conn.Close()
 	if opts.RejectSelfPeer && isSelfOrLoopbackPeer(conn.RemoteAddr()) {

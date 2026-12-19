@@ -8,7 +8,7 @@ pub mod guard;
 pub mod intercept;
 pub mod webfetch;
 
-use std::slice;
+use std::{ptr, slice};
 
 #[no_mangle]
 pub extern "C" fn liminwall_accel_version() -> u32 {
@@ -26,8 +26,11 @@ pub extern "C" fn liminwall_accel_has_avx2() -> u8 {
     0
 }
 
+/// # Safety
+///
+/// `data` must be null or point to `len` readable bytes for the duration of the call.
 #[no_mangle]
-pub extern "C" fn liminwall_guard_is_blocked(data: *const u8, len: usize) -> u8 {
+pub unsafe extern "C" fn liminwall_guard_is_blocked(data: *const u8, len: usize) -> u8 {
     if len == 0 || data.is_null() {
         return 0;
     }
@@ -36,8 +39,12 @@ pub extern "C" fn liminwall_guard_is_blocked(data: *const u8, len: usize) -> u8 
     if guard::is_blocked(bytes) { 1 } else { 0 }
 }
 
+/// # Safety
+///
+/// `src` must be null or point to `len` readable bytes, `dst` must be null or point to
+/// `len` writable bytes, and the two buffers must not overlap.
 #[no_mangle]
-pub extern "C" fn liminwall_ascii_fold_upper(src: *const u8, len: usize, dst: *mut u8) -> u8 {
+pub unsafe extern "C" fn liminwall_ascii_fold_upper(src: *const u8, len: usize, dst: *mut u8) -> u8 {
     if len == 0 {
         return 1;
     }
@@ -49,8 +56,13 @@ pub extern "C" fn liminwall_ascii_fold_upper(src: *const u8, len: usize, dst: *m
     if intercept::ascii_fold_upper(s, d) { 1 } else { 0 }
 }
 
+/// # Safety
+///
+/// Non-null pointers must be valid for the duration of the call: `hay` for `hay_len` bytes,
+/// `offsets` and `lens` for `count` values each, and `needles_buf` for every
+/// `offsets[i] + lens[i]` bytes.
 #[no_mangle]
-pub extern "C" fn liminwall_contains_any_literal(
+pub unsafe extern "C" fn liminwall_contains_any_literal(
     hay: *const u8,
     hay_len: usize,
     needles_buf: *const u8,
@@ -83,8 +95,15 @@ pub extern "C" fn liminwall_contains_any_literal(
     if intercept::contains_any_packed(h, buf, offs, lns) { 1 } else { 0 }
 }
 
+/// # Safety
+///
+/// Non-null pointers must be valid for the duration of the call: `hay` for `hay_len` bytes,
+/// `trans` for `num_states * stride` values, `char_class` for 256 bytes, `accept_head` for
+/// `num_states` values, `accept_next` and `accept_pat` for `accept_len` values each,
+/// `patterns` for `num_patterns` descriptors, and `out_words` for `num_words` writable
+/// values that overlap none of the inputs.
 #[no_mangle]
-pub extern "C" fn liminwall_intercept_eval_ac(
+pub unsafe extern "C" fn liminwall_intercept_eval_ac(
     hay: *const u8,
     hay_len: usize,
     is_ascii: u8,
@@ -144,8 +163,13 @@ pub extern "C" fn liminwall_intercept_eval_ac(
     intercept::eval_ac_batch(h, is_ascii != 0, tr, stride, &cc, ah, an, ap, pats, words);
 }
 
+/// # Safety
+///
+/// Non-null pointers must be valid for the duration of the call: `src` for `src_len`
+/// readable bytes, and `out_starts` and `out_lens` for `max_matches` writable values each,
+/// without overlapping.
 #[no_mangle]
-pub extern "C" fn liminwall_webfetch_scan_endpoints(
+pub unsafe extern "C" fn liminwall_webfetch_scan_endpoints(
     src: *const u8,
     src_len: usize,
     max_matches: usize,
@@ -168,8 +192,13 @@ pub extern "C" fn liminwall_webfetch_scan_endpoints(
     n
 }
 
+/// # Safety
+///
+/// `src` must be null or point to `src_len` readable bytes, and each `out_*` pointer must
+/// be null or valid for writes. Release each returned buffer exactly once with
+/// [`liminwall_accel_free`], passing the length returned with it.
 #[no_mangle]
-pub extern "C" fn liminwall_webfetch_parse_fast(
+pub unsafe extern "C" fn liminwall_webfetch_parse_fast(
     src: *const u8,
     src_len: usize,
     extract_recon: u8,
@@ -203,12 +232,17 @@ pub extern "C" fn liminwall_webfetch_parse_fast(
     1
 }
 
+/// # Safety
+///
+/// `ptr` and `len` must be a buffer and length returned by
+/// [`liminwall_webfetch_parse_fast`] that has not been freed yet. A null `ptr` or a zero
+/// `len` is a no-op.
 #[no_mangle]
-pub extern "C" fn liminwall_accel_free(ptr: *mut u8, len: usize) {
+pub unsafe extern "C" fn liminwall_accel_free(ptr: *mut u8, len: usize) {
     if ptr.is_null() || len == 0 {
         return;
     }
     unsafe {
-        let _ = Box::from_raw(slice::from_raw_parts_mut(ptr, len));
+        let _ = Box::from_raw(ptr::slice_from_raw_parts_mut(ptr, len));
     }
 }

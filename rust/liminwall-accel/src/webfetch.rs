@@ -169,7 +169,7 @@ fn find_next_quote(src: &[u8], start: usize) -> usize {
 }
 
 /// Zero-DOM, zero-copy-slice single-pass streaming HTML -> Markdown + Recon extractor.
-pub fn parse_html_streaming<'a>(src: &'a [u8], extract_recon: bool) -> (Vec<u8>, Vec<u8>) {
+pub fn parse_html_streaming(src: &[u8], extract_recon: bool) -> (Vec<u8>, Vec<u8>) {
     try_parse_html_streaming(src, extract_recon).unwrap_or_default()
 }
 
