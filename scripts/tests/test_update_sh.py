@@ -86,6 +86,11 @@ FAKE_DOCKER = textwrap.dedent(r"""
         flag inspect_fails && { echo "Error response from daemon: failed" >&2; exit 1; }
         printf '/app/data\n/app/skills\n'
         flag mounts_keys && printf '/app/keys\n'
+        # マウントの多いコンテナ。一覧（約 220 kB）は、パイプのバッファー（多くは 64 KiB）に収まらない。
+        if flag many_mounts; then
+          i=0
+          while [ "$i" -lt 10000 ]; do printf '/mnt/volume-%05d/data\n' "$i"; i=$((i + 1)); done
+        fi
         exit 0 ;;
       cp)
         shift
@@ -213,6 +218,20 @@ class CarryJWTKeyTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         self.assertEqual((self.volume / "jwt.key").read_bytes(), KEY)
         self.assertNotIn("compose run", self.calls())
+
+    def test_a_long_mount_list_still_shows_the_key_volume(self):
+        # 一覧がパイプのバッファーに収まらないと、`printf ... | grep -q` は pipefail のもとで、
+        # 一致しても失敗を返す（grep が先に終わり、書き終えていない printf が SIGPIPE で落ちる）。
+        # 見落とすと、ボリュームにある鍵をコンテナから取り出そうとして止まる。
+        self.set_flag("exists")
+        self.set_flag("mounts_keys")
+        self.set_flag("many_mounts")
+        (self.volume / "jwt.key").write_bytes(KEY)
+        result = self.carry()
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertEqual((self.volume / "jwt.key").read_bytes(), KEY)
+        later = [line for line in self.calls().splitlines() if line.startswith(("cp", "compose run"))]
+        self.assertEqual(later, [], "carry_jwt_key did not see the key volume in a long mount list")
 
     def test_does_nothing_without_a_container(self):
         result = self.carry()
