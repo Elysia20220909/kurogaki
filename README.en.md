@@ -15,7 +15,7 @@ English · [日本語](README.md)
 **Liminwall** is an independent, defense-first open-source security operations platform built on Go, Next.js, and PostgreSQL. It brings together incident investigation, closed-loop detection-rule validation (AegisLoop), 5-level active intrusion containment (Liminwall ICE), and post-quantum cryptography (PQC) in a single self-hosted application.
 
 - [User Guide (English)](docs/guides/USER_GUIDE.en.md) ([日本語](docs/guides/USER_GUIDE_JA.md)): main procedures for assessment, defense validation, and incident investigation.
-- [RFC Summary Index (0001–0011)](docs/rfcs/README.en.md) ([日本語](docs/rfcs/README.md)): defense-first defaults, quarantine, containment, PQC, and supply-chain specifications.
+- [RFC Summary Index (0001–0012)](docs/rfcs/README.en.md) ([日本語](docs/rfcs/README.md)): defense-first defaults, quarantine, containment, PQC, and supply-chain specifications.
 - [Maintainers & Governance](docs/project/MAINTAINERS.en.md) ([日本語](MAINTAINERS.md)): primary maintainer ownership, release sign-off, and review standards.
 - [Attribution & Modification Notice (`NOTICE`)](NOTICE): upstream lineage (`Autumn-27/artex`, `jiwoochris/artex-ko`) and GNU AGPL-3.0 attribution.
 
@@ -202,6 +202,7 @@ The design decisions, the alternatives that were not taken, and the remaining li
 | [0009](docs/rfcs/0009-liminwall-ice.md) | Liminwall ICE — Active Intrusion Containment & Ejection |
 | [0010](docs/rfcs/0010-supply-chain.md) | Supply-chain readiness (SBOM, provenance, signed tags, update policy) |
 | [0011](docs/rfcs/0011-game-mode.md) | LIMINWALL // CONTAINMENT OPS — built-in isolated tactical defense simulation game mode |
+| [0012](docs/rfcs/0012-windows-endpoint-sensor.md) | Adding the Windows host to observation (stage 1: canary files and the built-in audit log; not implemented) |
 
 Related documents: [transport encryption](docs/security/transport-encryption.md) (Japanese) · [egress firewall (nftables)](docs/security/egress-firewall.md) (Japanese) · [white-hat policy](docs/security/whitehat-policy.md) (Japanese) · [security policy](docs/project/SECURITY.en.md)
 
