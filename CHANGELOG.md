@@ -15,6 +15,10 @@
 
 - **プロジェクト全体を `Liminwall` へ改名：** Go モジュール（`github.com/Elysia20220909/liminwall`）、CLI バイナリ（`cmd/liminwall`）、Rust SIMD クレート（`rust/liminwall-accel`）、Web UI（`liminwall-web`）、環境変数プレフィックス（`LIMINWALL_*`）、認証 Cookie（`liminwall_token`）、カナリア接頭辞（`liminwall_canary_`）、コンテナ・検知ルール・ドキュメント一式を `Liminwall` へ統一しました。耐量子暗号ドメインは `LIMWPQ01` / `liminwall/secretbox/v1..v2` / `liminwall-release-v1` へ分離しつつ、オフライン ML-DSA-87 署名鍵の読込では旧 `KUROGAKI ML-DSA-87` / `ARTEX ML-DSA-87` PEM ヘッダーも引き続き受理します。
 
+### 修正
+
+- **`update.sh` が、鍵のボリュームを使っているコンテナを見落とす場合を直しました（PR #21）：** コンテナのマウント先の一覧が、パイプのバッファー（Linux では通常 64 KiB）に収まらないほど長いと、一覧に `/app/keys` があっても「鍵のボリュームを使っていない」と判定していました。`set -o pipefail` のもとで `printf ... | grep -qx` を使っていたためで、一覧をヒアストリングで渡すように変えています。マウントが数個の通常の構成では、動作は変わりません。
+
 ### セキュリティ
 
 - **`release.yml` に GitHub 環境 `production` の承認ゲートと保護検査を追加：** `v*` タグでのリリースビルド前に所有者承認を必須化し、[`scripts/tests/test_release_environment.py`](scripts/tests/test_release_environment.py) でリリース公開・来歴証明ジョブの `environment: production` 設定とタグトリガー時他ジョブの書き込み禁止を検証します。あわせて `v*` タグの作成を管理者のみに制限するタグ Ruleset `protect-release-tags-create` を追加し、[`docs/guides/release.md`](docs/guides/release.md) および [`docs/project/MAINTAINING.md`](docs/project/MAINTAINING.md) 9.1 節（`.github/release-signers.asc` 併記を含む）を更新しました。

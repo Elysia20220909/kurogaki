@@ -15,6 +15,10 @@ This document tracks changes in **Liminwall** (formerly Kurogaki), following [Ke
 
 - **Renamed the entire project to `Liminwall`:** Unified the Go module (`github.com/Elysia20220909/liminwall`), CLI binary (`cmd/liminwall`), Rust SIMD crate (`rust/liminwall-accel`), web UI (`liminwall-web`), environment prefix (`LIMINWALL_*`), auth cookie (`liminwall_token`), canary prefix (`liminwall_canary_`), container/detection/documentation paths, and cryptographic domains (`LIMWPQ01` / `liminwall/secretbox/v1..v2` / `liminwall-release-v1`) under `Liminwall`. Offline ML-DSA-87 key decoding continues to accept legacy `KUROGAKI ML-DSA-87` and `ARTEX ML-DSA-87` PEM headers without re-keying.
 
+### Fixed
+
+- **Fixed `update.sh` missing a container that already uses the key volume (PR #21):** When the container's list of mount destinations was too long to fit in a pipe buffer (usually 64 KiB on Linux), the script decided that the container did not use the key volume even though `/app/keys` was in the list. The cause was `printf ... | grep -qx` under `set -o pipefail`; the list is now passed as a here-string. Nothing changes for ordinary setups with a handful of mounts.
+
 ### Security
 
 - **Added a `production` GitHub environment approval gate and regression check for `release.yml`:** Release builds triggered by `v*` tags now wait for owner deployment approval on `production`, enforced by [`scripts/tests/test_release_environment.py`](../../scripts/tests/test_release_environment.py) across release publishing and attestation jobs as well as non-`production` tag-triggered jobs. Also added the `protect-release-tags-create` tag ruleset restricting `v*` tag creation to repository admins, and updated [`docs/guides/release.md`](../guides/release.md) and [`MAINTAINING.en.md`](MAINTAINING.en.md) §9.1 (including `.github/release-signers.asc`).
