@@ -202,7 +202,7 @@ The design decisions, the alternatives that were not taken, and the remaining li
 | [0009](docs/rfcs/0009-liminwall-ice.md) | Liminwall ICE — Active Intrusion Containment & Ejection |
 | [0010](docs/rfcs/0010-supply-chain.md) | Supply-chain readiness (SBOM, provenance, signed tags, update policy) |
 | [0011](docs/rfcs/0011-game-mode.md) | LIMINWALL // CONTAINMENT OPS — built-in isolated tactical defense simulation game mode |
-| [0012](docs/rfcs/0012-windows-endpoint-sensor.md) | Adding the Windows host to observation (stage 1: canary files and the built-in audit log; not implemented) |
+| [0012](docs/rfcs/0012-windows-endpoint-sensor.md) | Adding the Windows host to observation (stage 1: canary files and the built-in audit log; converter implemented) |
 
 Related documents: [transport encryption](docs/security/transport-encryption.md) (Japanese) · [egress firewall (nftables)](docs/security/egress-firewall.md) (Japanese) · [white-hat policy](docs/security/whitehat-policy.md) (Japanese) · [security policy](docs/project/SECURITY.en.md)
 

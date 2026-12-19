@@ -10,7 +10,8 @@
 
 - **AI Studio バックエンド API（Playground / Anthropic Message Batches / Agent SDK バンドル）を追加：** `internal/core/server/ai_studio.go` に `POST /api/llm/playground`（暗号化済みプロファイル対応の単発ツールレス推論、`norma/llm.Provider` 直結）、`POST /api/llm/batches`・`GET /api/llm/batches`・`GET /api/llm/batches/{id}/poll`（Findings/Logs/Custom からの JSONL 生成・`dry_run`・Anthropic Batches `/v1/messages/batches` 送信・同一オリジン結果取得・リダイレクト遮断）、および `GET /api/llm/agent-sdk/bundle`（Python / TypeScript Claude Agent SDK & MCP 接続スニペット生成、環境変数プレースホルダーのみ使用）を追加しました。すべての経路が認証ゲート（`requireAuth`）および Defense-Only 許可境界（`/api/llm/*`）の内側で動作し、API キーをレスポンスやジョブ履歴へ残しません。
 - **日英ドキュメント・メンテナーガバナンスの拡充：** `MAINTAINERS.md` / `docs/project/MAINTAINERS.en.md`、`docs/rfcs/README.md` / `docs/rfcs/README.en.md`、`docs/guides/USER_GUIDE.en.md`、`docs/guides/local-development.en.md`、`docs/guides/release.en.md`、`docs/security/aegisloop.en.md` を追加し、相互リンクとリンク検査（`check-doc-links.py`）を通しました。
-- **RFC 0012（未実装）を追加：** Windows 端末を観測の対象に加える第 1 段の設計です（[`docs/rfcs/0012-windows-endpoint-sensor.md`](docs/rfcs/0012-windows-endpoint-sensor.md)）。おとりファイルへのアクセスを Windows 標準の監査ログ（イベント 4663）から取り出し、通常権限の変換で最小化して、既存のファイル取り込みに渡します。観測のみで、遮断、新しい HTTP の入口、クラウドへの送信は含みません。この変更は文書だけで、コードと動作は変わりません。
+- **RFC 0012 を追加：** Windows 端末を観測の対象に加える第 1 段の設計です（[`docs/rfcs/0012-windows-endpoint-sensor.md`](docs/rfcs/0012-windows-endpoint-sensor.md)）。おとりファイルへのアクセスを Windows 標準の監査ログ（イベント 4663）から取り出し、通常権限の変換で最小化して、既存のファイル取り込みに渡します。観測のみで、遮断、新しい HTTP の入口、クラウドへの送信は含みません。
+- **`liminwall sensor convert` を追加（RFC 0012 の第 1 段）：** 人が取り出した Windows のセキュリティログ（XML）から、一覧にあるおとりファイルへのアクセス（イベント 4663）だけを取り出し、既存の独立案件のファイル取り込みに渡せる JSONL に変えます（`internal/defense/winsensor/`、`cmd/liminwall/sensor.go`）。出力は 10 項目の許可リストで作り、コマンドライン、アカウント名、SID、通信先は出しません。利用者のフォルダーは `%USERPROFILE%` に置き換えます。自己確認用のおとりで、記録の欠落（監査の停止、ログの上書き）を見分け、欠けていれば終了コード 3 で知らせます。変換はファイルからファイルへの処理で、通常権限で動き、ネットワークを使いません。サーバーの API と既定の動作は変わりません。実際の Windows が出すイベントでの確認は、まだです（`UNTESTED`）。
 
 ### 変更（改名・高速化）
 

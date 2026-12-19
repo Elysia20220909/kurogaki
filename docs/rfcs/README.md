@@ -17,4 +17,4 @@ Liminwall の主要なセキュリティ基盤・アーキテクチャ仕様は�
 | RFC 0009 | Liminwall ICE | 5 段階能動封じ込め・Liminal 欺瞞デコイ・改ざん検知ハッシュ連鎖 | [0009-liminwall-ice.md](0009-liminwall-ice.md) |
 | RFC 0010 | Supply Chain | 40 桁アクション SHA 固定・SBOM・ビルド来歴・署名付きタグ検証 | [0010-supply-chain.md](0010-supply-chain.md) |
 | RFC 0011 | Containment Ops Game Mode | 本番状態から完全隔離されたターン制防衛訓練シミュレーション | [0011-game-mode.md](0011-game-mode.md) |
-| RFC 0012 | Windows Endpoint Sensor（承認済み・未実装） | おとりファイルと標準の監査ログによる Windows 端末の観測（第 1 段、観測のみ） | [0012-windows-endpoint-sensor.md](0012-windows-endpoint-sensor.md) |
+| RFC 0012 | Windows Endpoint Sensor（第 1 段の変換を実装） | おとりファイルと標準の監査ログによる Windows 端末の観測（第 1 段、観測のみ） | [0012-windows-endpoint-sensor.md](0012-windows-endpoint-sensor.md) |
